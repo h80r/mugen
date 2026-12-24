@@ -32,4 +32,30 @@ class SMangaTest {
 
         manga.getGenres() shouldBe listOf("Action")
     }
+
+    // Extensions resolve these by exact JVM signature; a mismatch crashes with NoSuchMethodError.
+    @Test
+    fun `rating keeps the binary signature extensions link against`() {
+        val rating = SManga.Rating::class.java
+
+        SManga::class.java.getMethod("getRating").returnType shouldBe rating
+        SManga::class.java.getMethod("setRating", rating).returnType shouldBe Void.TYPE
+        rating.getConstructor(Int::class.javaPrimitiveType, Int::class.javaObjectType)
+        rating.getMethod("getScore").returnType shouldBe Int::class.javaPrimitiveType
+        rating.getMethod("getVotes").returnType shouldBe Int::class.javaObjectType
+    }
+
+    @Test
+    fun `copy keeps the rating`() {
+        val manga = SManga.create().apply {
+            url = "/manga"
+            title = "Title"
+            rating = SManga.Rating(score = 86, votes = 120)
+        }
+
+        val copy = manga.copy()
+
+        copy.rating?.score shouldBe 86
+        copy.rating?.votes shouldBe 120
+    }
 }

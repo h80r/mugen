@@ -10,6 +10,7 @@ import tachiyomi.core.common.source.IncompatibleExtensionException
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.toDomainRating
 import tachiyomi.domain.items.chapter.model.NoChaptersException
 import tachiyomi.domain.source.manga.repository.SourcePagingSourceType
 import uy.kohesive.injekt.Injekt
@@ -114,18 +115,12 @@ private fun SManga.toDomainManga(sourceId: Long): Manga {
         description = description,
         genre = getGenres(),
         status = status.toLong(),
-        rating = rating.normalizeRating(),
+        rating = rating.toDomainRating(),
         thumbnailUrl = thumbnail_url,
         updateStrategy = update_strategy,
         initialized = initialized,
         source = sourceId,
     )
-}
-
-private fun Float.normalizeRating(): Float {
-    if (this < 0f) return -1f
-    val normalized = if (this > 1f) this / 10f else this
-    return normalized.coerceIn(0f, 1f)
 }
 
 internal const val SOURCE_PAGE_REQUEST_TIMEOUT_MS = 30_000L

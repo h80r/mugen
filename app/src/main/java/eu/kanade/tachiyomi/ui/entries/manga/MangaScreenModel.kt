@@ -113,6 +113,7 @@ import tachiyomi.domain.entries.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.entries.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.toDomainRating
 import tachiyomi.domain.entries.manga.repository.MangaRepository
 import tachiyomi.domain.history.manga.repository.MangaHistoryRepository
 import tachiyomi.domain.items.chapter.interactor.SetMangaDefaultChapterFlags
@@ -885,9 +886,9 @@ class MangaScreenModel(
                         fetchChapters = false,
                     ).manga
                 }
-                val sourceRating = networkManga.rating.takeIf { it > 0f }
+                val sourceRating = networkManga.rating.toDomainRating().takeIf { it > 0f }
                 debugLog(
-                    "fetchMangaFromSource: source=${state.source.name} title=${networkManga.safeTitle().previewForLog()} rating=${networkManga.rating} desc=${networkManga.description.previewForLog()}",
+                    "fetchMangaFromSource: source=${state.source.name} title=${networkManga.safeTitle().previewForLog()} rating=$sourceRating desc=${networkManga.description.previewForLog()}",
                 )
                 updateManga.awaitUpdateFromSource(state.manga, networkManga, manualFetch)
                 refreshMangaSourceRating(

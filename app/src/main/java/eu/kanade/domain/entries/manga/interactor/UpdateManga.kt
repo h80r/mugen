@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import tachiyomi.domain.entries.manga.interactor.MangaFetchInterval
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
+import tachiyomi.domain.entries.manga.model.toDomainRating
 import tachiyomi.domain.entries.manga.repository.MangaRepository
 import tachiyomi.source.local.entries.manga.isLocal
 import uy.kohesive.injekt.Injekt
@@ -107,8 +108,9 @@ class UpdateManga(
         } else {
             null
         }
+        val remoteRating = remoteManga.rating.toDomainRating()
         val incomingRating = resolveIncomingSourceRating(
-            rawRating = remoteManga.rating,
+            rawRating = remoteRating,
             description = remoteManga.description,
         )
         val mergedRating = mergeRatings(
@@ -116,7 +118,7 @@ class UpdateManga(
             incoming = incomingRating,
         )
         debugLog(
-            "awaitUpdateFromSource: sourceManga title=${remoteManga.safeTitle().previewForLog()} rawRating=${remoteManga.rating} incomingRating=${incomingRating.previewFloat()} mergedRating=${mergedRating.previewFloat()} desc=${remoteManga.description.previewForLog()}",
+            "awaitUpdateFromSource: sourceManga title=${remoteManga.safeTitle().previewForLog()} rawRating=${remoteRating.previewFloat()} incomingRating=${incomingRating.previewFloat()} mergedRating=${mergedRating.previewFloat()} desc=${remoteManga.description.previewForLog()}",
         )
 
         return mangaRepository.updateManga(

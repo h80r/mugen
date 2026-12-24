@@ -8,6 +8,8 @@ import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.metadata.comicinfo.ComicInfo
 import tachiyomi.core.metadata.comicinfo.ComicInfoPublishingStatus
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.toDomainRating
+import tachiyomi.domain.entries.manga.model.toSourceRating
 import tachiyomi.domain.items.chapter.model.Chapter
 
 // TODO: move these into the domain model
@@ -42,7 +44,7 @@ fun Manga.toSManga(): SManga = SManga.create().also {
     it.description = description
     it.genre = genre.orEmpty().joinToString()
     it.status = status.toInt()
-    it.rating = rating.normalizeRating()
+    it.rating = rating.normalizeRating().toSourceRating()
     it.thumbnail_url = thumbnailUrl
     it.initialized = initialized
     // Source-owned context: 1.6 extensions read e.g. a rotating slug back out of this.
@@ -71,7 +73,7 @@ fun Manga.copyFrom(other: SManga): Manga {
         genre
     }
     val thumbnailUrl = other.thumbnail_url ?: thumbnailUrl
-    val rating = mergeRatings(current = rating, incoming = other.rating)
+    val rating = mergeRatings(current = rating, incoming = other.rating.toDomainRating())
     return this.copy(
         author = author,
         artist = artist,
@@ -96,7 +98,7 @@ fun SManga.toDomainManga(sourceId: Long): Manga {
         description = description,
         genre = getGenres(),
         status = status.toLong(),
-        rating = rating.normalizeRating(),
+        rating = rating.toDomainRating(),
         thumbnailUrl = thumbnail_url,
         updateStrategy = update_strategy,
         initialized = initialized,
