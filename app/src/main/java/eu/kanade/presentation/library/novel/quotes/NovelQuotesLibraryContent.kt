@@ -94,6 +94,7 @@ fun NovelQuotesLibraryContent(
     onSearchQueryChange: (String) -> Unit,
     onToggleSort: () -> Unit,
     onSelectBook: (String?) -> Unit,
+    onOpenQuote: (NovelHighlightWithChapter) -> Unit,
     onEditQuote: (NovelHighlightWithChapter) -> Unit,
     onDeleteQuote: (NovelHighlightWithChapter) -> Unit,
     onCopyQuote: (String) -> Unit,
@@ -228,6 +229,7 @@ fun NovelQuotesLibraryContent(
                                     item = item,
                                     showTitle = false,
                                     isDark = isDark,
+                                    onOpen = onOpenQuote,
                                     onEdit = onEditQuote,
                                     onDelete = onDeleteQuote,
                                     onCopy = onCopyQuote,
@@ -241,6 +243,7 @@ fun NovelQuotesLibraryContent(
                                 item = item,
                                 showTitle = true,
                                 isDark = isDark,
+                                onOpen = onOpenQuote,
                                 onEdit = onEditQuote,
                                 onDelete = onDeleteQuote,
                                 onCopy = onCopyQuote,
@@ -654,6 +657,7 @@ private fun QuoteRow(
     item: NovelHighlightWithChapter,
     showTitle: Boolean,
     isDark: Boolean,
+    onOpen: (NovelHighlightWithChapter) -> Unit,
     onEdit: (NovelHighlightWithChapter) -> Unit,
     onDelete: (NovelHighlightWithChapter) -> Unit,
     onCopy: (String) -> Unit,
@@ -664,7 +668,8 @@ private fun QuoteRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onEdit(item) }
+            // mugen: tapping a quote opens the reader at its passage; editing has its own action.
+            .clickable { onOpen(item) }
             .padding(horizontal = 20.dp, vertical = 7.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {

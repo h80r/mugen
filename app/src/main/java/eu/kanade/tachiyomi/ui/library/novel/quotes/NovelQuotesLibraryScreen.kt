@@ -21,6 +21,7 @@ import eu.kanade.presentation.library.novel.quotes.NovelQuoteCardShareSheet
 import eu.kanade.presentation.library.novel.quotes.NovelQuotesLibraryContent
 import eu.kanade.presentation.reader.novel.NovelHighlightEditorSheet
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderScreen
 import tachiyomi.domain.book.novel.model.NovelHighlightWithChapter
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -51,6 +52,14 @@ class NovelQuotesLibraryScreen : Screen() {
             onSearchQueryChange = screenModel::search,
             onToggleSort = screenModel::toggleSort,
             onSelectBook = screenModel::selectBook,
+            onOpenQuote = { item ->
+                navigator.push(
+                    NovelReaderScreen(
+                        chapterId = item.highlight.chapterId,
+                        seekQuoteText = item.highlight.normalizedText,
+                    ),
+                )
+            },
             onEditQuote = { editing = it },
             onDeleteQuote = { deleting = it },
             onCopyQuote = onCopy,
