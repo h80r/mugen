@@ -12,6 +12,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## Unreleased
 
+## [v0.73.0] - 2026-12-24
+
 ### Adicionado
 
 - Aba "Para você" com recomendações personalizadas: perfil de gosto aprendido com o que você abre, adiciona, oculta e curte, tendências de várias fontes e bloqueio de tags.
