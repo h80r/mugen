@@ -12,6 +12,12 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## Unreleased
 
+## [v0.73.1] - 2026-12-24
+
+### Corrigido
+
+- Corrigido crash ao abrir o app em português, causado pelo rótulo "Capítulo/Episódio" do destaque da Home.
+
 ## [v0.73.0] - 2026-12-24
 
 ### Adicionado
