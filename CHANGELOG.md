@@ -12,6 +12,39 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## Unreleased
 
+### Adicionado
+
+- Aba "Para você" com recomendações personalizadas: perfil de gosto aprendido com o que você abre, adiciona, oculta e curte, tendências de várias fontes e bloqueio de tags.
+- Perfis de tradução por IA, com conexões próprias e credenciais guardadas de forma criptografada no aparelho.
+- Agrupamento em séries para anime, como já existia em mangá e novel.
+- Estilos de lista compacta e confortável na biblioteca, atualização seletiva em massa e barra de ações.
+- Central de ajustes rápidos no player, com predefinições e editor de layout; segurar na tela acelera a reprodução.
+- Mapa de atividade dos últimos 365 dias em Estatísticas.
+- Tocar numa citação salva abre o leitor de novels direto no trecho.
+- Tracker MangaBaka para mangá e novel.
+- Biblioteca de citações das novels, com cartão de imagem para compartilhar.
+- Notas das entradas em Markdown.
+- Tradução para espanhol.
+
+### Alterado
+
+- Leitor de mangá com nova decodificação de imagens: carregamento por prioridade, prévias em cache e zoom mais leve. Página dupla, curvar página e salto rápido continuam.
+- Aba Navegar redesenhada (detalhes de extensões, catálogo e cartões de erro).
+- Início com destaque em tela cheia quando o "Para você" está ligado.
+- Atualização de extensões em lote pode ser cancelada e roda em segundo plano.
+- Biblioteca do mpv atualizada para a versão do upstream.
+
+### Corrigido
+
+- Ordenar a fila de downloads (por nome, data etc.) não tinha efeito.
+- Páginas duplas no leitor de mangá não repetem mais a mesma metade, e o arraste e a troca de página voltam a funcionar em paisagem.
+- Várias correções em downloads, trackers, capas e séries de novel vindas do projeto original.
+
+### Outros
+
+- Sincronizado com o projeto original (Tadami-Aniyomi) até `b62d33a47`.
+- Remoção da dependência FlexibleAdapter, que não podia mais ser baixada e quebrava builds do zero.
+
 ## [v0.72.81] - 2026-09-01
 
 ### Adicionado
