@@ -56,8 +56,7 @@ fun AnimeDownloadQueueScreen(
                         DownloadQueueSectionHeader(header = DownloadQueueUiMapper.toSectionHeader(header))
                     }
 
-                    items(header.subItems, key = { (it as AnimeDownloadItem).download.episode.id }) { subItem ->
-                        val item = subItem as AnimeDownloadItem
+                    items(header.subItems, key = { it.download.episode.id }) { item ->
                         val download = item.download
 
                         // Collect progress and status changes as Compose state to drive recomposition
@@ -125,7 +124,7 @@ private fun reorderWithinHeader(
 ): List<eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload> {
     val reordered = mutableListOf<eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload>()
     downloadList.forEach { header ->
-        val downloads = header.subItems.map { (it as AnimeDownloadItem).download }.toMutableList()
+        val downloads = header.subItems.map { it.download }.toMutableList()
         if (header.id == targetHeader.id) {
             downloads.remove(targetDownload)
             if (toTop) {
