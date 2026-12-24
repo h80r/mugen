@@ -12,6 +12,12 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## Unreleased
 
+## [v0.73.2] - 2026-12-24
+
+### Corrigido
+
+- Corrigido crash ao usar extensões de mangá atualizadas, causado por uma incompatibilidade na nota enviada pela fonte.
+
 ## [v0.73.1] - 2026-12-24
 
 ### Corrigido
