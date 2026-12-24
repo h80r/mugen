@@ -1,4 +1,4 @@
-import mihon.buildlogic.Config
+﻿import mihon.buildlogic.Config
 import mihon.buildlogic.generatedBuildDir
 import mihon.buildlogic.getBuildTime
 import mihon.buildlogic.getCommitCount
@@ -26,7 +26,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.h80r.mugen"
-        versionCode = 355
+        versionCode = 356
 
         versionName = "0.72.81"
 
@@ -422,14 +422,10 @@ configurations.configureEach {
 }
 
 androidComponents {
-    beforeVariants { variantBuilder ->
-        // Disables standardBenchmark
-        if (variantBuilder.buildType == "benchmark") {
-            variantBuilder.enable = variantBuilder.productFlavors.containsAll(
-                listOf("default" to "dev"),
-            )
-        }
-    }
+    // Upstream guard removed: it enabled the benchmark variant only for a "default/dev" product
+    // flavor combination, but this app declares no flavors at all - the variant was permanently
+    // disabled and :macrobenchmark silently fell back to installing the UNSIGNED release APK
+    // (INSTALL_PARSE_FAILED_NO_CERTIFICATES). The benchmark build type is self-contained.
     onVariants(selector().withFlavor("default" to "standard")) {
         // Only excluding in standard flavor because this breaks
         // Layout Inspector's Compose tree

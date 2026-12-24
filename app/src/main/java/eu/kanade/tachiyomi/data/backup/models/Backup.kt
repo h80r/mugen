@@ -100,10 +100,13 @@ data class Backup(
     @ProtoNumber(621) var backupNovelSeries: List<BackupNovelSeries> = emptyList(),
     // Feed
     @ProtoNumber(622) var backupFeeds: List<BackupFeed> = emptyList(),
-    // 623 was upstream's reels favorites; reels are not part of mugen. Never reuse 623.
+    // 623 and 626 were upstream's reels favorites and follows; reels are not part of mugen.
+    // Never reuse 623 or 626.
     // Discovery «Для тебя»: скрытые тайтлы и теговый блэклист (кэш подборок не бэкапится)
     @ProtoNumber(624) var backupDiscoveryHidden: List<BackupDiscoveryHidden> = emptyList(),
     @ProtoNumber(625) var backupDiscoveryBlacklistTags: List<BackupDiscoveryTag> = emptyList(),
+    // Taste Learning Engine: сигнал-лог вкусов (переживает переустановку вместе с остальным discovery).
+    @ProtoNumber(627) var backupDiscoverySignals: List<BackupDiscoverySignal> = emptyList(),
 )
 
 /**

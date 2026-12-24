@@ -157,9 +157,14 @@ internal fun plainPageReaderCharacterCount(
     textBlocks: List<PlainPageReaderTextBlock>,
 ): Int {
     return page.sumOf { slice ->
-        val text = textBlocks.getOrNull(slice.blockIndex)?.text.orEmpty()
-        (slice.range.endExclusive.coerceAtMost(text.length) - slice.range.start.coerceAtLeast(0))
-            .coerceAtLeast(0)
+        when (slice) {
+            is PlainPageSlice.Text -> {
+                val text = textBlocks.getOrNull(slice.blockIndex)?.text.orEmpty()
+                (slice.range.endExclusive.coerceAtMost(text.length) - slice.range.start.coerceAtLeast(0))
+                    .coerceAtLeast(0)
+            }
+            is PlainPageSlice.Image -> 0
+        }
     }
 }
 
@@ -585,11 +590,30 @@ internal fun toBionicText(text: String): AnnotatedString {
     }
 }
 
-internal data class PlainPageSlice(
-    val blockIndex: Int,
-    val range: TextPageRange,
-    val spacingBeforePx: Int = 0,
-)
+internal sealed interface PlainPageSlice {
+    /** Index of the source block this slice belongs to, in the chapter's block stream. */
+    val blockIndex: Int
+    val spacingBeforePx: Int
+
+    data class Text(
+        override val blockIndex: Int,
+        val range: TextPageRange,
+        override val spacingBeforePx: Int = 0,
+    ) : PlainPageSlice
+
+    /**
+     * An illustration of the chapter. The plain page reader used to be text-only, so books whose
+     * illustrations only exist as image blocks (every .epub) lost them in page mode; an image slice
+     * rides its own page, or joins the previous one when that page ends in a short paragraph,
+     * exactly like the rich page reader does.
+     */
+    data class Image(
+        override val blockIndex: Int,
+        val imageUrl: String,
+        val contentDescription: String?,
+        override val spacingBeforePx: Int = 0,
+    ) : PlainPageSlice
+}
 
 internal data class PlainPageReaderTextBlock(
     val sourceBlockIndex: Int,
@@ -693,6 +717,64 @@ internal fun resolvePageReaderGlyphOverflowPaddingPx(textSizePx: Float): Int {
         .coerceAtLeast(4)
 }
 
+/**
+ * Vertical padding subtracted from the viewport height when paginating a single-column page.
+ *
+ * The rendered page already reserves contentPadding + bookBottomInset below the text column
+ * (NovelPageReaderPageContent), which normally already covers the navigation bar zone. Only the
+ * part of the navigation bar NOT covered by that rendered reservation may claim extra page
+ * height; reserving the full bar on top of the rendered inset double-books the same zone and
+ * leaves every page visibly short at the bottom.
+ */
+internal fun resolveNovelPageReaderVerticalPaddingPx(
+    topPaddingPx: Int,
+    bottomPaddingPx: Int,
+    bookBottomInsetPx: Int,
+    pageFitSafetyPx: Int,
+    navigationBarHeightPx: Int,
+): Int {
+    // The rendered page reserves contentPadding + bookBottomInset below the text, which usually
+    // already covers the navigation bar zone. Only the uncovered part of the bar may claim extra
+    // page height; adding the full bar on top of the rendered inset double-books the same zone.
+    val renderedBottomReservationPx = (bottomPaddingPx + bookBottomInsetPx).coerceAtLeast(0)
+    val uncoveredNavigationBarPx = (navigationBarHeightPx - renderedBottomReservationPx).coerceIn(
+        0,
+        navigationBarHeightPx.coerceAtLeast(0),
+    )
+    return topPaddingPx +
+        bottomPaddingPx +
+        bookBottomInsetPx +
+        pageFitSafetyPx +
+        uncoveredNavigationBarPx
+}
+
+/**
+ * Extra spacing (px) added to each paragraph gap so a full page's leftover height is spread
+ * across inter-paragraph breaks instead of collecting at the bottom. [leftoverPx] is exactly
+ * the unclaimed remainder of the page budget at flushPage time.
+ *
+ * Fill goes only to real paragraph gaps (spacingBefore > 0): stretching inside a paragraph or
+ * between continuation slices would look like a rendering bug. Each gap gains at most half a
+ * line, the visual step books use between paragraphs; when the leftover is larger, the excess
+ * still stays at the bottom (books do the same rather than tearing paragraphs apart).
+ */
+internal fun resolveNovelPageReaderJustifyFillPx(
+    sliceSpacingBeforePx: List<Int>,
+    leftoverPx: Int,
+    sliceLineHeightPx: Int,
+): List<Int> {
+    if (sliceSpacingBeforePx.isEmpty() || leftoverPx <= 0) {
+        return List(sliceSpacingBeforePx.size) { 0 }
+    }
+    val gapIndices = sliceSpacingBeforePx.indices.filter { sliceSpacingBeforePx[it] > 0 }
+    if (gapIndices.isEmpty()) return List(sliceSpacingBeforePx.size) { 0 }
+    val perGapCapPx = (sliceLineHeightPx.coerceAtLeast(1) / 2)
+    val fillPerGapPx = (leftoverPx / gapIndices.size).coerceAtMost(perGapCapPx)
+    return List(sliceSpacingBeforePx.size) { index ->
+        if (index in gapIndices) fillPerGapPx else 0
+    }
+}
+
 internal fun paginatePlainPageBlocks(
     textBlocks: List<PlainPageReaderTextBlock>,
     paragraphSpacingPx: Int,
@@ -707,13 +789,30 @@ internal fun paginatePlainPageBlocks(
     chapterTitle: String? = null,
 ): List<List<PlainPageSlice>> {
     val safeHeight = heightPx.coerceAtLeast(1)
-    val pages = mutableListOf<MutableList<PlainPageSlice>>()
+    val pages = mutableListOf<List<PlainPageSlice>>()
     var currentPage = mutableListOf<PlainPageSlice>()
     var remainingHeight = safeHeight
+    // Line height of body text: caps how far one paragraph gap may be stretched.
+    val sliceLineHeightPx = (textSizePx.coerceAtLeast(1f) * lineHeightMultiplier.coerceAtLeast(1f)).toInt()
 
     fun flushPage() {
         if (currentPage.isNotEmpty()) {
-            pages += currentPage
+            // remainingHeight IS the unclaimed leftover of the page budget at flush time; the
+            // fill may never exceed it or the rendered page overflows and clips its last line.
+            val justifyFillPx = resolveNovelPageReaderJustifyFillPx(
+                sliceSpacingBeforePx = currentPage.map { it.spacingBeforePx },
+                leftoverPx = remainingHeight.coerceAtLeast(0),
+                sliceLineHeightPx = sliceLineHeightPx,
+            )
+            pages += currentPage.mapIndexed { index, slice ->
+                val fillPx = justifyFillPx[index]
+                when {
+                    fillPx <= 0 -> slice
+                    slice is PlainPageSlice.Text -> slice.copy(spacingBeforePx = slice.spacingBeforePx + fillPx)
+                    slice is PlainPageSlice.Image -> slice.copy(spacingBeforePx = slice.spacingBeforePx + fillPx)
+                    else -> slice
+                }
+            }
             currentPage = mutableListOf()
         }
         remainingHeight = safeHeight
@@ -798,7 +897,7 @@ internal fun paginatePlainPageBlocks(
                     text = text.substring(range.start, range.endExclusive),
                     metrics = approximateMetrics,
                 ).coerceAtMost(safeHeight)
-                currentPage += PlainPageSlice(
+                currentPage += PlainPageSlice.Text(
                     blockIndex = blockIndex,
                     range = range,
                     spacingBeforePx = spacingBefore,
@@ -845,7 +944,7 @@ internal fun paginatePlainPageBlocks(
                 continue
             }
 
-            currentPage += PlainPageSlice(
+            currentPage += PlainPageSlice.Text(
                 blockIndex = blockIndex,
                 range = slice.range,
                 spacingBeforePx = spacingBefore,
@@ -862,6 +961,121 @@ internal fun paginatePlainPageBlocks(
 
     flushPage()
     return pages
+}
+
+/** An illustration of the chapter, addressed by the index of its block in the chapter stream. */
+internal data class PlainPageImageBlock(
+    val sourceBlockIndex: Int,
+    val imageUrl: String,
+    val contentDescription: String?,
+)
+
+/**
+ * Paginates the plain page reader including illustrations.
+ *
+ * Text runs between two illustrations are paginated on their own, so an image always starts where
+ * the source placed it instead of vanishing (the plain reader used to consume text blocks only).
+ * An image whose preceding page ends in a short paragraph joins that page, mirroring the rich
+ * page reader, so a lone illustration after a single sentence does not waste a whole page.
+ */
+internal fun paginatePlainPageBlocksWithImages(
+    textBlocks: List<PlainPageReaderTextBlock>,
+    imageBlocks: List<PlainPageImageBlock>,
+    paragraphSpacingPx: Int,
+    widthPx: Int,
+    heightPx: Int,
+    textSizePx: Float,
+    lineHeightMultiplier: Float,
+    typeface: android.graphics.Typeface?,
+    chapterTitleTypeface: android.graphics.Typeface? = null,
+    textAlign: ReaderTextAlign,
+    forceParagraphIndent: Boolean = false,
+    chapterTitle: String? = null,
+): List<List<PlainPageSlice>> {
+    if (imageBlocks.isEmpty()) {
+        return paginatePlainPageBlocks(
+            textBlocks = textBlocks,
+            paragraphSpacingPx = paragraphSpacingPx,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            textSizePx = textSizePx,
+            lineHeightMultiplier = lineHeightMultiplier,
+            typeface = typeface,
+            chapterTitleTypeface = chapterTitleTypeface,
+            textAlign = textAlign,
+            forceParagraphIndent = forceParagraphIndent,
+            chapterTitle = chapterTitle,
+        )
+    }
+
+    val pages = mutableListOf<List<PlainPageSlice>>()
+    val pendingText = mutableListOf<PlainPageReaderTextBlock>()
+    val emittedImages = mutableSetOf<Int>()
+
+    fun flushText() {
+        if (pendingText.isEmpty()) return
+        pages += paginatePlainPageBlocks(
+            textBlocks = pendingText.toList(),
+            paragraphSpacingPx = paragraphSpacingPx,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            textSizePx = textSizePx,
+            lineHeightMultiplier = lineHeightMultiplier,
+            typeface = typeface,
+            chapterTitleTypeface = chapterTitleTypeface,
+            textAlign = textAlign,
+            forceParagraphIndent = forceParagraphIndent,
+            chapterTitle = chapterTitle,
+        )
+        pendingText.clear()
+    }
+
+    fun appendImage(image: PlainPageImageBlock) {
+        val slice = PlainPageSlice.Image(
+            blockIndex = image.sourceBlockIndex,
+            imageUrl = image.imageUrl,
+            contentDescription = image.contentDescription,
+        )
+        val lastPage = pages.lastOrNull()
+        if (lastPage != null && shouldAttachImageToPreviousPlainPage(lastPage)) {
+            pages[pages.lastIndex] = lastPage + slice.copy(
+                spacingBeforePx = resolvePageReaderInterBlockSpacingPx(
+                    paragraphSpacingPx = paragraphSpacingPx,
+                    textSizePx = textSizePx,
+                    lineHeightMultiplier = lineHeightMultiplier,
+                ),
+            )
+        } else {
+            pages += listOf(slice)
+        }
+    }
+
+    textBlocks.forEach { block ->
+        imageBlocks.forEach { image ->
+            if (image.sourceBlockIndex < block.sourceBlockIndex && emittedImages.add(image.sourceBlockIndex)) {
+                flushText()
+                appendImage(image)
+            }
+        }
+        pendingText += block
+    }
+    imageBlocks.forEach { image ->
+        if (emittedImages.add(image.sourceBlockIndex)) {
+            flushText()
+            appendImage(image)
+        }
+    }
+    flushText()
+    return pages
+}
+
+private fun shouldAttachImageToPreviousPlainPage(page: List<PlainPageSlice>): Boolean {
+    if (page.isEmpty()) return false
+    if (page.any { it is PlainPageSlice.Image }) return false
+    val textLength = page
+        .filterIsInstance<PlainPageSlice.Text>()
+        .sumOf { slice -> slice.range.endExclusive - slice.range.start }
+    return textLength in 1..MAX_INLINE_IMAGE_PRECEDING_TEXT_CHARS
 }
 
 internal fun buildRichPageReaderChapterAnnotatedText(
@@ -955,13 +1169,28 @@ internal fun paginateRichPageBlocks(
     allowChapterTitleBlock: Boolean = true,
 ): List<List<RichPageSlice.Text>> {
     val safeHeight = heightPx.coerceAtLeast(1)
-    val pages = mutableListOf<MutableList<RichPageSlice.Text>>()
+    val pages = mutableListOf<List<RichPageSlice.Text>>()
     var currentPage = mutableListOf<RichPageSlice.Text>()
     var remainingHeight = safeHeight
+    // Line height of body text: caps how far one paragraph gap may be stretched.
+    val sliceLineHeightPx = (textSizePx.coerceAtLeast(1f) * lineHeightMultiplier.coerceAtLeast(1f)).toInt()
 
     fun flushPage() {
         if (currentPage.isNotEmpty()) {
-            pages += currentPage
+            // remainingHeight IS the unclaimed leftover of the page budget at flush time; the
+            // fill may never exceed it or the rendered page overflows and clips its last line.
+            val justifyFillPx = resolveNovelPageReaderJustifyFillPx(
+                sliceSpacingBeforePx = currentPage.map { it.spacingBeforePx },
+                leftoverPx = remainingHeight.coerceAtLeast(0),
+                sliceLineHeightPx = sliceLineHeightPx,
+            )
+            pages += currentPage.mapIndexed { index, slice ->
+                if (justifyFillPx[index] > 0) {
+                    slice.copy(spacingBeforePx = slice.spacingBeforePx + justifyFillPx[index])
+                } else {
+                    slice
+                }
+            }
             currentPage = mutableListOf()
         }
         remainingHeight = safeHeight
@@ -1226,8 +1455,9 @@ internal fun buildPlainPageRenderBlocks(
 ): List<PlainPageRenderBlock> {
     if (page.isEmpty()) return emptyList()
     val textBySourceBlockIndex = textBlocks.associateBy({ it.sourceBlockIndex }, { it.text })
-    return page.mapIndexed { index, slice ->
-        val previousBlockIndex = page.getOrNull(index - 1)?.blockIndex
+    val textSlices = page.filterIsInstance<PlainPageSlice.Text>()
+    return textSlices.mapIndexed { index, slice ->
+        val previousBlockIndex = textSlices.getOrNull(index - 1)?.blockIndex
         val startsNewBlock = index > 0 && previousBlockIndex != slice.blockIndex
         val fullBlockText = textBySourceBlockIndex[slice.blockIndex].orEmpty()
         PlainPageRenderBlock(
@@ -1365,24 +1595,60 @@ internal fun normalizePageReaderContentPages(
     } else {
         plainPages.mapIndexed { pageIndex, page ->
             NovelPageContentPage(
-                blocks = buildPlainPageRenderBlocks(
+                blocks = buildPlainPageContentBlocks(
                     page = page,
                     textBlocks = plainTextBlocks,
                     paragraphSpacingPx = paragraphSpacingPx,
                     forceParagraphIndent = forceParagraphIndent,
                     chapterTitle = chapterTitle,
-                ).map { block ->
-                    NovelPageContentBlock.Plain(
-                        sourceBlockIndex = block.sourceBlockIndex,
-                        text = block.text,
-                        sourceTextStart = block.sourceTextStart,
-                        sourceTextEndExclusive = block.sourceTextEndExclusive,
-                        spacingBeforePx = block.spacingBeforePx,
-                        firstLineIndentEm = block.firstLineIndentEm,
-                        isChapterTitle = block.isChapterTitle,
-                    )
-                },
+                ),
                 pageIndex = pageIndex,
+            )
+        }
+    }
+}
+
+/**
+ * Turns one plain page into renderable content blocks, keeping illustrations in place.
+ *
+ * Text slices map onto the measured render blocks in order; image slices become image blocks at
+ * the very position the pagination gave them, so a page that ends with an illustration renders it
+ * after the last line of text instead of dropping it.
+ */
+private fun buildPlainPageContentBlocks(
+    page: List<PlainPageSlice>,
+    textBlocks: List<PlainPageReaderTextBlock>,
+    paragraphSpacingPx: Int,
+    forceParagraphIndent: Boolean,
+    chapterTitle: String? = null,
+): List<NovelPageContentBlock> {
+    val renderBlocks = buildPlainPageRenderBlocks(
+        page = page,
+        textBlocks = textBlocks,
+        paragraphSpacingPx = paragraphSpacingPx,
+        forceParagraphIndent = forceParagraphIndent,
+        chapterTitle = chapterTitle,
+    ).iterator()
+    return page.mapNotNull { slice ->
+        when (slice) {
+            is PlainPageSlice.Text -> if (renderBlocks.hasNext()) {
+                val block = renderBlocks.next()
+                NovelPageContentBlock.Plain(
+                    sourceBlockIndex = block.sourceBlockIndex,
+                    text = block.text,
+                    sourceTextStart = block.sourceTextStart,
+                    sourceTextEndExclusive = block.sourceTextEndExclusive,
+                    spacingBeforePx = block.spacingBeforePx,
+                    firstLineIndentEm = block.firstLineIndentEm,
+                    isChapterTitle = block.isChapterTitle,
+                )
+            } else {
+                null
+            }
+            is PlainPageSlice.Image -> NovelPageContentBlock.Image(
+                imageUrl = slice.imageUrl,
+                contentDescription = slice.contentDescription,
+                spacingBeforePx = slice.spacingBeforePx,
             )
         }
     }

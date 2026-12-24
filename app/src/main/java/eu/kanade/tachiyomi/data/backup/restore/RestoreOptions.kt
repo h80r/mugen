@@ -53,6 +53,7 @@ data class RestoreOptions(
         legacySisterFallback,
         false, // reels slot (removed in mugen); keeps discoveryData's index stable
         discoveryData,
+        false, // reels follows slot (removed in mugen); keeps later indices stable
     )
 
     fun canRestore(): Boolean {

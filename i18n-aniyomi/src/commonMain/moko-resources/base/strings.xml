@@ -263,6 +263,8 @@
     <string name="single_action_custom">Custom</string>
     <string name="pref_category_long_press">Long press</string>
     <string name="pref_long_press_action">Long press action</string>
+    <string name="player_speed_gesture_reset_on_release">Reset speed on gesture release</string>
+    <string name="player_speed_gesture_reset_on_release_summary">The long-press speed gesture returns to the previous speed when released. Disable to keep the speed you slid to</string>
     <string name="long_press_action_none">None</string>
     <string name="long_press_action_screenshot">Take screenshot</string>
     <string name="long_press_action_playback_speed">Dynamic playback speed</string>
@@ -513,6 +515,8 @@
     <string name="pref_preserve_reading_position">Preserve reading position on read chapters</string>
     <string name="pref_download_slots">Maximum downloads</string>
     <string name="pref_parallel_page_downloads">Parallel page downloads</string>
+    <string name="pref_novel_parallel_chapter_downloads">Parallel novel chapter downloads</string>
+    <string name="novel_parallel_chapter_downloads_info">How many novel chapters download at the same time. Higher values are faster, but some sources may temporarily block rapid requests; use the anti-blocking settings to compensate.</string>
     <string name="custom_button_settings">Custom buttons</string>
     <string name="local_source_badge">Local</string>
     <string name="type">Type</string>
@@ -589,6 +593,18 @@
     <string name="novel_reader_theme_preset_none">None</string>
     <string name="novel_reader_background_color">Background color</string>
     <string name="novel_reader_text_color">Text color</string>
+    <string name="novel_reader_global_text_color">Global text color</string>
+    <string name="novel_reader_global_text_color_summary">Applies in theme and background modes; Auto picks the color by background brightness</string>
+    <string name="novel_reader_text_swatch_auto">Auto</string>
+    <string name="novel_reader_text_swatch_white">White</string>
+    <string name="novel_reader_text_swatch_cream">Cream</string>
+    <string name="novel_reader_text_swatch_amber">Amber</string>
+    <string name="novel_reader_text_swatch_sky">Sky</string>
+    <string name="novel_reader_text_swatch_gray">Gray</string>
+    <string name="novel_reader_text_swatch_black">Black</string>
+    <string name="novel_reader_text_swatch_custom">Any</string>
+    <string name="novel_reader_text_swatch_custom_set">My color</string>
+    <string name="novel_reader_text_color_picker_title">Custom color</string>
     <string name="novel_reader_color_input_hint">Use #RRGGBB or #AARRGGBB</string>
     <string name="novel_reader_save_custom_theme">Save custom theme</string>
     <string name="novel_reader_delete_custom_theme">Delete custom theme</string>
@@ -1653,7 +1669,7 @@
     <string name="resmush">resmush.it</string>
     <string name="bandwidth_data_saver_server">Bandwidth Hero Proxy Server</string>
     <string name="data_saver_server_summary">Put Bandwidth Hero Proxy server url here</string>
-    <string name="download_slots_info">Will only download concurrently from self-hosted or unmetered sources</string>
+    <string name="download_slots_info">Number of chapters downloaded at the same time from one manga source. Higher values may trigger rate-limiting on some sources.</string>
     <string name="parallel_page_downloads_info">Higher values can speed up page loading, but some sources work better with smaller values.</string>
     <string name="unseen">Unseen</string>
     <string name="label_manga_extension_repos">Manga extension stores</string>
@@ -1694,6 +1710,13 @@
     <string name="aurora_chapter_number">Chapter %s</string>
     <string name="aurora_recently_added">Recently Added</string>
     <string name="aurora_more">More</string>
+    <string name="aurora_more_menu_customize">Customize menu</string>
+    <string name="aurora_more_menu_customize_title">Menu customization</string>
+    <string name="aurora_more_menu_hint">Drag a row by its handle to change the order. The eye hides an entry from the More screen — restore it at any time from the Hidden group below.</string>
+    <string name="aurora_more_menu_hidden_count">Hidden (%1$d)</string>
+    <string name="aurora_more_menu_hidden_empty">Nothing is hidden yet</string>
+    <string name="aurora_more_menu_pinned_summary">Pinned · this tab was moved here</string>
+    <string name="aurora_more_menu_show">Show</string>
     <string name="aurora_change_nickname">Change Nickname</string>
     <string name="aurora_nickname_field_label">Nickname</string>
     <string name="aurora_nickname_preview">Preview</string>
@@ -1751,7 +1774,7 @@
     <string name="aurora_greeting_italic">Italic greeting</string>
     <string name="aurora_recently_watched">Recently Watched</string>
     <string name="aurora_open_source">Open Source</string>
-    <string name="aurora_episode_progress">Episode %d</string>
+    <string name="aurora_episode_progress">Episode %s</string>
     <string name="aurora_tap_to_change">Tap to change</string>
     <string name="aurora_nothing_to_continue">Nothing to continue watching</string>
     <string name="aurora_add_anime_to_library">Add some anime to your library to see them here</string>
@@ -2104,7 +2127,7 @@
     <string name="aurora_browse_sources">Connect repository</string>
     <string name="aurora_add_extension">Add Extension</string>
     <string name="aurora_tap_to_change">Tap to change</string>
-    <string name="aurora_episode_progress">Episode %d</string>
+    <string name="aurora_episode_progress">Episode %s</string>
 
     <!-- Anime Detail Screen -->
     <string name="aurora_rating">RATING</string>
@@ -2127,7 +2150,7 @@
     <string name="aurora_hero_cta_chapter">%d Ch.</string>
     <string name="aurora_episode_progress_format">%1$d/%2$d Episode</string>
     <string name="aurora_chapter_progress_format">%1$d/%2$d Chapter</string>
-    <string name="aurora_chapter_progress">Chapter %d</string>
+    <string name="aurora_chapter_progress">Chapter %s</string>
     <string name="aurora_progress">PROGRESS</string>
     <string name="aurora_select_dubbing">Select Dubbing</string>
     <string name="aurora_no_description">No description</string>
@@ -2189,18 +2212,23 @@
     <string name="pref_home_hero_cta_mode_summary">Style for the action button on the Home screen: %s</string>
     <string name="pref_home_hero_cta_mode_aurora">Aurora</string>
     <string name="pref_home_hero_cta_mode_classic">Classic</string>
+    <string name="pref_home_hero_mode_auto">Automatic (cinematic when For You is on and has picks)</string>
     <string name="pref_home_hero_mode_continue">Continue</string>
     <string name="pref_home_hero_mode_collage">For You collage</string>
     <string name="pref_home_hero_mode_hybrid">Hybrid (continue + picks)</string>
+    <string name="pref_home_hero_mode_stage">Cinematic focus</string>
     <string name="aurora_for_you">For You</string>
     <string name="for_you_reason_similar">Similar to «%1$s»</string>
     <string name="for_you_reason_trending">Trending now</string>
     <string name="for_you_reason_season_next">Next season</string>
     <string name="for_you_all_picks">All picks</string>
+    <string name="for_you_stage_prev">Previous pick</string>
+    <string name="for_you_stage_next">Next pick</string>
     <string name="for_you_updated_minutes">Updated %1$d min ago</string>
     <string name="for_you_updated_hours">Updated %1$d h ago</string>
     <string name="for_you_updated_never">Not updated yet</string>
     <string name="for_you_refresh_cooldown">Wait %1$d seconds before refreshing again</string>
+    <string name="for_you_limited_pool">Recommendations refreshed from available items</string>
     <string name="for_you_tab_mix">Mix</string>
     <string name="for_you_tab_similar">Similar</string>
     <string name="for_you_tab_taste">Your taste</string>
@@ -2211,11 +2239,13 @@
     <string name="for_you_undo">Undo</string>
     <string name="for_you_add_library">To library</string>
     <string name="for_you_added_snackbar">“%1$s” added to library</string>
+    <string name="for_you_select_source_to_read">Select a source to read this title</string>
     <string name="for_you_collage_reroll">Shuffle picks</string>
     <string name="for_you_refresh">Refresh recommendations</string>
     <string name="for_you_empty_title">Nothing here yet</string>
     <string name="for_you_empty_subtitle">The feed refreshes in the background. Pull fresh picks manually.</string>
     <string name="for_you_retry">Retry</string>
+    <string name="for_you_direct_open_badge">Opens directly in the source</string>
     <string name="pref_discovery_title">For You suggestions</string>
     <string name="pref_discovery_summary">Personalized feed on the Home screen</string>
     <string name="pref_discovery_group_general">General</string>
@@ -2223,8 +2253,24 @@
     <string name="pref_discovery_enabled_summary">Master switch: Home teaser, full feed screen, background refresh</string>
     <string name="pref_discovery_nsfw_filter">Hide 18+ content</string>
     <string name="pref_discovery_nsfw_filter_summary">Independent switch: filters adult content from external providers regardless of the app-wide NSFW setting. Plugin catalogues follow the app setting</string>
+    <string name="pref_discovery_external_providers">External recommendation services</string>
+    <string name="pref_discovery_external_providers_summary">AniList, Shikimori, MAL, Jikan, MangaDex, MangaUpdates/NovelUpdates. Turn off to build picks only from installed plugin catalogues</string>
     <string name="for_you_failed_banner">Some picks failed to update — showing previous results</string>
     <string name="for_you_tag_hide_title">Hide title</string>
+    <string name="for_you_more_like_this">More like this</string>
+    <string name="for_you_more_like_this_toast">Got it — we’ll take that into account</string>
+    <string name="for_you_mark_consumed">Mark as watched</string>
+    <string name="for_you_mark_consumed_toast">Marked — this pick won’t show up again</string>
+    <string name="pref_discovery_taste_title">Learned taste profile</string>
+    <string name="pref_discovery_taste_summary">Improves picks from your likes, adds and hidden titles. Reset any time</string>
+    <string name="pref_discovery_taste_reset">Reset learned taste</string>
+    <string name="pref_discovery_taste_reset_confirm">Reset learned taste for all tabs (anime, manga, novels)? Hidden titles and the feed itself are not affected</string>
+    <string name="pref_discovery_taste_empty">Nothing learned yet — like or hide picks to teach the feed</string>
+    <string name="pref_discovery_taste_signal_count">%1$d signals</string>
+    <string name="pref_discovery_consumed_title">Marked as watched</string>
+    <string name="pref_discovery_consumed_summary">Hidden from the feed without affecting taste. Tap a title to bring it back</string>
+    <string name="pref_discovery_consumed_empty">Nothing marked as watched yet</string>
+    <string name="pref_discovery_consumed_reset">Restore all</string>
     <string name="for_you_tag_blacklist_action">Hide all with tag “%1$s”</string>
     <string name="for_you_tag_blacklist_action_generic">Hide all with tag</string>
     <string name="for_you_tag_blacklist_disabled">Tags appear after the next feed update</string>
@@ -2233,9 +2279,11 @@
     <string name="pref_discovery_blacklist_tags_summary">Tag-level “not interested”: picks with these genres are filtered out</string>
     <string name="pref_discovery_blacklist_empty">No hidden tags yet</string>
     <string name="pref_discovery_blacklist_reset">Reset all tags</string>
-    <string name="backup_discovery_data">For You hidden titles and tags</string>
+    <string name="backup_discovery_data">For You hidden titles, tags and taste signals</string>
     <string name="pref_home_hero_mode">Main banner style</string>
     <string name="pref_collage_rotation_interval">Tile rotation interval</string>
+    <string name="pref_stage_rotation_interval">Focus rotation interval</string>
+    <string name="pref_stage_animation_speed">Focus animation speed</string>
     <string name="pref_collage_rotation_interval_0">Disabled</string>
     <string name="pref_collage_rotation_interval_1">1 hour</string>
     <string name="pref_collage_rotation_interval_2">2 hours</string>
@@ -2289,8 +2337,34 @@
     <string name="pref_discovery_show_reasons">Show reasons</string>
     <string name="pref_discovery_show_reasons_summary">“Similar to X” / “Trending” captions on cards</string>
     <string name="pref_discovery_group_signals">Signals and rows</string>
+    <string name="pref_discovery_group_filters">Content filters</string>
+    <string name="pref_discovery_release_status">Release status</string>
+    <string name="pref_discovery_release_status_summary_all">All statuses (no filter)</string>
+    <string name="pref_discovery_release_status_hint">Applies to trend rows (AniList/Shikimori/Jikan/MangaDex), source rows when the extension exposes a status, and the “Similar to…” row: AniList/Shikimori carry a status and are filtered; providers without one (MAL/MangaUpdates/NovelUpdates) drop out of that row while a filter is selected. Takes effect at the next feed refresh.</string>
+    <string name="pref_discovery_release_status_ongoing">Releasing</string>
+    <string name="pref_discovery_release_status_ongoing_desc">New episodes or chapters are coming out</string>
+    <string name="pref_discovery_release_status_finished">Finished</string>
+    <string name="pref_discovery_release_status_finished_desc">The series is complete</string>
+    <string name="pref_discovery_release_status_anons">Announced</string>
+    <string name="pref_discovery_release_status_anons_desc">Not started yet</string>
+    <string name="pref_discovery_release_status_paused">On hiatus</string>
+    <string name="pref_discovery_release_status_paused_desc">Paused or unknown</string>
+    <string name="pref_discovery_genre_filters">Genre filters</string>
+    <string name="pref_discovery_genre_filters_summary">Ignored · priority · required</string>
+    <string name="pref_discovery_genre_mode_ignored">Ignored</string>
+    <string name="pref_discovery_genre_mode_priority">Priority</string>
+    <string name="pref_discovery_genre_mode_required">Required</string>
+    <string name="pref_discovery_genre_tab_priority">Priority</string>
+    <string name="pref_discovery_genre_tab_required">Required</string>
+    <string name="pref_discovery_genre_hint_ignored">Genres excluded from picks. Instant for \"your taste\" row; applies to trends at the next refresh.</string>
+    <string name="pref_discovery_genre_hint_priority">Titles with these genres rank higher and appear more often. Does not exclude anything.</string>
+    <string name="pref_discovery_genre_hint_required">Only titles with these genres. Sources without genre filters give their normal feed — picks don\'t starve.</string>
+    <string name="pref_discovery_genre_search">Find a genre…</string>
+    <string name="pref_discovery_genre_empty">Nothing found</string>
+    <string name="pref_discovery_genre_add_custom">Add \"%1$s\"</string>
+    <string name="pref_discovery_genre_popular">Popular</string>
     <string name="pref_discovery_row_taste">“Your taste” row</string>
-    <string name="pref_discovery_row_taste_summary">Personalized genre recommendations based on your library</string>
+    <string name="pref_discovery_row_taste_summary">Personalized genre recommendations based on your library and likes/hides</string>
     <string name="pref_discovery_row_source">Source catalogue row</string>
     <string name="pref_discovery_row_source_summary">Popular titles from your preferred source</string>
     <string name="pref_discovery_seed_completed_days">Completed recency window</string>
@@ -2298,7 +2372,7 @@
     <string name="pref_discovery_clear_hidden_title">Reset hidden recommendations</string>
     <string name="pref_discovery_clear_hidden_summary">Restore all previously hidden titles to the feed</string>
     <string name="pref_discovery_clear_hidden_dialog_title">Reset hidden titles?</string>
-    <string name="pref_discovery_clear_hidden_dialog_message">All titles you previously hid will be eligible to appear in the recommendations feed again.</string>
+    <string name="pref_discovery_clear_hidden_dialog_message">All titles you previously hid will be eligible to appear in the recommendations feed again. Titles marked as watched are not affected.</string>
     <string name="pref_discovery_clear_hidden_success">Hidden recommendations reset</string>
     <string name="pref_discovery_days_7">7 days</string>
     <string name="pref_discovery_days_14">14 days</string>
@@ -2306,6 +2380,25 @@
     <string name="pref_discovery_days_60">60 days</string>
     <string name="pref_discovery_days_90">90 days</string>
     <string name="pref_discovery_days_180">180 days</string>
+    <string name="pref_discovery_sources_title">Picks sources</string>
+    <string name="pref_discovery_sources_summary">Choose which plugins build your picks</string>
+    <string name="discovery_sources_mode_auto">Auto</string>
+    <string name="discovery_sources_mode_manual">Manual</string>
+    <string name="discovery_sources_auto_card_title">Top 3 by library weight</string>
+    <string name="discovery_sources_auto_card_body">Picks are built from the plugins holding most of your titles. The order updates automatically.</string>
+    <string name="discovery_sources_badge_top3">TOP-3</string>
+    <string name="discovery_sources_badge_last_used">Recent</string>
+    <string name="discovery_sources_search_hint">Search plugins…</string>
+    <string name="discovery_sources_select_all">Select all</string>
+    <string name="discovery_sources_deselect_all">Deselect all</string>
+    <string name="discovery_sources_counter">%1$d of %2$d participating</string>
+    <string name="discovery_sources_warn_many">More than 8 sources — feed refresh gets noticeably slower and heavier on network.</string>
+    <string name="discovery_sources_toast_last">The last source can’t be disabled</string>
+    <string name="discovery_sources_toast_excluded">“%1$s” excluded from picks</string>
+    <string name="discovery_sources_toast_deselect_kept">All deselected except “%1$s”</string>
+    <string name="discovery_sources_toast_select_all">All plugins selected</string>
+    <string name="discovery_sources_apply_note">Changes apply immediately — the feed refreshes in the background</string>
+    <string name="discovery_sources_search_empty">Nothing found</string>
     <string name="pref_aurora_title_hero_cta_mode">Title card action button</string>
     <string name="pref_aurora_title_hero_cta_mode_summary">Style for the action button on Aurora title cards: %s</string>
     <string name="pref_aurora_title_hero_cta_mode_aurora">Aurora</string>
@@ -3046,4 +3139,34 @@
     <string name="home_open_catalog">Open catalogue</string>
     <string name="home_catalog_button">Catalogue</string>
     <string name="home_search_cancel">Cancel</string>
+
+    <!-- Reader dialog and highlight localization -->
+    <string name="novel_reader_private_bridge_request_summary">%1$s: the chapter is sent in a single request. On error, a fallback is used (batch=40, concurrency=1).</string>
+    <string name="novel_highlight_source_prefix">from</string>
+
+    <!-- Playback preferences dialog -->
+    <string name="playback_preferences_title">Playback Preferences</string>
+    <string name="playback_quality_best_available">Best Available</string>
+
+    <string name="aurora_stats_no_score">No score</string>
+
+    <!-- Debug information screen -->
+    <string name="debug_info_app">App info</string>
+    <string name="debug_info_version">Version</string>
+    <string name="debug_info_build_time">Build time</string>
+    <string name="debug_info_webview_version">WebView version</string>
+    <string name="debug_info_profile_status">Profile compilation status</string>
+    <string name="debug_info_model">Model</string>
+    <string name="debug_info_oneui_version">OneUI version</string>
+    <string name="debug_info_miui_version">MIUI version</string>
+    <string name="debug_info_android_version">Android version</string>
+    <string name="debug_info_device">Device info</string>
+    <string name="debug_info_profile_not_installed">No profile installed</string>
+    <string name="debug_info_profile_compiled">Compiled</string>
+    <string name="debug_info_profile_non_matching">Compiled non-matching</string>
+    <string name="debug_info_profile_error">Error %1$d</string>
+    <string name="debug_info_profile_unsupported">Not supported</string>
+    <string name="debug_info_profile_pending">Pending compilation</string>
+    <string name="debug_info_profile_not_embedded">No profile embedded</string>
+    <string name="debug_info_profile_unknown">Unknown code %1$d</string>
 </resources>

@@ -144,6 +144,8 @@
     <string name="single_action_custom">Своё</string>
     <string name="pref_category_long_press">Долгое нажатие</string>
     <string name="pref_long_press_action">Действие при долгом нажатии</string>
+    <string name="player_speed_gesture_reset_on_release">Сбрасывать скорость при отпускании жеста</string>
+    <string name="player_speed_gesture_reset_on_release_summary">Жест скорости по долгому нажатию возвращает прежнюю скорость после отпускания. Отключите, чтобы сохранять выбранную скольжением скорость</string>
     <string name="long_press_action_none">Нет</string>
     <string name="long_press_action_screenshot">Сделать скриншот</string>
     <string name="long_press_action_playback_speed">Динамическое изменение скорости</string>
@@ -1162,8 +1164,10 @@
     <string name="resmush">resmush.it</string>
     <string name="bandwidth_data_saver_server">Прокси-сервер Bandwidth Hero</string>
     <string name="data_saver_server_summary">Укажите URL прокси-сервера Bandwidth Hero здесь</string>
-    <string name="download_slots_info">Одновременная загрузка будет осуществляться только из источников с собственным хостингом или без ограничений</string>
+    <string name="download_slots_info">Сколько глав манги скачивается одновременно из одного источника. Большие значения могут вызвать ограничение запросов на некоторых источниках.</string>
     <string name="pref_parallel_page_downloads">Параллельные загрузки страниц</string>
+    <string name="pref_novel_parallel_chapter_downloads">Параллельная загрузка глав ранобэ</string>
+    <string name="novel_parallel_chapter_downloads_info">Сколько глав ранобэ скачивается одновременно. Большие значения быстрее, но некоторые источники могут временно блокировать частые запросы; используйте настройки защиты от блокировки для компенсации.</string>
     <string name="parallel_page_downloads_info">Больше значение может ускорить загрузку страниц, но некоторые источники лучше работают с меньшими значениями.</string>
     <string name="unseen">Не просмотрено</string>
     <string name="label_manga_extension_repos">Хранилища расширений манги</string>
@@ -1297,6 +1301,13 @@
     <string name="aurora_chapter_number">Глава %s</string>
     <string name="aurora_recently_added">Недавно добавленные</string>
     <string name="aurora_more">Ещё</string>
+    <string name="aurora_more_menu_customize">Настроить меню</string>
+    <string name="aurora_more_menu_customize_title">Настройка меню</string>
+    <string name="aurora_more_menu_hint">Тяните строку за ручку, чтобы поменять порядок. Глаз скрывает пункт с экрана «Ещё» — вернуть его можно в группе «Скрытые» ниже.</string>
+    <string name="aurora_more_menu_hidden_count">Скрытые (%1$d)</string>
+    <string name="aurora_more_menu_hidden_empty">Пока ничего не скрыто</string>
+    <string name="aurora_more_menu_pinned_summary">Закреплено · вкладка перенесена сюда</string>
+    <string name="aurora_more_menu_show">Вернуть</string>
     <string name="aurora_change_nickname">Изменить имя</string>
     <string name="aurora_nickname_field_label">Никнейм</string>
     <string name="aurora_nickname_preview">Предпросмотр</string>
@@ -1354,7 +1365,7 @@
     <string name="aurora_greeting_italic">Курсив для приветствия</string>
     <string name="aurora_recently_watched">Недавно просмотренные</string>
     <string name="aurora_open_source">Открыть источник</string>
-    <string name="aurora_episode_progress">Эпизод %d</string>
+    <string name="aurora_episode_progress">Эпизод %s</string>
     <string name="aurora_tap_to_change">Нажмите для изменения</string>
     <string name="aurora_nothing_to_continue">Нечего продолжать</string>
     <string name="aurora_add_anime_to_library">Добавьте аниме в библиотеку, чтобы увидеть их здесь</string>
@@ -1705,7 +1716,7 @@
     <string name="aurora_browse_sources">Включить репозиторий</string>
     <string name="aurora_add_extension">Добавить расширение</string>
     <string name="aurora_tap_to_change">Нажмите, чтобы изменить</string>
-    <string name="aurora_episode_progress">Эпизод %d</string>
+    <string name="aurora_episode_progress">Эпизод %s</string>
     
     <!-- Anime Detail Screen -->
     <string name="aurora_rating">РЕЙТИНГ</string>
@@ -1727,7 +1738,7 @@
     <string name="aurora_hero_cta_chapter">%d гл.</string>
     <string name="aurora_episode_progress_format">%1$d/%2$d Эпизодов</string>
     <string name="aurora_chapter_progress_format">%1$d/%2$d Глав</string>
-    <string name="aurora_chapter_progress">Глава %d</string>
+    <string name="aurora_chapter_progress">Глава %s</string>
     <string name="aurora_progress">ПРОГРЕСС</string>
     <string name="aurora_select_dubbing">Выбрать озвучку</string>
     <string name="aurora_no_description">Нет описания</string>
@@ -1784,18 +1795,23 @@
     <string name="pref_home_hero_cta_mode_summary">Стиль кнопки действия на главном экране: %s</string>
     <string name="pref_home_hero_cta_mode_aurora">Аврора</string>
     <string name="pref_home_hero_cta_mode_classic">Классический</string>
+    <string name="pref_home_hero_mode_auto">Автоматически (кинематографичный, если «Для тебя» включён и есть подборки)</string>
     <string name="pref_home_hero_mode_continue">Продолжить</string>
     <string name="pref_home_hero_mode_collage">Коллаж «Для тебя»</string>
     <string name="pref_home_hero_mode_hybrid">Гибрид (продолжить + подборка)</string>
+    <string name="pref_home_hero_mode_stage">Кинематографичный фокус</string>
     <string name="aurora_for_you">Для тебя</string>
     <string name="for_you_reason_similar">Похоже на «%1$s»</string>
     <string name="for_you_reason_trending">В тренде</string>
     <string name="for_you_reason_season_next">Следующий сезон</string>
     <string name="for_you_all_picks">Все подборки</string>
+    <string name="for_you_stage_prev">Предыдущая подборка</string>
+    <string name="for_you_stage_next">Следующая подборка</string>
     <string name="for_you_updated_minutes">Обновлено %1$d мин назад</string>
     <string name="for_you_updated_hours">Обновлено %1$d ч назад</string>
     <string name="for_you_updated_never">Ещё не обновлялось</string>
     <string name="for_you_refresh_cooldown">Подождите %1$d сек. перед следующим обновлением</string>
+    <string name="for_you_limited_pool">Рекомендации обновлены из имеющегося набора</string>
     <string name="for_you_tab_mix">Микс</string>
     <string name="for_you_tab_similar">Похоже</string>
     <string name="for_you_tab_taste">Твой вкус</string>
@@ -1806,11 +1822,13 @@
     <string name="for_you_undo">Отменить</string>
     <string name="for_you_add_library">В библиотеку</string>
     <string name="for_you_added_snackbar">«%1$s» добавлен в библиотеку</string>
+    <string name="for_you_select_source_to_read">Выберите источник для чтения этого тайтла</string>
     <string name="for_you_collage_reroll">Перемешать подборку</string>
     <string name="for_you_refresh">Обновить подборку</string>
     <string name="for_you_empty_title">Пока пусто</string>
     <string name="for_you_empty_subtitle">Лента обновляется в фоне. Обновите подборки вручную.</string>
     <string name="for_you_retry">Повторить</string>
+    <string name="for_you_direct_open_badge">Откроется сразу в источнике</string>
     <string name="pref_discovery_title">Подборки «Для тебя»</string>
     <string name="pref_discovery_summary">Персональная лента на главном экране</string>
     <string name="pref_discovery_group_general">Общее</string>
@@ -1818,8 +1836,24 @@
     <string name="pref_discovery_enabled_summary">Мастер-переключатель: тизер на Home, полный экран, фоновое обновление</string>
     <string name="pref_discovery_nsfw_filter">Скрывать контент 18+</string>
     <string name="pref_discovery_nsfw_filter_summary">Независимый переключатель: фильтрует взрослый контент внешних провайдеров независимо от общих настроек приложения. Каталоги плагинов регулируются общими настройками</string>
+    <string name="pref_discovery_external_providers">Внешние сервисы рекомендаций</string>
+    <string name="pref_discovery_external_providers_summary">AniList, Shikimori, MAL, Jikan, MangaDex, MangaUpdates/NovelUpdates. Выключите — подборки строятся только из каталогов установленных плагинов</string>
     <string name="for_you_failed_banner">Часть подборок не обновилась — показаны прежние результаты</string>
     <string name="for_you_tag_hide_title">Скрыть тайтл</string>
+    <string name="for_you_more_like_this">Больше такого</string>
+    <string name="for_you_more_like_this_toast">Учтём — лента подстроится</string>
+    <string name="for_you_mark_consumed">Отметить просмотренным</string>
+    <string name="for_you_mark_consumed_toast">Отмечено — больше не покажем</string>
+    <string name="pref_discovery_taste_title">Выученный профиль вкуса</string>
+    <string name="pref_discovery_taste_summary">Улучшает подборки по вашим лайкам, добавлениям и скрытиям. Можно сбросить в любой момент</string>
+    <string name="pref_discovery_taste_reset">Сбросить выученный вкус</string>
+    <string name="pref_discovery_taste_reset_confirm">Сбросить выученный вкус по всем вкладкам (аниме, манга, ранобэ)? Скрытые тайтлы и лента не затрагиваются</string>
+    <string name="pref_discovery_taste_empty">Пока ничего не выучено — лайкните или скройте подборку</string>
+    <string name="pref_discovery_taste_signal_count">Сигналов: %1$d</string>
+    <string name="pref_discovery_consumed_title">Отмеченные просмотренными</string>
+    <string name="pref_discovery_consumed_summary">Скрыты из ленты без влияния на вкус. Нажмите на тайтл, чтобы вернуть его</string>
+    <string name="pref_discovery_consumed_empty">Пока ничего не отмечено</string>
+    <string name="pref_discovery_consumed_reset">Вернуть все</string>
     <string name="for_you_tag_blacklist_action">Скрыть всё с тегом „%1$s“</string>
     <string name="for_you_tag_blacklist_action_generic">Скрыть всё с тегом</string>
     <string name="for_you_tag_blacklist_disabled">Теги появятся после следующего обновления подборки</string>
@@ -1828,9 +1862,11 @@
     <string name="pref_discovery_blacklist_tags_summary">Теговый уровень «не интересно»: подборки с этими жанрами исключаются</string>
     <string name="pref_discovery_blacklist_empty">Пока нет скрытых тегов</string>
     <string name="pref_discovery_blacklist_reset">Сбросить все теги</string>
-    <string name="backup_discovery_data">Скрытые тайтлы и теги «Для тебя»</string>
+    <string name="backup_discovery_data">Скрытые тайтлы, теги и сигналы вкуса «Для тебя»</string>
     <string name="pref_home_hero_mode">Вид главного баннера</string>
     <string name="pref_collage_rotation_interval">Интервал смены плиток</string>
+    <string name="pref_stage_rotation_interval">Интервал смены фокуса</string>
+    <string name="pref_stage_animation_speed">Скорость анимации фокуса</string>
     <string name="pref_collage_rotation_interval_0">Отключено</string>
     <string name="pref_collage_rotation_interval_1">1 час</string>
     <string name="pref_collage_rotation_interval_2">2 часа</string>
@@ -1884,8 +1920,34 @@
     <string name="pref_discovery_show_reasons">Показывать обоснования</string>
     <string name="pref_discovery_show_reasons_summary">Подписи «Похоже на X» / «В тренде» на карточках</string>
     <string name="pref_discovery_group_signals">Сигналы и ряды</string>
+    <string name="pref_discovery_group_filters">Фильтры контента</string>
+    <string name="pref_discovery_release_status">Статус выпуска</string>
+    <string name="pref_discovery_release_status_summary_all">Все статусы (без фильтра)</string>
+    <string name="pref_discovery_release_status_hint">Действует на тренды (AniList/Shikimori/Jikan/MangaDex), ряды источников (если расширение отдаёт статус) и ряд «Похоже»: AniList/Shikimori несут статус и фильтруются, провайдеры без статуса (MAL/MangaUpdates/NovelUpdates) при выбранном фильтре в ряд не попадают. Применяется при следующем обновлении ленты.</string>
+    <string name="pref_discovery_release_status_ongoing">Выходит</string>
+    <string name="pref_discovery_release_status_ongoing_desc">Выходят новые эпизоды или главы</string>
+    <string name="pref_discovery_release_status_finished">Завершён</string>
+    <string name="pref_discovery_release_status_finished_desc">Серия закончена</string>
+    <string name="pref_discovery_release_status_anons">Анонс</string>
+    <string name="pref_discovery_release_status_anons_desc">Ещё не начался</string>
+    <string name="pref_discovery_release_status_paused">Приостановлен</string>
+    <string name="pref_discovery_release_status_paused_desc">Пауза или неизвестно</string>
+    <string name="pref_discovery_genre_filters">Жанровые подборки</string>
+    <string name="pref_discovery_genre_filters_summary">Игнор · приоритет · обязательные</string>
+    <string name="pref_discovery_genre_mode_ignored">Игнор</string>
+    <string name="pref_discovery_genre_mode_priority">Приоритет</string>
+    <string name="pref_discovery_genre_mode_required">Обязательные</string>
+    <string name="pref_discovery_genre_tab_priority">Приор.</string>
+    <string name="pref_discovery_genre_tab_required">Обязат.</string>
+    <string name="pref_discovery_genre_hint_ignored">Жанры не попадают в подборку. Мгновенно для «по вкусу», с обновлением — для трендов.</string>
+    <string name="pref_discovery_genre_hint_priority">Тайтлы с этими жанрами поднимаются выше и чаще попадают в «по вкусу». Ничего не отсекает.</string>
+    <string name="pref_discovery_genre_hint_required">Только тайтлы с этими жанрами. Источники без жанрового фильтра дают обычную выдачу — подборка не опустеет.</string>
+    <string name="pref_discovery_genre_search">Найти жанр…</string>
+    <string name="pref_discovery_genre_empty">Ничего не найдено</string>
+    <string name="pref_discovery_genre_add_custom">Добавить «%1$s»</string>
+    <string name="pref_discovery_genre_popular">Популярные</string>
     <string name="pref_discovery_row_taste">Ряд «Твой вкус»</string>
-    <string name="pref_discovery_row_taste_summary">Персональные жанровые рекомендации на основе библиотеки</string>
+    <string name="pref_discovery_row_taste_summary">Персональные жанровые рекомендации на основе библиотеки и ваших лайков/скрытий</string>
     <string name="pref_discovery_row_source">Ряд источника</string>
     <string name="pref_discovery_row_source_summary">Популярные произведения из предпочитаемого источника</string>
     <string name="pref_discovery_seed_completed_days">Период для завершённых</string>
@@ -1893,7 +1955,7 @@
     <string name="pref_discovery_clear_hidden_title">Сбросить скрытые рекомендации</string>
     <string name="pref_discovery_clear_hidden_summary">Показывать ранее скрытые произведения в ленте</string>
     <string name="pref_discovery_clear_hidden_dialog_title">Сбросить скрытые произведения?</string>
-    <string name="pref_discovery_clear_hidden_dialog_message">Все ранее скрытые произведения снова смогут появляться в ленте рекомендаций.</string>
+    <string name="pref_discovery_clear_hidden_dialog_message">Все ранее скрытые произведения снова смогут появляться в ленте рекомендаций. Отмеченные просмотренными не затрагиваются.</string>
     <string name="pref_discovery_clear_hidden_success">Скрытые рекомендации сброшены</string>
     <string name="pref_discovery_days_7">7 дней</string>
     <string name="pref_discovery_days_14">14 дней</string>
@@ -1901,6 +1963,25 @@
     <string name="pref_discovery_days_60">60 дней</string>
     <string name="pref_discovery_days_90">90 дней</string>
     <string name="pref_discovery_days_180">180 дней</string>
+    <string name="pref_discovery_sources_title">Источники подборок</string>
+    <string name="pref_discovery_sources_summary">Какие плагины участвуют в подборках</string>
+    <string name="discovery_sources_mode_auto">Авто</string>
+    <string name="discovery_sources_mode_manual">Вручную</string>
+    <string name="discovery_sources_auto_card_title">Топ-3 по весу библиотеки</string>
+    <string name="discovery_sources_auto_card_body">Подборки строятся из плагинов, где у вас больше всего тайтлов. Порядок обновляется автоматически.</string>
+    <string name="discovery_sources_badge_top3">ТОП-3</string>
+    <string name="discovery_sources_badge_last_used">Недавний</string>
+    <string name="discovery_sources_search_hint">Поиск по плагинам…</string>
+    <string name="discovery_sources_select_all">Выбрать все</string>
+    <string name="discovery_sources_deselect_all">Снять все</string>
+    <string name="discovery_sources_counter">%1$d из %2$d участвует</string>
+    <string name="discovery_sources_warn_many">Больше 8 источников — обновление ленты станет заметно дольше и тяжелее по сети.</string>
+    <string name="discovery_sources_toast_last">Последний источник нельзя выключить</string>
+    <string name="discovery_sources_toast_excluded">«%1$s» исключён из подборок</string>
+    <string name="discovery_sources_toast_deselect_kept">Снято все, кроме «%1$s»</string>
+    <string name="discovery_sources_toast_select_all">Выбраны все плагины</string>
+    <string name="discovery_sources_apply_note">Изменения применяются сразу — лента обновится в фоне</string>
+    <string name="discovery_sources_search_empty">Ничего не найдено</string>
     <string name="pref_aurora_title_hero_cta_mode">Кнопка действия в карточке тайтла</string>
     <string name="pref_aurora_title_hero_cta_mode_summary">Стиль кнопки действия в Aurora-карточке тайтла: %s</string>
     <string name="pref_aurora_title_hero_cta_mode_aurora">Аврора</string>
@@ -2305,6 +2386,18 @@
     <string name="novel_reader_theme_preset_none">Нет</string>
     <string name="novel_reader_background_color">Цвет фона</string>
     <string name="novel_reader_text_color">Цвет текста</string>
+    <string name="novel_reader_global_text_color">Глобальный цвет текста</string>
+    <string name="novel_reader_global_text_color_summary">Работает в теме и на подложке; «Авто» выбирает цвет по яркости фона</string>
+    <string name="novel_reader_text_swatch_auto">Авто</string>
+    <string name="novel_reader_text_swatch_white">Белый</string>
+    <string name="novel_reader_text_swatch_cream">Кремовый</string>
+    <string name="novel_reader_text_swatch_amber">Янтарь</string>
+    <string name="novel_reader_text_swatch_sky">Голубой</string>
+    <string name="novel_reader_text_swatch_gray">Серый</string>
+    <string name="novel_reader_text_swatch_black">Чёрный</string>
+    <string name="novel_reader_text_swatch_custom">Любой</string>
+    <string name="novel_reader_text_swatch_custom_set">Мой цвет</string>
+    <string name="novel_reader_text_color_picker_title">Любой цвет</string>
     <string name="novel_reader_color_input_hint">Используйте #RRGGBB или #AARRGGBB</string>
     <string name="novel_reader_save_custom_theme">Сохранить свою тему</string>
     <string name="novel_reader_delete_custom_theme">Удалить свою тему</string>
@@ -3032,5 +3125,35 @@
     <string name="novel_reader_dictionary_target_language">Язык поиска в словаре</string>
     <string name="novel_reader_dictionary_source">Источник: %1$s</string>
     <string name="novel_reader_dictionary_fallback_language">Результаты для %1$s</string>
+
+    <!-- Reader dialog and highlight localization -->
+    <string name="novel_reader_private_bridge_request_summary">%1$s: отправка идёт одним запросом на главу. При ошибке включается fallback (batch=40, concurrency=1).</string>
+    <string name="novel_highlight_source_prefix">из</string>
+
+    <!-- Playback preferences dialog -->
+    <string name="playback_preferences_title">Настройки воспроизведения</string>
+    <string name="playback_quality_best_available">Лучшее доступное</string>
+
+    <string name="aurora_stats_no_score">Без оценки</string>
+
+    <!-- Debug information screen -->
+    <string name="debug_info_app">Информация о приложении</string>
+    <string name="debug_info_version">Версия</string>
+    <string name="debug_info_build_time">Дата сборки</string>
+    <string name="debug_info_webview_version">Версия WebView</string>
+    <string name="debug_info_profile_status">Статус компиляции профиля</string>
+    <string name="debug_info_model">Модель</string>
+    <string name="debug_info_oneui_version">Версия One UI</string>
+    <string name="debug_info_miui_version">Версия MIUI</string>
+    <string name="debug_info_android_version">Версия Android</string>
+    <string name="debug_info_device">Информация об устройстве</string>
+    <string name="debug_info_profile_not_installed">Профиль не установлен</string>
+    <string name="debug_info_profile_compiled">Скомпилировано</string>
+    <string name="debug_info_profile_non_matching">Скомпилировано с несовпадающим профилем</string>
+    <string name="debug_info_profile_error">Ошибка %1$d</string>
+    <string name="debug_info_profile_unsupported">Не поддерживается</string>
+    <string name="debug_info_profile_pending">Ожидает компиляции</string>
+    <string name="debug_info_profile_not_embedded">Встроенный профиль отсутствует</string>
+    <string name="debug_info_profile_unknown">Неизвестный код %1$d</string>
 </resources>
 

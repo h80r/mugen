@@ -54,10 +54,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.components.AuroraFrostCancel
+import eu.kanade.presentation.components.AuroraFrostConfirm
+import eu.kanade.presentation.components.AuroraFrostDialog
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.components.TabbedScreen
+import eu.kanade.presentation.more.settings.LocalSettingsUiStyle
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.PreferenceScreen
+import eu.kanade.presentation.more.settings.SettingsUiStyle
 import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.reader.novel.NOVEL_READER_BACKGROUND_PRESET_AGED_PAGE_ID
@@ -1065,41 +1070,60 @@ object SettingsNovelReaderScreen : Screen() {
         )
 
         renameTarget?.let { target ->
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { renameTargetId = null },
-                title = { Text(text = stringResource(AYMR.strings.editor_action_rename)) },
-                text = {
-                    TextField(
-                        value = renameInput,
-                        onValueChange = { renameInput = it },
-                        singleLine = true,
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            val renamed = renameNovelReaderCustomBackgroundItem(
-                                context = context,
-                                id = target.id,
-                                displayName = renameInput,
-                            ).getOrNull()
-                            if (renamed == null) {
-                                Toast.makeText(context, importFailedMessage, Toast.LENGTH_SHORT).show()
-                            } else {
-                                backgroundCatalogVersion += 1
-                                renameTargetId = null
-                            }
-                        },
-                    ) {
-                        Text(text = stringResource(AYMR.strings.editor_action_rename))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { renameTargetId = null }) {
-                        Text(text = stringResource(AYMR.strings.novel_reader_background_action_cancel))
-                    }
-                },
-            )
+            val dialogContent: @Composable () -> Unit = {
+                TextField(
+                    value = renameInput,
+                    onValueChange = { renameInput = it },
+                    singleLine = true,
+                )
+            }
+            val onRename = {
+                val renamed = renameNovelReaderCustomBackgroundItem(
+                    context = context,
+                    id = target.id,
+                    displayName = renameInput,
+                ).getOrNull()
+                if (renamed == null) {
+                    Toast.makeText(context, importFailedMessage, Toast.LENGTH_SHORT).show()
+                } else {
+                    backgroundCatalogVersion += 1
+                    renameTargetId = null
+                }
+            }
+            if (LocalSettingsUiStyle.current == SettingsUiStyle.Aurora) {
+                AuroraFrostDialog(
+                    onDismiss = { renameTargetId = null },
+                    title = stringResource(AYMR.strings.editor_action_rename),
+                    footer = {
+                        AuroraFrostCancel(
+                            label = stringResource(AYMR.strings.novel_reader_background_action_cancel),
+                            onClick = { renameTargetId = null },
+                        )
+                        AuroraFrostConfirm(
+                            label = stringResource(AYMR.strings.editor_action_rename),
+                            onClick = onRename,
+                        )
+                    },
+                ) {
+                    dialogContent()
+                }
+            } else {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { renameTargetId = null },
+                    title = { Text(text = stringResource(AYMR.strings.editor_action_rename)) },
+                    text = { dialogContent() },
+                    confirmButton = {
+                        TextButton(onClick = onRename) {
+                            Text(text = stringResource(AYMR.strings.editor_action_rename))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { renameTargetId = null }) {
+                            Text(text = stringResource(AYMR.strings.novel_reader_background_action_cancel))
+                        }
+                    },
+                )
+            }
         }
 
         return Preference.PreferenceGroup(
@@ -1732,17 +1756,20 @@ object SettingsNovelReaderScreen : Screen() {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
 
+        val dictionaryDisplayLocale = androidx.core.os.ConfigurationCompat.getLocales(
+            androidx.compose.ui.platform.LocalConfiguration.current,
+        )[0] ?: java.util.Locale.getDefault()
         val dictionaryLanguages = kotlinx.collections.immutable.persistentMapOf(
-            "en" to "English",
-            "ru" to "Русский",
-            "ja" to "日本語 (Japanese)",
-            "zh" to "中文 (Chinese)",
-            "ko" to "한국어 (Korean)",
-            "es" to "Español (Spanish)",
-            "fr" to "Français (French)",
-            "de" to "Deutsch (German)",
-            "it" to "Italiano (Italian)",
-            "pt" to "Português (Portuguese)",
+            "en" to java.util.Locale.forLanguageTag("en").getDisplayLanguage(dictionaryDisplayLocale),
+            "ru" to java.util.Locale.forLanguageTag("ru").getDisplayLanguage(dictionaryDisplayLocale),
+            "ja" to java.util.Locale.forLanguageTag("ja").getDisplayLanguage(dictionaryDisplayLocale),
+            "zh" to java.util.Locale.forLanguageTag("zh").getDisplayLanguage(dictionaryDisplayLocale),
+            "ko" to java.util.Locale.forLanguageTag("ko").getDisplayLanguage(dictionaryDisplayLocale),
+            "es" to java.util.Locale.forLanguageTag("es").getDisplayLanguage(dictionaryDisplayLocale),
+            "fr" to java.util.Locale.forLanguageTag("fr").getDisplayLanguage(dictionaryDisplayLocale),
+            "de" to java.util.Locale.forLanguageTag("de").getDisplayLanguage(dictionaryDisplayLocale),
+            "it" to java.util.Locale.forLanguageTag("it").getDisplayLanguage(dictionaryDisplayLocale),
+            "pt" to java.util.Locale.forLanguageTag("pt").getDisplayLanguage(dictionaryDisplayLocale),
         )
 
         var installedRevision by rememberSaveable { mutableIntStateOf(0) }
@@ -1922,17 +1949,20 @@ object SettingsNovelReaderScreen : Screen() {
 
     @Composable
     private fun getAdvancedGroup(prefs: NovelReaderPreferences): Preference.PreferenceGroup {
+        val dictionaryDisplayLocale = androidx.core.os.ConfigurationCompat.getLocales(
+            androidx.compose.ui.platform.LocalConfiguration.current,
+        )[0] ?: java.util.Locale.getDefault()
         val dictionaryLanguages = kotlinx.collections.immutable.persistentMapOf(
-            "en" to "English",
-            "ru" to "Русский",
-            "ja" to "日本語 (Japanese)",
-            "zh" to "中文 (Chinese)",
-            "ko" to "한국어 (Korean)",
-            "es" to "Español (Spanish)",
-            "fr" to "Français (French)",
-            "de" to "Deutsch (German)",
-            "it" to "Italiano (Italian)",
-            "pt" to "Português (Portuguese)",
+            "en" to java.util.Locale.forLanguageTag("en").getDisplayLanguage(dictionaryDisplayLocale),
+            "ru" to java.util.Locale.forLanguageTag("ru").getDisplayLanguage(dictionaryDisplayLocale),
+            "ja" to java.util.Locale.forLanguageTag("ja").getDisplayLanguage(dictionaryDisplayLocale),
+            "zh" to java.util.Locale.forLanguageTag("zh").getDisplayLanguage(dictionaryDisplayLocale),
+            "ko" to java.util.Locale.forLanguageTag("ko").getDisplayLanguage(dictionaryDisplayLocale),
+            "es" to java.util.Locale.forLanguageTag("es").getDisplayLanguage(dictionaryDisplayLocale),
+            "fr" to java.util.Locale.forLanguageTag("fr").getDisplayLanguage(dictionaryDisplayLocale),
+            "de" to java.util.Locale.forLanguageTag("de").getDisplayLanguage(dictionaryDisplayLocale),
+            "it" to java.util.Locale.forLanguageTag("it").getDisplayLanguage(dictionaryDisplayLocale),
+            "pt" to java.util.Locale.forLanguageTag("pt").getDisplayLanguage(dictionaryDisplayLocale),
         )
         val items = mutableListOf<Preference.PreferenceItem<out Any>>(
             Preference.PreferenceItem.TextPreference(

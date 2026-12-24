@@ -131,6 +131,18 @@ class SyncManager(
             if (rethrowErrors) {
                 throw e
             }
+        } catch (e: Throwable) {
+            // An Error - in practice OutOfMemoryError while building the local backup on a
+            // small-heap device - must not take the whole process down from a Sync Now tap.
+            // Report it like any other sync failure and surface it to callers as a plain
+            // exception so their error UI runs instead of the crash handler.
+            this.logcat(LogPriority.ERROR, e) { "Sync error" }
+            if (showUserNotification) {
+                notifier.showSyncError("Sync error: ${e.message}")
+            }
+            if (rethrowErrors) {
+                throw IllegalStateException("Sync failed: ${e.message}", e)
+            }
         }
     }
 
@@ -168,6 +180,14 @@ class SyncManager(
             // Never swallow cancellation: sync must stop instead of reporting a backup error.
             BackupDiagnosticLog.log(context, "sync_backup_cancelled", "source=cloud_sync")
             throw e
+        } catch (e: OutOfMemoryError) {
+            // Heap exhaustion is an Error, not an Exception: without this branch it escapes both
+            // this catch and syncData's (Exception-only) one and kills the app — that is how the
+            // cloud-sync OOM became a fatal crash. The backup Worker already reports OOM as a
+            // backup failure instead of crashing; sync does the same.
+            BackupDiagnosticLog.logError(context, "sync_backup_failed", e)
+            this.logcat(LogPriority.ERROR, e) { "Failed to create local backup for sync" }
+            null
         } catch (e: Exception) {
             this.logcat(LogPriority.ERROR, e) { "Failed to create local backup for sync" }
             null
