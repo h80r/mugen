@@ -948,6 +948,13 @@
     <string name="achievement_night_owl_title">Coruja noturna</string>
     <string name="achievement_no_achievements">Nenhuma conquista</string>
     <string name="achievement_no_activity">Nenhuma atividade</string>
+    <string name="achievement_heatmap_title">Atividade</string>
+    <string name="achievement_heatmap_period">365 dias</string>
+    <string name="achievement_heatmap_less">Menos</string>
+    <string name="achievement_heatmap_more">Mais</string>
+    <string name="achievement_summary_active_days">Dias ativos</string>
+    <string name="achievement_summary_current_streak">Sequência atual</string>
+    <string name="achievement_summary_best_streak">Melhor sequência</string>
     <string name="achievement_no_data">Sem dados</string>
     <string name="achievement_perfect_balance_desc">Leia 1.000 capítulos e assista 1.000 episódios</string>
     <string name="achievement_perfect_balance_title">Equilíbrio perfeito</string>
