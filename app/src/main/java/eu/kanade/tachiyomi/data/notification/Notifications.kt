@@ -27,7 +27,14 @@ object Notifications {
      */
     private const val GROUP_LIBRARY = "group_library"
     const val CHANNEL_LIBRARY_PROGRESS = "library_progress_channel"
+
+    // Owned by MangaMetadataUpdateJob (foreground info + progress).
     const val ID_LIBRARY_PROGRESS = -101
+
+    // Per-media progress ids for the three library update jobs, which may run in parallel.
+    const val ID_MANGA_LIBRARY_UPDATE_PROGRESS = -104
+    const val ID_ANIME_LIBRARY_UPDATE_PROGRESS = -105
+    const val ID_NOVEL_LIBRARY_UPDATE_PROGRESS = -106
     const val ID_ANIME_LIBRARY_PROGRESS = -121
     const val ID_NOVEL_LIBRARY_PROGRESS = -111
     const val ID_LIBRARY_SIZE_WARNING = -103
@@ -62,6 +69,12 @@ object Notifications {
     const val GROUP_NEW_CHAPTERS = "eu.kanade.tachiyomi.NEW_CHAPTERS"
     const val GROUP_NEW_NOVEL_CHAPTERS = "eu.kanade.tachiyomi.NEW_NOVEL_CHAPTERS"
     const val GROUP_NEW_EPISODES = "eu.kanade.tachiyomi.NEW_EPISODES"
+
+    // Per-entry new-update notification tags: anime and manga table ids both start at 1, so
+    // untagged per-entry ids (id.hashCode()) collided across media running in parallel and the
+    // second post silently replaced the first.
+    const val TAG_NEW_EPISODES = "eu.kanade.tachiyomi.TAG_NEW_EPISODES"
+    const val TAG_NEW_CHAPTERS = "eu.kanade.tachiyomi.TAG_NEW_CHAPTERS"
 
     /**
      * Notification channel and ids used by the backup/restore system.
@@ -129,7 +142,9 @@ object Notifications {
         "downloader_complete_channel",
         "backup_restore_complete_channel",
         "library_channel",
-        "library_progress_channel",
+        // I20: "library_progress_channel" (== CHANNEL_LIBRARY_PROGRESS) was listed here by
+        // mistake - createChannels deleted the ACTIVE progress channel on every cold start
+        // (wiping posted progress notifications) and then recreated it.
         "updates_ext_channel",
         "downloader_cache_renewal",
         "crash_logs_channel",

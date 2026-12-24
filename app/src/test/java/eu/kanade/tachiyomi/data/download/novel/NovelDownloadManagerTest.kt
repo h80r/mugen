@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.download.novel
 
 import android.app.Application
 import com.hippo.unifile.UniFile
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -22,6 +23,9 @@ class NovelDownloadManagerTest {
 
     @field:TempDir
     lateinit var tempDir: Path
+
+    // When true, fakeUniFile output streams fail so migration/export write paths can be exercised.
+    private var failOutputStreams = false
 
     @Test
     fun `downloadChapter returns false when chapter fetch times out`() {
@@ -64,7 +68,7 @@ class NovelDownloadManagerTest {
 
             val downloadsDir = tempDir.resolve("downloads").toFile()
             // Folder is named after the human-readable source name...
-            readableChapterFile(downloadsDir, "Novel Ninja", novel.title, chapter.id)
+            readableChapterFile(downloadsDir, "Novel Ninja", readableNovelDirName(novel), chapter.id)
                 .exists() shouldBe true
             // ...and never after the volatile default toString().
             val sourceDirs = File(downloadsDir, "novels").listFiles()?.map { it.name }.orEmpty()
@@ -91,9 +95,53 @@ class NovelDownloadManagerTest {
             )
 
             downloaded shouldBe true
-            readableChapterFile(tempDir.resolve("downloads").toFile(), source.name, novel.title, chapter.id)
-                .exists() shouldBe true
+            readableChapterFile(
+                tempDir.resolve("downloads").toFile(),
+                source.name,
+                readableNovelDirName(novel),
+                chapter.id,
+            ).exists() shouldBe true
             manager.getDownloadedChapterText(novel, chapter.id) shouldBe expectedText
+        }
+    }
+
+    @Test
+    fun `downloaded chapter is published atomically without leftover temp files`() {
+        runBlocking {
+            val source = MutableNovelSource(id = 10L, label = "Source A")
+            val manager = createManager(source = source, chapterText = "updated text")
+            val novel = Novel.create().copy(id = 1L, source = 10L, title = "Novel Title")
+            val chapter = NovelChapter.create().copy(id = 2L, novelId = 1L, url = "/chapter-2")
+            val chapterDir = tempDir.resolve("downloads").toFile()
+                .resolve("novels/${source.name}/${readableNovelDirName(novel)}")
+            chapterDir.mkdirs()
+            // A truncated file from a previous interrupted download must be fully replaced.
+            File(chapterDir, "${chapter.id}.html").writeText("stale partial")
+
+            manager.downloadChapter(novel = novel, chapter = chapter) shouldBe true
+
+            File(chapterDir, "${chapter.id}.html").readText() shouldBe "updated text"
+            chapterDir.listFiles()?.filter { it.name.endsWith(".tmp") }.orEmpty().shouldBeEmpty()
+            manager.getDownloadedChapterText(novel, chapter.id) shouldBe "updated text"
+        }
+    }
+
+    @Test
+    fun `failed fetch leaves previously downloaded content untouched`() {
+        runBlocking {
+            val source = MutableNovelSource(id = 10L, label = "Source A")
+            val manager = createManager(source = source, chapterText = null)
+            val novel = Novel.create().copy(id = 1L, source = 10L, title = "Novel Title")
+            val chapter = NovelChapter.create().copy(id = 2L, novelId = 1L, url = "/chapter-2")
+            val chapterDir = tempDir.resolve("downloads").toFile()
+                .resolve("novels/${source.name}/${readableNovelDirName(novel)}")
+            chapterDir.mkdirs()
+            File(chapterDir, "${chapter.id}.html").writeText("good content")
+
+            manager.downloadChapter(novel = novel, chapter = chapter) shouldBe false
+
+            File(chapterDir, "${chapter.id}.html").readText() shouldBe "good content"
+            chapterDir.listFiles()?.filter { it.name.endsWith(".tmp") }.orEmpty().shouldBeEmpty()
         }
     }
 
@@ -113,13 +161,72 @@ class NovelDownloadManagerTest {
                     writeText("stable")
                 }
             val readableFile =
-                readableChapterFile(tempDir.resolve("downloads").toFile(), source.name, novel.title, chapterId)
+                readableChapterFile(
+                    tempDir.resolve("downloads").toFile(),
+                    source.name,
+                    readableNovelDirName(novel),
+                    chapterId,
+                )
 
             manager.isChapterDownloaded(novel, chapterId) shouldBe true
 
             readableFile.exists() shouldBe true
             readableFile.readText() shouldBe "stable"
             stableFile.exists() shouldBe false
+        }
+    }
+
+    @Test
+    fun `failed readable migration removes the truncated copy and keeps serving the stable file`() {
+        runBlocking {
+            val source = MutableNovelSource(id = 10L, label = "Source A")
+            val manager = createManager(source = source, chapterText = null)
+            val novel = Novel.create().copy(id = 1L, source = 10L, title = "Novel Title")
+            val chapterId = 2L
+            stableChapterFile(tempDir.resolve("downloads").toFile(), novel, chapterId)
+                .apply {
+                    parentFile?.mkdirs()
+                    writeText("stable")
+                }
+            val readableFile = readableChapterFile(
+                tempDir.resolve("downloads").toFile(),
+                source.name,
+                readableNovelDirName(novel),
+                chapterId,
+            )
+
+            failOutputStreams = true
+            manager.getDownloadedChapterText(novel, chapterId) shouldBe "stable"
+            failOutputStreams = false
+
+            // The failed copy must not leave a truncated READABLE file behind: it would shadow
+            // the intact STABLE file on every following lookup.
+            readableFile.exists() shouldBe false
+            manager.getDownloadedChapterText(novel, chapterId) shouldBe "stable"
+            readableFile.readText() shouldBe "stable"
+        }
+    }
+
+    @Test
+    fun `deleteNovel does not wipe a same-title novel of the same source`() {
+        runBlocking {
+            val source = MutableNovelSource(id = 10L, label = "Source A")
+            val manager = createManager(source = source, chapterText = "text")
+            val novelA = Novel.create().copy(id = 1L, source = 10L, title = "Same Title")
+            val novelB = Novel.create().copy(id = 2L, source = 10L, title = "Same Title")
+            val chapterA = NovelChapter.create().copy(id = 11L, novelId = 1L, url = "/a")
+            val chapterB = NovelChapter.create().copy(id = 12L, novelId = 2L, url = "/b")
+
+            manager.downloadChapter(novelA, chapterA) shouldBe true
+            manager.downloadChapter(novelB, chapterB) shouldBe true
+
+            manager.deleteNovel(novelA)
+
+            // Pre-fix both novels shared "novels/Source A/Same Title" and deleting novel A
+            // removed novel B's chapters with it.
+            manager.isChapterDownloaded(novelB, chapterB.id) shouldBe true
+            manager.getDownloadedChapterText(novelB, chapterB.id) shouldBe "text"
+            manager.isChapterDownloaded(novelA, chapterA.id) shouldBe false
         }
     }
 
@@ -178,10 +285,60 @@ class NovelDownloadManagerTest {
         }
     }
 
+    @Test
+    fun `failed scan is not repeated within ttl and is retried after it expires`() {
+        runBlocking {
+            val source = MutableNovelSource(id = 10L, label = "Source A")
+            val novel = Novel.create().copy(id = 1L, source = 10L, title = "Novel")
+            val chapterId = 2L
+
+            var now = 1_000_000L
+            val manager = createManager(source = source, chapterText = null) { now }
+
+            // First miss walks the whole downloads tree and records a negative result.
+            manager.isChapterDownloaded(novel, chapterId) shouldBe false
+            val scansAfterFirst = manager.debugScanCount()
+
+            // Second miss within the TTL must be served from the negative cache: no rescan.
+            manager.isChapterDownloaded(novel, chapterId) shouldBe false
+            manager.debugScanCount() shouldBe scansAfterFirst
+
+            // After the TTL expires the scan runs again.
+            now += 61_000L
+            manager.isChapterDownloaded(novel, chapterId) shouldBe false
+            manager.debugScanCount() shouldBe scansAfterFirst + 1
+        }
+    }
+
+    @Test
+    fun `download clears the negative scan cache so the file is found immediately`() {
+        runBlocking {
+            val source = MutableNovelSource(id = 10L, label = "Source A")
+            val novel = Novel.create().copy(id = 1L, source = 10L, title = "Novel")
+            val chapter = NovelChapter.create().copy(id = 2L, novelId = 1L, url = "/chapter-2")
+
+            var now = 2_000_000L
+            val manager = createManager(source = source, chapterText = "downloaded text") { now }
+
+            // Miss first: the scan finds nothing and the negative cache is populated.
+            manager.isChapterDownloaded(novel, chapter.id) shouldBe false
+            val scansAfterMiss = manager.debugScanCount()
+            (scansAfterMiss > 0) shouldBe true
+
+            // Downloading the chapter must invalidate the negative cache...
+            manager.downloadChapter(novel, chapter) shouldBe true
+
+            // ...so the next lookup finds the file via the positive dir cache without a rescan.
+            manager.isChapterDownloaded(novel, chapter.id) shouldBe true
+            manager.debugScanCount() shouldBe scansAfterMiss
+        }
+    }
+
     private fun createManager(
         source: MutableNovelSource,
         chapterText: String?,
         applicationFilesDir: File? = null,
+        clock: () -> Long = System::currentTimeMillis,
     ): NovelDownloadManager {
         val storageManager = mockk<StorageManager>()
         every { storageManager.getDownloadsDirectory() } returns fakeUniFile(
@@ -203,6 +360,7 @@ class NovelDownloadManagerTest {
             storageManager = storageManager,
             downloadCache = null,
             fetchChapterText = { _, _ -> chapterText },
+            clock = clock,
         )
     }
 
@@ -219,6 +377,9 @@ class NovelDownloadManagerTest {
         return File(baseDir, "novels/$sourceName/$novelTitle/$chapterId.html")
     }
 
+    /** READABLE novel directories carry the novel id so same-title novels never share a folder. */
+    private fun readableNovelDirName(novel: Novel): String = "${novel.title} [${novel.id}]"
+
     private fun legacyChapterFile(baseDir: File, novel: Novel, chapterId: Long): File {
         return File(baseDir, "novels/${novel.source}/${novel.id}/$chapterId.html")
     }
@@ -228,13 +389,23 @@ class NovelDownloadManagerTest {
         return mockk(relaxed = true) {
             every { getName() } returns normalized.name
             every { getFilePath() } returns normalized.absolutePath
+            every { getParentFile() } answers {
+                normalized.parentFile?.let { fakeUniFile(it) }
+            }
+            every { renameTo(any()) } answers {
+                normalized.renameTo(File(normalized.parentFile, firstArg<String>()))
+            }
             every { isDirectory() } answers { normalized.isDirectory }
             every { isFile() } answers { normalized.isFile }
             every { exists() } answers { normalized.exists() }
             every { length() } answers { normalized.length() }
             every { canRead() } answers { normalized.canRead() }
             every { canWrite() } answers { normalized.canWrite() }
-            every { delete() } answers { normalized.delete() }
+            // Production TreeUriFile deletes directories recursively; mirror that (plain
+            // File.delete() fails on non-empty dirs and broke deleteNovel coverage).
+            every { delete() } answers {
+                if (normalized.isDirectory) normalized.deleteRecursively() else normalized.delete()
+            }
             every { listFiles() } answers {
                 normalized.listFiles()
                     ?.map { fakeUniFile(it) }
@@ -259,8 +430,12 @@ class NovelDownloadManagerTest {
                 fakeUniFile(child)
             }
             every { openInputStream() } answers { FileInputStream(normalized) }
-            every { openOutputStream() } answers { FileOutputStream(normalized) }
+            every { openOutputStream() } answers {
+                if (failOutputStreams) throw java.io.IOException("disk full")
+                FileOutputStream(normalized)
+            }
             every { openOutputStream(any()) } answers {
+                if (failOutputStreams) throw java.io.IOException("disk full")
                 FileOutputStream(normalized, firstArg())
             }
         }

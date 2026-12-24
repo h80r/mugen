@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.domain.extensionrepo.model.ExtensionRepo
+import mihon.domain.extensionstore.model.repoDisplayNameFallback
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.extension.novel.model.NovelPlugin
 
@@ -19,11 +20,14 @@ class NovelPluginApi(
 ) : NovelPluginApiFacade {
     override suspend fun fetchAvailablePlugins(): List<NovelPlugin.Available> {
         return withContext(Dispatchers.IO) {
+            _repoFetchErrors.value = emptyMap() // "since the last refresh" semantics
             val repos = repoProvider.getAll()
             repos.flatMap { repo ->
                 fetchPluginsFromRepo(repo).map { plugin ->
                     plugin.copy(
-                        repoName = repo.name.ifBlank { repo.shortName ?: repo.baseUrl },
+                        // A blank store name must not surface as a raw url label: collapse it to
+                        // owner/repo-style text like the manga/anime store badges do.
+                        repoName = repo.name.ifBlank { repo.shortName ?: repo.baseUrl.repoDisplayNameFallback() },
                     )
                 }
             }
@@ -35,8 +39,13 @@ class NovelPluginApi(
 
     private suspend fun fetchPluginsFromRepo(repo: ExtensionRepo): List<NovelPlugin.Available> {
         return try {
-            val payload = fetcher.fetch(repo.baseUrl)
-            parser.parse(payload, repo.baseUrl)
+            // Prefer the canonical index url (e.g. a pasted index.pb/repo.json); fall back to
+            // probing the base url candidates (plugins.*/index.*).
+            val targetUrl = repo.indexUrl?.takeIf { it.isNotBlank() } ?: repo.baseUrl
+            val payload = fetcher.fetch(targetUrl)
+            val plugins = parser.parse(payload, targetUrl)
+            _repoFetchErrors.update { it - repo.baseUrl } // recovered: drop stale error
+            plugins
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

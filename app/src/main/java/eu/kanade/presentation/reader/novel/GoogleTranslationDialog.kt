@@ -75,6 +75,7 @@ fun GoogleTranslationDialog(
     translationPhase: TranslationPhase = TranslationPhase.IDLE,
     isVisible: Boolean,
     hasCache: Boolean,
+    isRateLimited: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onResume: () -> Unit,
@@ -85,8 +86,6 @@ fun GoogleTranslationDialog(
     onSetTargetLang: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    @Suppress("UNUSED_PARAMETER")
-    val unusedResume = onResume
     var sourceLang by remember(readerSettings.googleTranslationSourceLang) {
         mutableStateOf(readerSettings.googleTranslationSourceLang)
     }
@@ -120,15 +119,17 @@ fun GoogleTranslationDialog(
     val aurora = AuroraTheme.colors
     val baseScheme = MaterialTheme.colorScheme
     var sheetReveal by remember { mutableFloatStateOf(0f) }
+    val supportsBlurBehind = eu.kanade.presentation.util.rememberSupportsBlurBehind(aurora.isEInk)
 
-    val sheetContainer = remember(aurora.isDark, aurora.isEInk) {
+    val sheetContainer = remember(aurora.isDark, aurora.isEInk, supportsBlurBehind) {
         when {
             aurora.isEInk -> baseScheme.surfaceContainerHigh
+            !supportsBlurBehind -> aurora.surface
             aurora.isDark -> Color.Black.copy(alpha = 0.70f)
             else -> Color.White.copy(alpha = 0.88f)
         }
     }
-    val auroraScheme = remember(baseScheme, aurora) {
+    val auroraScheme = remember(baseScheme, aurora, sheetContainer) {
         baseScheme.copy(
             primary = aurora.accent,
             onPrimary = if (aurora.isDark) aurora.background else Color.White,
@@ -143,7 +144,6 @@ fun GoogleTranslationDialog(
         bottomEnd = ZeroCornerSize,
     )
     val pageMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.75f).dp
-    val supportsBlurBehind = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !aurora.isEInk
 
     MaterialTheme(
         colorScheme = auroraScheme,
@@ -158,7 +158,7 @@ fun GoogleTranslationDialog(
                 shape = sheetShape,
             ),
             containerColor = sheetContainer,
-            scrimAlpha = 0f,
+            scrimAlpha = if (supportsBlurBehind) 0f else 0.5f,
             applyStatusBarsPadding = false,
             onRevealChange = { sheetReveal = it },
         ) {
@@ -167,13 +167,11 @@ fun GoogleTranslationDialog(
 
             DisposableEffect(window, supportsBlurBehind) {
                 val w = window
-                if (w != null) {
+                if (w != null && supportsBlurBehind) {
                     w.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
                     w.setDimAmount(0f)
-                    if (supportsBlurBehind) {
-                        w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                        w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                    }
+                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    w.attributes = w.attributes.apply { blurBehindRadius = 0 }
                 }
                 onDispose {
                     if (w != null && supportsBlurBehind) {
@@ -186,6 +184,7 @@ fun GoogleTranslationDialog(
 
             LaunchedEffect(window, supportsBlurBehind) {
                 val w = window ?: return@LaunchedEffect
+                if (!supportsBlurBehind) return@LaunchedEffect
                 snapshotFlow { revealState.value.coerceIn(0f, 1f) }
                     .map { reveal -> (reveal * 20f).roundToInt().coerceIn(0, 20) }
                     .distinctUntilChanged()
@@ -298,6 +297,15 @@ fun GoogleTranslationDialog(
                     }
                 }
 
+                if (isRateLimited) {
+                    Text(
+                        text = stringResource(AYMR.strings.novel_reader_google_translate_rate_limited),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = aurora.textSecondary,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                }
+
                 if (hasCache) {
                     AuroraGlassSection {
                         Row(
@@ -390,6 +398,23 @@ fun GoogleTranslationDialog(
                                 ) {
                                     Text(
                                         stringResource(AYMR.strings.novel_reader_google_translate_hide_translation),
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                            isRateLimited -> {
+                                // A 429 storm left the chapter partially translated; offer the
+                                // explicit retry instead of a plain Start so the state is honest.
+                                Button(
+                                    onClick = onResume,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(24.dp),
+                                ) {
+                                    Text(
+                                        stringResource(AYMR.strings.novel_reader_google_translate_resume),
                                         maxLines = 1,
                                         textAlign = TextAlign.Center,
                                     )

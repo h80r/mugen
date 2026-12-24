@@ -75,6 +75,7 @@ import eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextAnchor
 import eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextRenderer
 import eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextRendererActions
 import eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextSelection
+import eu.kanade.tachiyomi.ui.reader.novel.NovelSelectionAnchor
 import eu.kanade.tachiyomi.ui.reader.novel.SelectedTextAction
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderBackgroundTexture
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderSettings
@@ -91,6 +92,7 @@ internal const val MENU_ID_COPY = 0x9003
 internal const val MENU_ID_SELECT_SENTENCE = 0x9004
 internal const val MENU_ID_SHARE = 0x9005
 internal const val MENU_ID_SELECT_PARAGRAPH = 0x9006
+internal const val MENU_ID_HIGHLIGHT = 0x9007
 
 /**
  * Extra stillness required after the long-press timer fires before a selection is actually
@@ -506,6 +508,15 @@ internal class NovelPageReaderTextView constructor(
     private val selectionHandlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     var isDictionaryEnabled = false
     var isTranslationEnabled = false
+
+    /**
+     * Persistent address of the text rendered by this view: the chapter id, the source block
+     * index and the offset of this view's text inside that block (slices of one block carry a
+     * non-zero start). When the chapter id is null the renderer cannot anchor selections.
+     */
+    var selectionAnchorChapterId: Long? = null
+    var selectionAnchorBlockIndex: Int = 0
+    var selectionAnchorTextStartInBlock: Int = 0
     private var isDetaching = false
 
     override fun onDetachedFromWindow() {
@@ -584,6 +595,17 @@ internal class NovelPageReaderTextView constructor(
                         context.getString(AYMR.strings.novel_reader_text_selection_action_translate.resourceId),
                     )
                 }
+                // The view either can anchor selections at all or not; the anchor itself is
+                // computed from the live selection at click time (the system may open this menu
+                // before our selection listener has published localSelection).
+                if (selectionAnchorChapterId != null) {
+                    menu.add(
+                        Menu.NONE,
+                        MENU_ID_HIGHLIGHT,
+                        menuOrder + 2,
+                        context.getString(AYMR.strings.novel_highlight_action_save.resourceId),
+                    )
+                }
                 return true
             }
 
@@ -631,6 +653,19 @@ internal class NovelPageReaderTextView constructor(
                         mode?.finish()
                         return true
                     }
+                    MENU_ID_HIGHLIGHT -> {
+                        if (selection == null) return false
+                        isExecutingAction = true
+                        val selectionWithAction = selection.copy(triggerAction = SelectedTextAction.HIGHLIGHT)
+                        onSelectedTextSelectionChanged(selectionWithAction)
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(AYMR.strings.novel_highlight_saved.resourceId),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                        mode?.finish()
+                        return true
+                    }
                 }
                 return false
             }
@@ -669,8 +704,12 @@ internal class NovelPageReaderTextView constructor(
         // the hierarchy for a new focus target. That search re-enters Compose layout and crashes
         // with "Cannot start a writer when another writer is pending". Selection here is driven by
         // Selection.setSelection(), so Android focus is not needed.
-        isFocusable = false
-        isFocusableInTouchMode = false
+        // Focus matters for selection: the editor raises its drag handles only on a focused
+        // view, and in touch mode a view must be focusable-IN-touch-mode to take focus at all
+        // (programmatic requestFocus included). Detach-time focus searches stay neutralized by
+        // the clearFocus/focusSearch guards above (the original "writer pending" crash).
+        isFocusable = selectionInteractionEnabled
+        isFocusableInTouchMode = selectionInteractionEnabled
         isLongClickable = selectionInteractionEnabled
         if (!selectionInteractionEnabled) {
             clearSelectionPromotion()
@@ -997,6 +1036,9 @@ internal class NovelPageReaderTextView constructor(
         Selection.setSelection(spannable, selectionStart, selectionEnd)
         publishSelection(selectionStart, selectionEnd)
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (!isFocused) {
+            requestFocus()
+        }
         return true
     }
 
@@ -1175,6 +1217,14 @@ internal class NovelPageReaderTextView constructor(
 
         val locationOnScreen = IntArray(2)
         getLocationOnScreen(locationOnScreen)
+        val selectionAnchor = selectionAnchorChapterId?.let { chapterId ->
+            NovelSelectionAnchor(
+                chapterId = chapterId,
+                blockIndex = selectionAnchorBlockIndex,
+                charStart = selectionAnchorTextStartInBlock + start,
+                charEndExclusive = selectionAnchorTextStartInBlock + end,
+            )
+        }
         localSelection = NovelSelectedTextSelection(
             sessionId = selectionSessionIdProvider(),
             renderer = selectionRenderer,
@@ -1185,6 +1235,7 @@ internal class NovelPageReaderTextView constructor(
                 rightPx = (locationOnScreen[0] + bounds.right).roundToInt(),
                 bottomPx = (locationOnScreen[1] + bounds.bottom).roundToInt(),
             ),
+            selectionAnchor = selectionAnchor,
         )
         if (!applyingCoordinatedSelection) {
             onSelectedTextSelectionChanged(localSelection)
@@ -1213,6 +1264,19 @@ internal class NovelPageReaderTextView constructor(
         val start = Selection.getSelectionStart(spannable)
         val end = Selection.getSelectionEnd(spannable)
         return start >= 0 && end >= 0 && start != end
+    }
+
+    /**
+     * True when [x, y] lands on or near the painted selection bounds. Selection drag handles
+     * render just outside the rect, so the finger gets extra slack around it.
+     */
+    private fun isTouchNearSelectionBounds(x: Float, y: Float): Boolean {
+        if (selectionBoundsInView.isEmpty) return false
+        val grabSlopPx = touchSlopPx * 4f
+        return x >= selectionBoundsInView.left - grabSlopPx &&
+            x <= selectionBoundsInView.right + grabSlopPx &&
+            y >= selectionBoundsInView.top - grabSlopPx &&
+            y <= selectionBoundsInView.bottom + grabSlopPx
     }
 
     private fun clearSelection() {
@@ -1322,7 +1386,11 @@ internal class NovelPageReaderTextView constructor(
         publishSelection(selectionStart, selectionEnd)
         selectionCoordinator?.beginSelection(this, selectionStart, selectionEnd)
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        startSelectionActionMode()
+        // The editor attaches its drag handles only once the view holds focus. Its own action
+        // mode surfaces from the registered custom callback - starting ours here would kill it.
+        if (!isFocused) {
+            requestFocus()
+        }
         return true
     }
 
@@ -1702,6 +1770,7 @@ internal fun NovelPageReaderPageContent(
     ttsHighlightColor: Color = Color.Transparent,
     selectionRenderer: NovelSelectedTextRenderer = NovelSelectedTextRenderer.PAGE_READER,
     selectionSessionIdProvider: () -> Long = { 0L },
+    selectionAnchorChapterId: Long? = null,
     onSelectedTextSelectionChanged: (NovelSelectedTextSelection?) -> Unit = {},
     onSelectionRendererActionsChanged: (NovelSelectedTextRendererActions) -> Unit = {},
     selectionClearRequestToken: Int = 0,
@@ -1830,6 +1899,9 @@ internal fun NovelPageReaderPageContent(
                                     },
                                     selectionRenderer = selectionRenderer,
                                     selectionSessionIdProvider = selectionSessionIdProvider,
+                                    selectionAnchorChapterId = selectionAnchorChapterId,
+                                    selectionAnchorBlockIndex = block.sourceBlockIndex,
+                                    selectionAnchorTextStartInBlock = block.sourceTextStart ?: 0,
                                     onSelectedTextSelectionChanged = onSelectedTextSelectionChanged,
                                     onSelectionRendererActionsChanged = onSelectionRendererActionsChanged,
                                     selectionCoordinator = selectionCoordinator,
@@ -1882,6 +1954,9 @@ internal fun NovelPageReaderPageContent(
                                     },
                                     selectionRenderer = selectionRenderer,
                                     selectionSessionIdProvider = selectionSessionIdProvider,
+                                    selectionAnchorChapterId = selectionAnchorChapterId,
+                                    selectionAnchorBlockIndex = block.sourceBlockIndex,
+                                    selectionAnchorTextStartInBlock = block.sourceTextStart ?: 0,
                                     onSelectedTextSelectionChanged = onSelectedTextSelectionChanged,
                                     onSelectionRendererActionsChanged = onSelectionRendererActionsChanged,
                                     selectionCoordinator = selectionCoordinator,
@@ -2009,6 +2084,9 @@ internal fun NovelPageReaderTextBlock(
     baseTypefaceStyle: Int = Typeface.NORMAL,
     selectionRenderer: NovelSelectedTextRenderer? = null,
     selectionSessionIdProvider: () -> Long = { 0L },
+    selectionAnchorChapterId: Long? = null,
+    selectionAnchorBlockIndex: Int = 0,
+    selectionAnchorTextStartInBlock: Int = 0,
     onSelectedTextSelectionChanged: (NovelSelectedTextSelection?) -> Unit = {},
     onSelectionRendererActionsChanged: (NovelSelectedTextRendererActions) -> Unit = {},
     selectionCoordinator: NovelPageReaderSelectionCoordinator? = null,
@@ -2038,6 +2116,15 @@ internal fun NovelPageReaderTextBlock(
         textTypeface
     }
     val blockTextColor = textColorOverride ?: if (isChapterTitle) chapterTitleTextColor else textColor
+
+    // Paint saved highlights over the rendered slice before anything consumes the text.
+    val text = paintNovelSliceHighlights(
+        text = text,
+        chapterId = selectionAnchorChapterId,
+        blockIndex = selectionAnchorBlockIndex,
+        sliceStart = selectionAnchorTextStartInBlock,
+        sliceEndExclusive = selectionAnchorTextStartInBlock + text.length,
+    )
     val blockTextShadow = resolveReaderTextShadow(
         textShadowEnabled = textShadowEnabled,
         textShadowColor = textShadowColor,
@@ -2112,6 +2199,9 @@ internal fun NovelPageReaderTextBlock(
         update = { textView ->
             textView.isDictionaryEnabled = readerSettings.novelDictionaryEnabled
             textView.isTranslationEnabled = readerSettings.selectedTextTranslationEnabled
+            textView.selectionAnchorChapterId = selectionAnchorChapterId
+            textView.selectionAnchorBlockIndex = selectionAnchorBlockIndex
+            textView.selectionAnchorTextStartInBlock = selectionAnchorTextStartInBlock
             textView.updatePlainTapHandler(onPlainTap)
             textView.updateSelectionGestureActiveChangedHandler(onSelectionGestureActiveChanged)
             textView.updateSelectionInteractionEnabled(selectionInteractionEnabled)

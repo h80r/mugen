@@ -16,9 +16,10 @@ import data.Mangas
 import dataanime.Animehistory
 import dataanime.Animes
 import dataanime.Episodes
+import dataanime.Reels_favorites
+import dataanime.Reels_follows
 import datanovel.Novel_chapters
 import datanovel.Novel_history
-import datanovel.Novel_quotes
 import datanovel.Novels
 import dev.h80r.mugen.BuildConfig
 import eu.kanade.domain.extension.novel.interactor.TrustNovelExtension
@@ -39,6 +40,8 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadProvider
 import eu.kanade.tachiyomi.data.download.novel.NovelDownloadCache
+import eu.kanade.tachiyomi.data.download.novel.NovelDownloadManager
+import eu.kanade.tachiyomi.data.download.novel.NovelTranslatedDownloadManager
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.sync.service.GoogleDriveService
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -66,7 +69,6 @@ import eu.kanade.tachiyomi.extension.novel.api.NovelPluginIndexFetcher
 import eu.kanade.tachiyomi.extension.novel.api.NovelPluginIndexParser
 import eu.kanade.tachiyomi.extension.novel.api.NovelPluginRepoProvider
 import eu.kanade.tachiyomi.extension.novel.kotlin.KotlinNovelExtensionInstaller
-import eu.kanade.tachiyomi.extension.novel.repo.InMemoryNovelPluginStorage
 import eu.kanade.tachiyomi.extension.novel.repo.NovelPluginRepoParser
 import eu.kanade.tachiyomi.extension.novel.repo.NovelPluginRepoService
 import eu.kanade.tachiyomi.extension.novel.repo.NovelPluginRepoServiceContract
@@ -141,7 +143,6 @@ import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.api.addSingletonFactory
 import uy.kohesive.injekt.api.get
 import java.io.File
-import eu.kanade.tachiyomi.extension.novel.repo.NovelPluginStorage as NovelRepoPluginStorage
 
 class AppModule(val app: Application) : InjektModule {
     companion object {
@@ -188,6 +189,56 @@ class AppModule(val app: Application) : InjektModule {
                 Log.e(LOG_TAG, "Failed to delete DB file '$dbName'; app may crash. path=${dbFile.absolutePath}")
             }
         }
+    }
+
+    /**
+     * Mugen shipped its own novel migration 26 (`novel_quotes`), while upstream's 26 creates
+     * `novel_highlights` and its 27 alters it. A device that ran mugen's 26 would skip upstream's
+     * and then fail on 27. Before upstream's migrations run, rebuild the highlights table in its
+     * 26 shape, move the saved quotes into it and drop `novel_quotes`, so the schema matches
+     * upstream exactly. No-op on databases that never had `novel_quotes`.
+     */
+    private fun reconcileForkNovelQuotes(db: SupportSQLiteDatabase) {
+        val hasForkQuotes = db.query(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'novel_quotes'",
+        ).use { it.moveToFirst() }
+        if (!hasForkQuotes) return
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS novel_highlights (
+                _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                novel_id INTEGER NOT NULL,
+                chapter_id INTEGER NOT NULL,
+                block_index INTEGER NOT NULL DEFAULT 0,
+                char_start INTEGER NOT NULL DEFAULT 0,
+                char_end_exclusive INTEGER NOT NULL DEFAULT 0,
+                normalized_text TEXT NOT NULL DEFAULT '',
+                color_argb INTEGER NOT NULL DEFAULT 4294688813,
+                note TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY(novel_id) REFERENCES novels(_id) ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS novel_highlights_novel_id_index ON novel_highlights(novel_id)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS novel_highlights_chapter_id_index ON novel_highlights(chapter_id)",
+        )
+        // Offsets stay 0: the quote's text is kept in normalized_text, and the reader finds the
+        // passage by text when no anchor is stored (same matching mugen's quotes used).
+        db.execSQL(
+            """
+            INSERT INTO novel_highlights(novel_id, chapter_id, normalized_text, created_at, updated_at)
+            SELECT c.novel_id, q.chapter_id, q.quote_text, q.saved_at, q.saved_at
+            FROM novel_quotes q
+            JOIN novel_chapters c ON c._id = q.chapter_id
+            """.trimIndent(),
+        )
+        db.execSQL("DROP TABLE novel_quotes")
     }
 
     private fun ensureNovelDatabaseIsUsable(context: Context) =
@@ -455,6 +506,10 @@ class AppModule(val app: Application) : InjektModule {
                 RequerySQLiteOpenHelperFactory()
             },
             callback = object : AndroidSqliteDriver.Callback(NovelDatabase.Schema) {
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                    reconcileForkNovelQuotes(db)
+                    super.onUpgrade(db, oldVersion, newVersion)
+                }
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     super.onOpen(db)
                     setPragma(db, "foreign_keys = ON")
@@ -499,9 +554,6 @@ class AppModule(val app: Application) : InjektModule {
                     custom_genreAdapter = StringListColumnAdapter,
                     update_strategyAdapter = MangaUpdateStrategyColumnAdapter,
                 ),
-                novel_quotesAdapter = Novel_quotes.Adapter(
-                    saved_atAdapter = DateColumnAdapter,
-                ),
             )
         }
 
@@ -518,6 +570,12 @@ class AppModule(val app: Application) : InjektModule {
                     custom_genreAdapter = StringListColumnAdapter,
                     update_strategyAdapter = AnimeUpdateStrategyColumnAdapter,
                     fetch_typeAdapter = FetchTypeColumnAdapter,
+                ),
+                reels_favoritesAdapter = Reels_favorites.Adapter(
+                    added_atAdapter = DateColumnAdapter,
+                ),
+                reels_followsAdapter = Reels_follows.Adapter(
+                    added_atAdapter = DateColumnAdapter,
                 ),
             )
         }
@@ -741,6 +799,7 @@ class AppModule(val app: Application) : InjektModule {
                     ShizukuApkInstallBackendAdapter(app),
                     DhizukuApkInstallBackendAdapter(app),
                 ),
+                pendingInstallStore = PendingApkInstallStore(get()),
             )
         }
         addSingletonFactory { KotlinNovelExtensionInstaller(app, get<NetworkHelper>().client, get(), get()) }
@@ -750,7 +809,6 @@ class AppModule(val app: Application) : InjektModule {
         }
         addSingletonFactory { NovelExtensionUpdateChecker() }
         addSingletonFactory { NovelPluginRepoParser(get()) }
-        addSingletonFactory<NovelRepoPluginStorage> { InMemoryNovelPluginStorage() }
         addSingletonFactory { NovelPluginRepoService(get<NetworkHelper>().client, get()) }
         addSingletonFactory<NovelPluginRepoServiceContract> { get<NovelPluginRepoService>() }
         addSingletonFactory { NovelPluginRepoUpdateInteractor(get(), get(), get()) }
@@ -770,6 +828,10 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { AnimeDownloadManager(app) }
         addSingletonFactory { AnimeDownloadCache(app) }
         addSingletonFactory { NovelDownloadCache() }
+        // F9: shared singletons - per-screen NovelDownloadManager instances defeated the SAF
+        // scan caches (the same pattern was already fixed once elsewhere, see BMG-10).
+        addSingletonFactory { NovelDownloadManager() }
+        addSingletonFactory { NovelTranslatedDownloadManager() }
 
         addSingletonFactory { TrackerManager(app) }
         addSingletonFactory { DelayedAnimeTrackingStore(app) }

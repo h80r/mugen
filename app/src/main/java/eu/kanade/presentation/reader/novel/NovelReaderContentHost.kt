@@ -1,5 +1,6 @@
 package eu.kanade.presentation.reader.novel
 
+import android.content.Context
 import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.KeyEvent
@@ -126,6 +127,7 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.library.novel.quotes.NovelQuoteCardShareSheet
 import eu.kanade.presentation.reader.DisplayRefreshHost
 import eu.kanade.presentation.reader.components.AutoScrollActionFab
 import eu.kanade.presentation.reader.curl.resolveSpreadSlotCount
@@ -187,9 +189,14 @@ import eu.kanade.tachiyomi.ui.reader.novel.tts.resolvePlainPageReaderTtsAnchors
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import tachiyomi.domain.book.novel.model.NovelHighlight
+import tachiyomi.domain.book.novel.model.NovelHighlightWithChapter
 import tachiyomi.domain.source.novel.service.NovelSourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -204,6 +211,7 @@ import java.io.File
 import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import androidx.compose.runtime.collectAsState as androidxCollectAsState
 
 @Suppress("ktlint:standard:max-line-length", "UNNECESSARY_SAFE_CALL", "USELESS_ELVIS")
 @OptIn(ExperimentalFoundationApi::class)
@@ -217,6 +225,10 @@ internal fun NovelReaderContentHost(
     // Explicit move requested by the core (resume, seek bar, chapter picker, TTS, search).
     bookSeekRequest: BookSeekRequest? = null,
     bookWindow: NovelBookWindowState = NovelBookWindowState.EMPTY,
+    chapterHighlights: Flow<List<NovelHighlight>> = emptyFlow(),
+    // Novel-wide highlight items (joined with chapter names) for the panel/quotes surfaces.
+    highlightItems: Flow<List<NovelHighlightWithChapter>> = emptyFlow(),
+    defaultHighlightColor: Long = 0L,
     actions: NovelReaderScreenActions,
 ) {
     val onBack = actions.onBack
@@ -228,11 +240,13 @@ internal fun NovelReaderContentHost(
     val onStopGeminiTranslation = actions.onStopGeminiTranslation
     val onToggleGeminiTranslationVisibility = actions.onToggleGeminiTranslationVisibility
     val onClearGeminiTranslation = actions.onClearGeminiTranslation
+    val onClearGeminiTranslationForSwitch = actions.onClearGeminiTranslationForSwitch
     val onClearAllGeminiTranslationCache = actions.onClearAllGeminiTranslationCache
     val onAddAiTranslationLog = actions.onAddAiTranslationLog
     val onClearGeminiLogs = actions.onClearGeminiLogs
     val onSetGeminiApiKey = actions.onSetGeminiApiKey
     val onSetGeminiModel = actions.onSetGeminiModel
+    val onRefreshGeminiModels = actions.onRefreshGeminiModels
     val onSetGeminiBatchSize = actions.onSetGeminiBatchSize
     val onSetGeminiConcurrency = actions.onSetGeminiConcurrency
     val onSetGeminiRelaxedMode = actions.onSetGeminiRelaxedMode
@@ -300,6 +314,8 @@ internal fun NovelReaderContentHost(
     val onDisableTts = actions.onDisableTts
     val onPreviewTtsVoice = actions.onPreviewTtsVoice
     val onStopTtsVoicePreview = actions.onStopTtsVoicePreview
+    val onSetTtsSleepTimer = actions.onSetTtsSleepTimer
+    val onSetTtsSleepTimerEndOfChapter = actions.onSetTtsSleepTimerEndOfChapter
     val onOpenPreviousChapter = actions.onOpenPreviousChapter
     val onOpenNextChapter = actions.onOpenNextChapter
     val onPrepareAutoScrollHandoff = actions.onPrepareAutoScrollHandoff
@@ -467,7 +483,7 @@ internal fun NovelReaderContentHost(
     val mountedRendererSwitchToken = remember { longArrayOf(state.seamlessSwitchToken) }
     val seamlessRendererSwap = mountedReaderRenderer[0] != null &&
         state.seamlessSwitchToken != mountedRendererSwitchToken[0]
-    var showWebView by remember(
+    var requestedShowWebView by remember(
         state.chapter.id,
         state.readerSettings.preferWebViewRenderer,
         state.contentBlocks.size,
@@ -489,8 +505,6 @@ internal fun NovelReaderContentHost(
             },
         )
     }
-    mountedReaderRenderer[0] = showWebView
-    mountedRendererSwitchToken[0] = state.seamlessSwitchToken
     val nextSelectedTextSelectionSessionId = remember(state.chapter.id) {
         {
             selectedTextSelectionSessionId += 1
@@ -508,8 +522,8 @@ internal fun NovelReaderContentHost(
     ) {
         // Never flip the mounted renderer as part of a seamless chapter swap (see comment above).
         if (seamlessRendererSwap) return@LaunchedEffect
-        showWebView = syncShowWebViewWithReaderSettings(
-            currentShowWebView = showWebView,
+        requestedShowWebView = syncShowWebViewWithReaderSettings(
+            currentShowWebView = requestedShowWebView,
             preferWebViewRenderer = state.readerSettings.preferWebViewRenderer,
             richNativeRendererExperimentalEnabled = state.readerSettings.richNativeRendererExperimental,
             pageReaderEnabled = state.readerSettings.pageReader,
@@ -528,7 +542,16 @@ internal fun NovelReaderContentHost(
     val eInkProfile by uiPreferences.eInkProfile().collectAsState()
     val displayRefreshHost = remember { DisplayRefreshHost() }
     val sourceId = state.novel.source
-    val hasSourceOverride = remember(sourceId) { readerPreferences.getSourceOverride(sourceId) != null }
+    // Reactive on purpose: toggling "For this source" in the settings dialog must immediately
+    // redirect the auto-scroll preference writer below. A remember(sourceId) snapshot went stale
+    // for the whole session, writing per-source changes into the global prefs (and recreating a
+    // just-deleted override through updateSourceOverride's empty-default branch).
+    val hasSourceOverrideFlow = remember(sourceId) {
+        readerPreferences.sourceOverrides().changes().map { it.containsKey(sourceId) }
+    }
+    val hasSourceOverride by hasSourceOverrideFlow.androidxCollectAsState(
+        initial = readerPreferences.getSourceOverride(sourceId) != null,
+    )
     var pageViewportSize by remember(state.chapter.id) { mutableStateOf(IntSize.Zero) }
     var hasCompletedInitialReaderLayout by remember(state.chapter.id) { mutableStateOf(false) }
     val autoScrollHandoff = remember(state.chapter.id) {
@@ -561,6 +584,104 @@ internal fun NovelReaderContentHost(
         mutableStateOf<TranslationSwitchRequest?>(null)
     }
     var requestedTtsChapterSyncTarget by remember(state.chapter.id) { mutableStateOf<Long?>(null) }
+    // The chapter WebView must not leave the composition in the same frame the renderer decision
+    // flips: removing the focused WebView re-focuses the window root, and that cascade re-enters
+    // Compose layout inside applyChanges ("Cannot start a writer when another writer is pending").
+    // The unmount lags one focus-safe frame; the mount direction stays immediate.
+    val showWebView = rememberFocusSafeInteropUnmount(
+        unmountRequested = !requestedShowWebView,
+        prepareUnmount = { webViewInstance?.prepareForFocusSafeUnmount() },
+        cancelPrepare = { webViewInstance?.cancelFocusSafeUnmount() },
+    ).not()
+    mountedReaderRenderer[0] = showWebView
+    mountedRendererSwitchToken[0] = state.seamlessSwitchToken
+
+    // Paint saved highlights into whichever WebView is mounted: re-applied when the WebView
+    // becomes ready, when the highlight list changes, and after each document load from
+    // onPageFinished.
+    val chapterHighlightList by chapterHighlights.androidxCollectAsState(emptyList())
+    val highlightItemList by highlightItems.androidxCollectAsState(emptyList())
+    var editingHighlightId by remember { mutableStateOf<Long?>(null) }
+    var showHighlightsPanel by remember { mutableStateOf(false) }
+    LaunchedEffect(webViewInstance, chapterHighlightList) {
+        webViewInstance?.applyNovelHighlightsToPage(chapterHighlightList)
+    }
+
+    val panelContext = LocalContext.current
+    NovelHighlightsPanel(
+        visible = showHighlightsPanel,
+        novelTitle = state.novel.title,
+        items = highlightItemList,
+        defaultColorArgb = defaultHighlightColor,
+        onDefaultColorChange = actions.onDefaultHighlightColorChanged,
+        onDismiss = { showHighlightsPanel = false },
+        onEdit = { highlightId ->
+            showHighlightsPanel = false
+            editingHighlightId = highlightId
+        },
+        onDelete = { highlightId -> actions.onDeleteHighlight(highlightId) },
+        onCopy = { text ->
+            val clipboard = panelContext.getSystemService(Context.CLIPBOARD_SERVICE)
+                as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("highlight", text))
+            android.widget.Toast.makeText(
+                panelContext,
+                panelContext.getString(AYMR.strings.novel_highlight_action_copy.resourceId),
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        },
+    )
+
+    val editingHighlightItem = editingHighlightId?.let { id ->
+        highlightItemList.firstOrNull { it.highlight.id == id }
+    }
+    var cardShareItem by remember { mutableStateOf<NovelHighlightWithChapter?>(null) }
+    if (editingHighlightItem != null) {
+        val context = LocalContext.current
+        NovelHighlightEditorSheet(
+            item = editingHighlightItem,
+            onDismiss = { editingHighlightId = null },
+            onSave = { note, colorArgb ->
+                actions.onUpdateHighlight(editingHighlightItem.highlight.id, note, colorArgb)
+                // Выбранный цвет запоминается как последний использованный для новых выделений.
+                actions.onDefaultHighlightColorChanged(colorArgb)
+                editingHighlightId = null
+            },
+            onDelete = {
+                actions.onDeleteHighlight(editingHighlightItem.highlight.id)
+                editingHighlightId = null
+            },
+            onCopy = { text ->
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                    as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("highlight", text))
+                Toast.makeText(
+                    context,
+                    context.getString(AYMR.strings.novel_highlight_action_copy.resourceId),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+            onShare = { text ->
+                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, text)
+                }
+                context.startActivity(android.content.Intent.createChooser(intent, null))
+            },
+            onShareCard = { note, colorArgb ->
+                cardShareItem = editingHighlightItem.copy(
+                    highlight = editingHighlightItem.highlight.copy(note = note, colorArgb = colorArgb),
+                )
+                editingHighlightId = null
+            },
+        )
+    }
+    cardShareItem?.let { item ->
+        NovelQuoteCardShareSheet(
+            item = item,
+            onDismiss = { cardShareItem = null },
+        )
+    }
     var pendingProgrammaticTtsBlockIndex by remember(state.chapter.id) { mutableStateOf<Int?>(null) }
     var suppressManualTtsPauseUntilMs by remember(state.chapter.id) { mutableLongStateOf(0L) }
     val shouldHideWebViewUntilReveal = state.enableJs
@@ -1013,6 +1134,29 @@ internal fun NovelReaderContentHost(
         viewportHeightPx = pageViewportSize.height,
         minSpreadWidthPx = novelSpreadMinWidthPx,
     )
+    // Reserve room for a display cutout on the short edges of a spread. Spread columns run to the
+    // very edge of the screen (the "spine" is just two margins meeting at center), so without this
+    // the first/last characters slide under a camera punch-hole on devices that render into the
+    // cutout area. Gated on the cutout-guard setting and only when a spread is actually active.
+    val spreadCutoutLeftPx = if (novelSpreadColumns > 1 && state.readerSettings.spreadCutoutGuard) {
+        rootInsets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout())?.left ?: 0
+    } else {
+        0
+    }
+    val spreadCutoutRightPx = if (novelSpreadColumns > 1 && state.readerSettings.spreadCutoutGuard) {
+        rootInsets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout())?.right ?: 0
+    } else {
+        0
+    }
+    // A spread page's contentPadding is bumped by a small vertical safety so the first and last
+    // lines stay clear of a device's rounded screen corners. Pagination must use the same bumped
+    // value (via spreadContentPaddingPx below) so the rendered page and its text box agree.
+    val spreadContentPadding = if (novelSpreadColumns > 1) {
+        contentPaddingPx + with(density) { NOVEL_SPREAD_VERTICAL_SAFE_DP.dp }
+    } else {
+        contentPaddingPx
+    }
+    val spreadContentPaddingPx = with(density) { spreadContentPadding.roundToPx() }
     val pageReaderPages: List<List<PlainPageSlice>> = remember(
         state.chapter.id,
         pageReaderTextBlocks,
@@ -1056,21 +1200,37 @@ internal fun NovelReaderContentHost(
                     lineHeight = state.readerSettings.lineHeight,
                 ).roundToPx()
             }
-            val verticalPaddingPx = topPaddingPx +
-                bottomPaddingPx +
-                bookBottomInsetPx +
-                pageFitSafetyPx +
-                navigationBarHeight
-            // The margin is the breathing room around the whole spread, not doubled per column: a
-            // spread column's width is the full content area (screen minus margins) split evenly,
-            // with a thin gap between the two columns rather than each getting its own margin.
-            val contentWidthPx = (screenWidthPx - horizontalPaddingPx).coerceAtLeast(1)
-            val spreadColumnWidthPx = if (novelSpreadColumns > 1) {
-                val gapPx = with(density) { NOVEL_SPREAD_COLUMN_GAP_DP.dp.roundToPx() }
-                ((contentWidthPx - gapPx) / novelSpreadColumns).coerceAtLeast(1)
+            val verticalPaddingPx = if (novelSpreadColumns > 1) {
+                // Compact spread: breathing margin (with a small vertical safety folded in so the
+                // first/last line stays clear of rounded screen corners) + anti-clip inset + book
+                // bottom inset. The status bar and navigation bar are dropped (landscape usually
+                // has neither). Must match the rendered page's own top+bottom reservation or the
+                // bottom line clips.
+                resolveNovelSpreadPageVerticalPadding(
+                    contentPaddingPx = spreadContentPaddingPx,
+                    pageFitSafetyPx = pageFitSafetyPx,
+                    bookBottomInsetPx = bookBottomInsetPx,
+                )
             } else {
-                contentWidthPx
+                topPaddingPx +
+                    bottomPaddingPx +
+                    bookBottomInsetPx +
+                    pageFitSafetyPx +
+                    navigationBarHeight
             }
+            // Spread columns keep the same horizontal margin the single-page reader applies, so a
+            // column's text width is the half-slot width minus both margins. It must match exactly
+            // what the renderers lay out (full-width columns with an inner margin) or reflowed text
+            // would overflow the page; the visible "spine" is the two margins meeting at center.
+            // Reserved cutout room on the short edges is subtracted so columns never slide under a
+            // camera punch-hole.
+            val spreadColumnWidthPx = resolveNovelSpreadColumnTextWidth(
+                screenWidthPx = screenWidthPx,
+                horizontalPaddingPx = horizontalPaddingPx,
+                columns = novelSpreadColumns,
+                cutoutLeftPx = spreadCutoutLeftPx,
+                cutoutRightPx = spreadCutoutRightPx,
+            )
             paginatePlainPageBlocks(
                 textBlocks = pageReaderTextBlocks,
                 paragraphSpacingPx = with(density) { state.readerSettings.paragraphSpacing.dp.roundToPx() },
@@ -1136,18 +1296,26 @@ internal fun NovelReaderContentHost(
                     lineHeight = state.readerSettings.lineHeight,
                 ).roundToPx()
             }
-            val verticalPaddingPx = topPaddingPx +
-                bottomPaddingPx +
-                bookBottomInsetPx +
-                pageFitSafetyPx +
-                navigationBarHeight
-            val contentWidthPx = (screenWidthPx - horizontalPaddingPx).coerceAtLeast(1)
-            val spreadColumnWidthPx = if (novelSpreadColumns > 1) {
-                val gapPx = with(density) { NOVEL_SPREAD_COLUMN_GAP_DP.dp.roundToPx() }
-                ((contentWidthPx - gapPx) / novelSpreadColumns).coerceAtLeast(1)
+            val verticalPaddingPx = if (novelSpreadColumns > 1) {
+                resolveNovelSpreadPageVerticalPadding(
+                    contentPaddingPx = spreadContentPaddingPx,
+                    pageFitSafetyPx = pageFitSafetyPx,
+                    bookBottomInsetPx = bookBottomInsetPx,
+                )
             } else {
-                contentWidthPx
+                topPaddingPx +
+                    bottomPaddingPx +
+                    bookBottomInsetPx +
+                    pageFitSafetyPx +
+                    navigationBarHeight
             }
+            val spreadColumnWidthPx = resolveNovelSpreadColumnTextWidth(
+                screenWidthPx = screenWidthPx,
+                horizontalPaddingPx = horizontalPaddingPx,
+                columns = novelSpreadColumns,
+                cutoutLeftPx = spreadCutoutLeftPx,
+                cutoutRightPx = spreadCutoutRightPx,
+            )
             paginateMixedRichPageBlocks(
                 richBlocks = pageReaderRichBlocks,
                 paragraphSpacingPx = with(density) { state.readerSettings.paragraphSpacing.dp.roundToPx() },
@@ -1317,8 +1485,7 @@ internal fun NovelReaderContentHost(
             }
         }
     val initialContentPage = pageReaderQuoteSeekPage ?: resolveInitialPageReaderPage(
-        savedPageReaderProgress = state.lastSavedPageReaderProgress,
-        legacyLastSavedIndex = state.lastSavedIndex,
+        savedRawProgress = state.lastSavedRawProgress,
         pageCount = pageReaderItemsCount.coerceAtLeast(1),
         chapterHandoffTarget = pageReaderChapterHandoffTarget,
     )
@@ -1406,6 +1573,15 @@ internal fun NovelReaderContentHost(
         )
     }
     val useNativeBookScroll = isBookMode && !bookRendererDecision.renderer.usesWebView
+    // Theme-derived TTS highlight palette (approved V4 auto-contrast): the accent adapts to the
+    // luminance of the reader background, so the spoken paragraph stays visible on every
+    // paper/parchment/dark surface. One source for the native span color, the chapter WebView
+    // script and the book engine CSS override.
+    val ttsHighlightPalette = resolveNovelTtsHighlightPalette(
+        accent = MaterialTheme.colorScheme.primary,
+        backgroundColor = textBackground,
+    )
+    val latestTtsHighlightPalette by rememberUpdatedState(ttsHighlightPalette)
     val webViewTtsNavigationAdapter = remember(state.chapter.id, scrollContentBlocks.size) {
         WebViewTtsNavigationAdapter(
             navigator = object : WebViewTtsNavigator {
@@ -1424,6 +1600,7 @@ internal fun NovelReaderContentHost(
                 }
             },
             totalBlocks = scrollContentBlocks.size.coerceAtLeast(1),
+            highlightCss = { latestTtsHighlightPalette.toChapterWebViewCss() },
         )
     }
     // Book TTS state is owned by NovelBookContentHost and published through the handle.
@@ -1528,6 +1705,28 @@ internal fun NovelReaderContentHost(
             }
         }
     }
+
+    // Spread mode changes the pager's slot space under the same pagerState: the setting can toggle
+    // live from the reader settings sheet, and rotation can flip the spread on/off. Park the pager
+    // on the slot that contains the currently displayed page instead of letting the raw index carry
+    // over — toggling the spread off from spread slot 2 must land on real page 4 (the first page of
+    // that spread), not on page 2.
+    LaunchedEffect(pagerState, pageReaderRendererRoute, novelSpreadColumns, pageReaderSpreadSlotCount) {
+        val currentRealPage = pageReaderProgressPageIndex.coerceIn(0, (pageReaderItemsCount - 1).coerceAtLeast(0))
+        val targetSlot = resolveSpreadSlotForPageIndex(currentRealPage, novelSpreadColumns)
+        val targetVirtualPage = if (pageReaderRendererRoute == NovelPageReaderRendererRoute.COMPOSE_PAGER) {
+            resolveComposePagerVirtualPageIndex(
+                actualPageIndex = targetSlot,
+                hasPreviousChapter = composePagerHasPreviousChapter,
+            )
+        } else {
+            targetSlot
+        }.coerceIn(0, (pagerState.pageCount - 1).coerceAtLeast(0))
+        if (pagerState.currentPage != targetVirtualPage) {
+            pagerState.scrollToPage(targetVirtualPage)
+        }
+    }
+
     var isInitialPositionRestored by remember(state.chapter.id) {
         mutableStateOf(false)
     }
@@ -1650,13 +1849,12 @@ internal fun NovelReaderContentHost(
         state.ttsUiState.pendingChapterHandoffId,
         state.ttsUiState.activeSession?.chapterId,
     ) {
-        val targetChapterId = state.ttsUiState.pendingChapterHandoffId
-            ?: resolveTtsAutoAdvancedChapterNavigationTarget(
-                currentChapterId = state.chapter.id,
-                activeTtsChapterId = state.ttsUiState.activeSession?.chapterId,
-                nextChapterId = state.nextChapterId,
-            )
-            ?: return@LaunchedEffect
+        val targetChapterId = resolveTtsChapterNavigationTarget(
+            pendingChapterHandoffId = state.ttsUiState.pendingChapterHandoffId,
+            currentChapterId = state.chapter.id,
+            activeTtsChapterId = state.ttsUiState.activeSession?.chapterId,
+            nextChapterId = state.nextChapterId,
+        ) ?: return@LaunchedEffect
         if (requestedTtsChapterSyncTarget == targetChapterId) return@LaunchedEffect
         requestedTtsChapterSyncTarget = targetChapterId
         // The book already holds the next chapter. Opening it here reloaded the whole reader in the
@@ -1741,27 +1939,24 @@ internal fun NovelReaderContentHost(
         state.ttsUiState.activeWordRange,
         state.ttsUiState.activeHighlightMode,
         bookTtsBlockAnchor,
+        isBookMode,
+        richScrollBlocks,
     ) {
-        val activeUtterance = state.ttsUiState.activeSession?.utterance
-        val activePageAnchor = if (usePageReader) {
-            activeUtterance?.id?.let(activePageReaderTtsAnchors::get)
-        } else {
-            null
-        }
-        NovelReaderTtsHighlightState(
-            sourceBlockIndex = state.ttsUiState.activeSourceBlockIndex,
-            utteranceText = state.ttsUiState.activeUtteranceText,
-            wordRange = state.ttsUiState.activeWordRange,
-            pageIndex = activePageAnchor?.pageCandidates
-                ?.firstOrNull { it == pageReaderProgressPageIndex }
-                ?: activePageAnchor?.pageIndex,
-            blockTextStart = activePageAnchor?.blockTextStart ?: activeUtterance?.blockTextStart,
-            blockTextEndExclusive = activePageAnchor?.blockTextEndExclusive ?: activeUtterance?.blockTextEndExclusive,
-            mode = state.ttsUiState.activeHighlightMode,
-            blockAnchor = bookTtsBlockAnchor,
+        buildNovelReaderTtsHighlightState(
+            activeUtterance = state.ttsUiState.activeSession?.utterance,
+            activeSourceBlockIndex = state.ttsUiState.activeSourceBlockIndex,
+            activeUtteranceText = state.ttsUiState.activeUtteranceText,
+            activeWordRange = state.ttsUiState.activeWordRange,
+            activeHighlightMode = state.ttsUiState.activeHighlightMode,
+            isBookMode = isBookMode,
+            usePageReader = usePageReader,
+            pageReaderProgressPageIndex = pageReaderProgressPageIndex,
+            activePageReaderTtsAnchors = activePageReaderTtsAnchors,
+            bookTtsBlockAnchor = bookTtsBlockAnchor,
+            richScrollBlocks = richScrollBlocks,
         )
     }
-    val ttsHighlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+    val ttsHighlightColor = ttsHighlightPalette.paragraphBackground
     val readingProgressPercent by remember(
         showWebView,
         webProgressPercent,
@@ -2363,6 +2558,7 @@ internal fun NovelReaderContentHost(
                 shouldShowNovelAtmosphereBackground(
                     usePageReader = usePageReader,
                     activePageTransitionStyle = activePageTransitionStyle,
+                    isBookMode = state.bookMode.isEnabled,
                 )
             ) {
                 NovelAtmosphereBackground(
@@ -2528,8 +2724,9 @@ internal fun NovelReaderContentHost(
                         forceBoldText = state.readerSettings.forceBoldText,
                         forceItalicText = state.readerSettings.forceItalicText,
                     )
-                    val bookReaderCss = remember(bookReaderBaseCss) {
-                        withNovelBookReaderContentOverrides(bookReaderBaseCss)
+                    val bookReaderCss = remember(bookReaderBaseCss, ttsHighlightPalette) {
+                        withNovelBookReaderContentOverrides(bookReaderBaseCss) +
+                            "\n" + ttsHighlightPalette.bookEngineOverrideCss()
                     }
 
                     if (isBookMode) {
@@ -2599,6 +2796,7 @@ internal fun NovelReaderContentHost(
                         ComposePagerPageRenderer(
                             pagerState = pagerState,
                             contentPages = pageReaderContentPages,
+                            chapterId = state.chapter.id,
                             spreadColumns = novelSpreadColumns,
                             transitionStyle = activePageTransitionStyle,
                             showBoundaryChapterPages = !seamlessChapterTransitionEnabled,
@@ -2615,8 +2813,10 @@ internal fun NovelReaderContentHost(
                             pageEdgeShadowAlpha = state.readerSettings.pageEdgeShadowAlpha,
                             textTypeface = composeTypeface,
                             chapterTitleTypeface = chapterTitleTypeface,
-                            contentPadding = contentPaddingPx,
+                            contentPadding = spreadContentPadding,
                             statusBarTopPadding = statusBarTopPadding,
+                            spreadCutoutLeftDp = with(density) { spreadCutoutLeftPx.toDp() },
+                            spreadCutoutRightDp = with(density) { spreadCutoutRightPx.toDp() },
                             ttsHighlightState = ttsHighlightState,
                             ttsHighlightColor = ttsHighlightColor,
                             hasPreviousChapter = state.previousChapterId != null,
@@ -2687,8 +2887,10 @@ internal fun NovelReaderContentHost(
                             pageEdgeShadowAlpha = state.readerSettings.pageEdgeShadowAlpha,
                             textTypeface = composeTypeface,
                             chapterTitleTypeface = chapterTitleTypeface,
-                            contentPadding = contentPaddingPx,
+                            contentPadding = spreadContentPadding,
                             statusBarTopPadding = statusBarTopPadding,
+                            spreadCutoutLeftDp = with(density) { spreadCutoutLeftPx.toDp() },
+                            spreadCutoutRightDp = with(density) { spreadCutoutRightPx.toDp() },
                             ttsHighlightState = ttsHighlightState,
                             ttsHighlightColor = ttsHighlightColor,
                             hasPreviousChapter = state.previousChapterId != null,
@@ -2743,8 +2945,10 @@ internal fun NovelReaderContentHost(
                             pageEdgeShadowAlpha = state.readerSettings.pageEdgeShadowAlpha,
                             textTypeface = composeTypeface,
                             chapterTitleTypeface = chapterTitleTypeface,
-                            contentPadding = contentPaddingPx,
+                            contentPadding = spreadContentPadding,
                             statusBarTopPadding = statusBarTopPadding,
+                            spreadCutoutLeftDp = with(density) { spreadCutoutLeftPx.toDp() },
+                            spreadCutoutRightDp = with(density) { spreadCutoutRightPx.toDp() },
                             ttsHighlightState = ttsHighlightState,
                             ttsHighlightColor = ttsHighlightColor,
                             hasPreviousChapter = state.previousChapterId != null,
@@ -2930,7 +3134,6 @@ internal fun NovelReaderContentHost(
                                                     .coerceAtLeast(0L)
                                                 when (
                                                     resolveVerticalChapterSwipeAction(
-                                                        swipeGesturesEnabled = state.readerSettings.swipeGestures,
                                                         swipeToNextChapter = state.readerSettings.swipeToNextChapter,
                                                         swipeToPrevChapter = state.readerSettings.swipeToPrevChapter,
                                                         deltaX = deltaX,
@@ -3074,6 +3277,8 @@ internal fun NovelReaderContentHost(
                                                         textShadowY = state.readerSettings.textShadowY,
                                                         selectionRenderer = NovelSelectedTextRenderer.NATIVE_SCROLL,
                                                         selectionSessionIdProvider = nextSelectedTextSelectionSessionId,
+                                                        selectionAnchorChapterId = state.chapter.id,
+                                                        selectionAnchorBlockIndex = index,
                                                         onSelectedTextSelectionChanged = onSelectedTextSelectionChanged,
                                                         onSelectionRendererActionsChanged = {
                                                             selectionRendererActions =
@@ -3124,6 +3329,8 @@ internal fun NovelReaderContentHost(
                                                     textShadowY = state.readerSettings.textShadowY,
                                                     selectionRenderer = NovelSelectedTextRenderer.NATIVE_SCROLL,
                                                     selectionSessionIdProvider = nextSelectedTextSelectionSessionId,
+                                                    selectionAnchorChapterId = state.chapter.id,
+                                                    selectionAnchorBlockIndex = index,
                                                     onSelectedTextSelectionChanged = onSelectedTextSelectionChanged,
                                                     onSelectionRendererActionsChanged = {
                                                         selectionRendererActions = it
@@ -3238,7 +3445,12 @@ internal fun NovelReaderContentHost(
                         bottomBarHeightPx = bottomBarHeight,
                         basePaddingPx = initialWebReaderPaddingPx,
                     )
-                    val initialPaddingHorizontal = with(density) { state.readerSettings.margin.dp.roundToPx() }
+                    // Canonical CSS unit for the chapter WebView is the density-independent px
+                    // (CSS px == dp under the WebView viewport), the same unit fontSize is passed
+                    // in on every path. Passing density-multiplied physical px here made the
+                    // horizontal margin ~density-times too wide and, for paragraph spacing,
+                    // visibly jump when onPageFinished re-applied the raw-dp value.
+                    val initialPaddingHorizontal = state.readerSettings.margin
                     val initialCssTextAlign = resolveWebViewTextAlignCss(state.readerSettings.textAlign)
                     val initialCssFirstLineIndent = resolveWebViewFirstLineIndentCss(
                         forceParagraphIndent = state.readerSettings.forceParagraphIndent,
@@ -3268,9 +3480,7 @@ internal fun NovelReaderContentHost(
                                     paddingHorizontal = initialPaddingHorizontal,
                                     fontSizePx = state.readerSettings.fontSize,
                                     lineHeightMultiplier = state.readerSettings.lineHeight,
-                                    paragraphSpacingPx = with(density) {
-                                        state.readerSettings.paragraphSpacing.dp.roundToPx()
-                                    },
+                                    paragraphSpacingPx = state.readerSettings.paragraphSpacing,
                                     textAlignCss = initialCssTextAlign,
                                     firstLineIndentCss = initialCssFirstLineIndent,
                                     textColorHex = colorToCssHex(textColor),
@@ -3378,6 +3588,8 @@ internal fun NovelReaderContentHost(
                                         bionicReadingEnabled = state.readerSettings.bionicReading,
                                     )
 
+                                    view?.applyNovelHighlightsToPage(chapterHighlightList)
+
                                     if (state.readerSettings.customJS.isNotEmpty()) {
                                         view?.evaluateJavascript(
                                             """
@@ -3407,7 +3619,7 @@ internal fun NovelReaderContentHost(
                                         view?.restoreWebViewScroll(
                                             progressPercent = state.lastSavedWebProgressPercent.coerceIn(0, 100),
                                             onComplete = { restored ->
-                                                shouldRestoreWebScroll = !restored
+                                                shouldRestoreWebScroll = resolveWebViewRestoreGate(restored)
                                                 if (restored) {
                                                     val settledProgress = view.resolveCurrentWebViewProgressPercent()
                                                     if (shouldDispatchWebProgressUpdate(
@@ -3464,6 +3676,7 @@ internal fun NovelReaderContentHost(
                                 registerWebReaderSelectionBridge(
                                     selectionSessionIdProvider = nextSelectedTextSelectionSessionId,
                                     onSelectedTextSelectionChanged = onSelectedTextSelectionChanged,
+                                    onHighlightClicked = { highlightId -> editingHighlightId = highlightId },
                                 )
 
                                 webViewClient = factoryWebViewClient
@@ -3518,6 +3731,7 @@ internal fun NovelReaderContentHost(
                             webView.registerWebReaderSelectionBridge(
                                 selectionSessionIdProvider = nextSelectedTextSelectionSessionId,
                                 onSelectedTextSelectionChanged = onSelectedTextSelectionChanged,
+                                onHighlightClicked = { highlightId -> editingHighlightId = highlightId },
                             )
                             val minWebSwipeDistancePx = minVerticalChapterSwipeDistancePx
                             val webSwipeHorizontalTolerancePx = verticalChapterSwipeHorizontalTolerancePx
@@ -3624,7 +3838,6 @@ internal fun NovelReaderContentHost(
 
                                             when (
                                                 resolveWebViewVerticalChapterSwipeAction(
-                                                    swipeGesturesEnabled = state.readerSettings.swipeGestures,
                                                     swipeToNextChapter = state.readerSettings.swipeToNextChapter,
                                                     swipeToPrevChapter = state.readerSettings.swipeToPrevChapter,
                                                     deltaX = deltaX,
@@ -3671,7 +3884,9 @@ internal fun NovelReaderContentHost(
                                 bottomBarHeightPx = bottomBarHeight,
                                 basePaddingPx = webReaderPaddingPx,
                             )
-                            val paddingHorizontal = with(density) { state.readerSettings.margin.dp.roundToPx() }
+                            // Raw dp: the canonical CSS unit of the chapter WebView (see
+                            // initialPaddingHorizontal).
+                            val paddingHorizontal = state.readerSettings.margin
                             val cssTextAlign = resolveWebViewTextAlignCss(state.readerSettings.textAlign)
                             val cssFirstLineIndent = resolveWebViewFirstLineIndentCss(
                                 forceParagraphIndent = state.readerSettings.forceParagraphIndent,
@@ -3693,8 +3908,10 @@ internal fun NovelReaderContentHost(
                                 textColor = textColor,
                                 backgroundColor = textBackground,
                             )
-                            val paragraphSpacingPx =
-                                with(density) { state.readerSettings.paragraphSpacing.dp.roundToPx() }
+                            // Raw dp, matching what applyReaderCss below receives: the fingerprint
+                            // must describe the styles that are actually applied or it never
+                            // compares equal and the CSS gets re-applied on every pass.
+                            val paragraphSpacingCssUnits = state.readerSettings.paragraphSpacing
                             val styleFingerprint = buildWebReaderCssFingerprint(
                                 chapterId = state.chapter.id,
                                 paddingTop = paddingTop,
@@ -3702,7 +3919,7 @@ internal fun NovelReaderContentHost(
                                 paddingHorizontal = paddingHorizontal,
                                 fontSizePx = state.readerSettings.fontSize,
                                 lineHeightMultiplier = state.readerSettings.lineHeight,
-                                paragraphSpacingPx = paragraphSpacingPx,
+                                paragraphSpacingPx = paragraphSpacingCssUnits,
                                 textAlignCss = cssTextAlign,
                                 firstLineIndentCss = cssFirstLineIndent,
                                 textColorHex = colorToCssHex(textColor),
@@ -3790,6 +4007,8 @@ internal fun NovelReaderContentHost(
                                     )
                                     appliedWebCssFingerprint = styleFingerprint
 
+                                    view?.applyNovelHighlightsToPage(chapterHighlightList)
+
                                     if (currentCustomJs.isNotEmpty()) {
                                         view?.evaluateJavascript(
                                             """
@@ -3819,7 +4038,7 @@ internal fun NovelReaderContentHost(
                                         view?.restoreWebViewScroll(
                                             progressPercent = currentRestoreProgress,
                                             onComplete = { restored ->
-                                                shouldRestoreWebScroll = !restored
+                                                shouldRestoreWebScroll = resolveWebViewRestoreGate(restored)
                                                 if (restored) {
                                                     val settledProgress = view.resolveCurrentWebViewProgressPercent()
                                                     if (shouldDispatchWebProgressUpdate(
@@ -3912,7 +4131,7 @@ internal fun NovelReaderContentHost(
                                     paddingHorizontal = paddingHorizontal,
                                     fontSizePx = state.readerSettings.fontSize,
                                     lineHeightMultiplier = state.readerSettings.lineHeight,
-                                    paragraphSpacingPx = paragraphSpacingPx,
+                                    paragraphSpacingPx = paragraphSpacingCssUnits,
                                     textAlignCss = cssTextAlign,
                                     firstLineIndentCss = cssFirstLineIndent,
                                     textColorHex = colorToCssHex(textColor),
@@ -4144,6 +4363,7 @@ internal fun NovelReaderContentHost(
                 modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter),
                 onBack = onBack,
                 onToggleBookmark = onToggleBookmark,
+                onOpenHighlights = { showHighlightsPanel = true },
                 onHapticTap = { appHaptics.tap() },
                 onIntervalChange = { persistAutoScrollIntervalPreference(it) },
                 onAdaptiveDelayChange = { persistAutoScrollAdaptiveDelayPreference(it) },
@@ -4171,7 +4391,7 @@ internal fun NovelReaderContentHost(
                     autoScrollExpanded = nextState.autoScrollExpanded
                 },
                 onShowFloatingButtonChange = {
-                    readerPreferences.showAutoScrollFloatingButton().set(it)
+                    autoScrollPreferenceWriter.persistShowFloatingButtonPreference(it)
                 },
                 onToggleExpanded = { autoScrollExpanded = !autoScrollExpanded },
             )
@@ -4233,6 +4453,8 @@ internal fun NovelReaderContentHost(
                 onDisableTts = onDisableTts,
                 onPreviewTtsVoice = onPreviewTtsVoice,
                 onStopTtsVoicePreview = onStopTtsVoicePreview,
+                onSetTtsSleepTimer = onSetTtsSleepTimer,
+                onSetTtsSleepTimerEndOfChapter = onSetTtsSleepTimerEndOfChapter,
                 onOpenPreviousChapterFromReader = { openPreviousChapterFromReader() },
                 onOpenNextChapterFromReader = { openNextChapterFromReader() },
                 navigationBarHeightPx = navigationBarHeight,
@@ -4262,7 +4484,7 @@ internal fun NovelReaderContentHost(
                                 clearSelectedTextSelection()
                             }
                             NovelSelectedTextConsoleAction.SAVE_QUOTE -> {
-                                onSaveQuote(consoleSelection.text)
+                                onSaveQuote(consoleSelection)
                                 Toast.makeText(context, quoteSavedMessage, Toast.LENGTH_SHORT).show()
                                 clearSelectedTextSelection()
                             }
@@ -4396,11 +4618,13 @@ internal fun NovelReaderContentHost(
                     onStopGeminiTranslation = onStopGeminiTranslation,
                     onToggleGeminiTranslationVisibility = onToggleGeminiTranslationVisibility,
                     onClearGeminiTranslation = onClearGeminiTranslation,
+                    onClearGeminiTranslationForSwitch = onClearGeminiTranslationForSwitch,
                     onClearAllGeminiTranslationCache = onClearAllGeminiTranslationCache,
                     onAddAiTranslationLog = onAddAiTranslationLog,
                     onClearGeminiLogs = onClearGeminiLogs,
                     onSetGeminiApiKey = onSetGeminiApiKey,
                     onSetGeminiModel = onSetGeminiModel,
+                    onRefreshGeminiModels = onRefreshGeminiModels,
                     onSetGeminiBatchSize = onSetGeminiBatchSize,
                     onSetGeminiConcurrency = onSetGeminiConcurrency,
                     onSetGeminiRelaxedMode = onSetGeminiRelaxedMode,
@@ -4498,4 +4722,9 @@ internal fun NovelReaderContentHost(
             }
         }
     }
+}
+
+/** Paints [highlights] into the reader WebView; idempotent, safe to call repeatedly. */
+private fun WebView.applyNovelHighlightsToPage(highlights: List<NovelHighlight>) {
+    evaluateJavascript(buildApplyNovelHighlightsJs(buildNovelHighlightsPayloadJson(highlights)), null)
 }

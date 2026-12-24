@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
@@ -276,6 +277,19 @@ internal fun resolvePageTurnCustomTapAction(
     }
 }
 
+/**
+ * Whether the PageCurl library may run its built-in edge taps after [PageCurlConfig.onCustomTap]
+ * returns false. With custom tap zones enabled the reader's grid owns every short tap, so a
+ * NONE zone must not fall through to the library's built-in backward/forward navigation.
+ */
+internal fun resolvePageTurnBuiltInTapNavigationEnabled(
+    customTapZonesEnabled: Boolean,
+    tapToScrollEnabled: Boolean,
+    canMoveInDirection: Boolean,
+): Boolean {
+    return !customTapZonesEnabled && tapToScrollEnabled && canMoveInDirection
+}
+
 internal fun resolvePageTurnConfiguredTapAction(
     zoneAction: NovelReaderTapZoneAction,
     currentPage: Int,
@@ -390,6 +404,10 @@ internal fun PageTurnPageRenderer(
     chapterTitleTypeface: Typeface?,
     contentPadding: Dp,
     statusBarTopPadding: Dp,
+    // Horizontal (Dp) reserved on the short edges of a spread so text stays clear of a display
+    // cutout. Non-zero only when two-page landscape expands to the screen edges.
+    spreadCutoutLeftDp: Dp = 0.dp,
+    spreadCutoutRightDp: Dp = 0.dp,
     ttsHighlightState: NovelReaderTtsHighlightState? = null,
     ttsHighlightColor: Color = Color.Transparent,
     hasPreviousChapter: Boolean,
@@ -603,9 +621,16 @@ internal fun PageTurnPageRenderer(
         pageCurlConfig.shadowOffset = DpOffset(rendererConfig.shadowOffsetXDp.dp, 0.dp)
         pageCurlConfig.dragBackwardEnabled = !selectionActive && currentPage > 0
         pageCurlConfig.dragForwardEnabled = !selectionActive && currentPage < virtualPageCount - 1
-        pageCurlConfig.tapBackwardEnabled = !selectionActive && latestTapToScrollEnabled && currentActualPage > 0
-        pageCurlConfig.tapForwardEnabled =
-            !selectionActive && latestTapToScrollEnabled && currentActualPage < actualPageCount - 1
+        pageCurlConfig.tapBackwardEnabled = !selectionActive && resolvePageTurnBuiltInTapNavigationEnabled(
+            customTapZonesEnabled = latestCustomTapZonesEnabled,
+            tapToScrollEnabled = latestTapToScrollEnabled,
+            canMoveInDirection = currentActualPage > 0,
+        )
+        pageCurlConfig.tapForwardEnabled = !selectionActive && resolvePageTurnBuiltInTapNavigationEnabled(
+            customTapZonesEnabled = latestCustomTapZonesEnabled,
+            tapToScrollEnabled = latestTapToScrollEnabled,
+            canMoveInDirection = currentActualPage < actualPageCount - 1,
+        )
         pageCurlConfig.tapCustomEnabled = !selectionActive && rendererConfig.tapCustomEnabled
         pageCurlConfig.dragInteraction = dragInteraction
         pageCurlConfig.tapInteraction = tapInteraction
@@ -894,6 +919,7 @@ internal fun PageTurnPageRenderer(
                         ttsHighlightState = ttsHighlightState,
                         ttsHighlightColor = ttsHighlightColor,
                         selectionSessionIdProvider = selectionSessionIdProvider,
+                        selectionAnchorChapterId = chapterId,
                         onSelectedTextSelectionChanged = onSelectedTextSelectionChanged,
                         onSelectionRendererActionsChanged = onSelectionRendererActionsChanged,
                         selectionClearRequestToken = selectionClearRequestToken,
@@ -902,7 +928,11 @@ internal fun PageTurnPageRenderer(
                         touchHandlingEnabled = false,
                     )
                 } else {
-                    Row(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = spreadCutoutLeftDp, end = spreadCutoutRightDp),
+                    ) {
                         spreadPages.forEach { spreadPage ->
                             NovelPageReaderPageContent(
                                 contentPage = spreadPage,
@@ -921,10 +951,11 @@ internal fun PageTurnPageRenderer(
                                 textShadowX = readerSettings.textShadowX,
                                 textShadowY = readerSettings.textShadowY,
                                 contentPadding = contentPadding,
-                                statusBarTopPadding = statusBarTopPadding,
+                                statusBarTopPadding = if (spreadPages.size > 1) 0.dp else statusBarTopPadding,
                                 ttsHighlightState = ttsHighlightState,
                                 ttsHighlightColor = ttsHighlightColor,
                                 selectionSessionIdProvider = selectionSessionIdProvider,
+                                selectionAnchorChapterId = chapterId,
                                 onSelectedTextSelectionChanged = onSelectedTextSelectionChanged,
                                 onSelectionRendererActionsChanged = onSelectionRendererActionsChanged,
                                 selectionClearRequestToken = selectionClearRequestToken,

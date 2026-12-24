@@ -1,9 +1,13 @@
 package eu.kanade.tachiyomi.ui.home
 
 import android.content.Context
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.domain.source.anime.interactor.GetEnabledAnimeSources
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UserProfilePreferences
+import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -87,10 +91,13 @@ internal class HomeHubScreenModel(
     private val getNextEpisodes: GetNextEpisodes by injectLazy()
     private val getLibraryAnime: GetLibraryAnime by injectLazy()
     private val getAnimeCategories: GetAnimeCategories by injectLazy()
+    private val getEnabledAnimeSources: GetEnabledAnimeSources by injectLazy()
     private val sourcePreferences: SourcePreferences by injectLazy()
     private val sourceManager: AnimeSourceManager by injectLazy()
     private val streakChecker: tachiyomi.data.achievement.handler.checkers.StreakAchievementChecker by injectLazy()
     private val activityDataRepository: tachiyomi.domain.achievement.repository.ActivityDataRepository by injectLazy()
+    private val discoveryRepository: tachiyomi.domain.discovery.repository.DiscoveryRepository by injectLazy()
+    private val discoveryPreferences: eu.kanade.domain.discovery.service.DiscoveryPreferences by injectLazy()
 
     override val avatarFileName: String = "user_avatar.jpg"
 
@@ -173,6 +180,99 @@ internal class HomeHubScreenModel(
         cached.hero?.let { hero ->
             screenModelScope.launchIO {
                 loadHeroEpisode(hero.entryId, hero.subId)
+            }
+        }
+
+        // Enabled (installed) anime sources for the Home source picker — mirrors Browse's logic.
+        // Feed (Reels) sources are excluded: they are not catalogue sources and cannot be
+        // browsed/searched from the Home picker; they are opened via the dedicated Reels screen.
+        screenModelScope.launchIO {
+            getEnabledAnimeSources.subscribe().collectLatest { sources ->
+                mutableState.update {
+                    it.copy(
+                        availableSources = sources.filterNot { s -> s.isFeedSource }.distinctBy { it.id }.map { s ->
+                            HomeSourceItem(
+                                id = s.id,
+                                name = s.name,
+                                lang = s.lang,
+                                isLocal = s.id == tachiyomi.source.local.entries.anime.LocalAnimeSource.ID,
+                                iconBitmap = animeExtensionManager.getAppIconForSource(
+                                    s.id,
+                                )?.toBitmap()?.asImageBitmap(),
+                            )
+                        },
+                    )
+                }
+            }
+        }
+
+        // Тизер ленты «Для тебя» — чтение только из БД (ноль сети на рендер Home).
+        screenModelScope.launchIO {
+            combine(
+                discoveryRepository.subscribe(tachiyomi.domain.discovery.model.DiscoveryMediaType.ANIME),
+                discoveryPreferences.discoveryEnabled().changes(),
+                discoveryPreferences.teaserCount().changes(),
+                discoveryRepository.subscribeHidden(tachiyomi.domain.discovery.model.DiscoveryMediaType.ANIME),
+                discoveryRepository.subscribeBlacklist(tachiyomi.domain.discovery.model.DiscoveryMediaType.ANIME),
+            ) { items, enabled, count, hidden, blacklist ->
+                items.filterNot { it.cleanTitle in hidden } to Triple(
+                    enabled,
+                    count,
+                    eu.kanade.tachiyomi.data.discovery.expandGenreSet(blacklist.toList()),
+                )
+            }
+                .collectLatest { (visible, prefs) ->
+                    val (enabled, count, expandedBlacklist) = prefs
+                    val filtered = visible.filterNot {
+                        eu.kanade.tachiyomi.data.discovery.isBlacklisted(it, expandedBlacklist)
+                    }
+                    cachedDiscoveryPool = eu.kanade.tachiyomi.data.discovery.dedupeCrossRow(filtered)
+                    val teaser = if (enabled) {
+                        composeTeaserItems(
+                            cachedDiscoveryPool,
+                            count,
+                            offset = discoveryOffset,
+                        )
+                    } else {
+                        emptyList()
+                    }
+                    mutableState.update { it.copy(discovery = teaser, discoveryEnabled = enabled) }
+                }
+        }
+    }
+
+    private var cachedDiscoveryPool: List<tachiyomi.domain.discovery.model.DiscoverySuggestion> = emptyList()
+    private var discoveryOffset: Int = 0
+
+    override fun rotateOrRefreshDiscovery() {
+        if (!discoveryPreferences.discoveryEnabled().get()) return
+        val count = discoveryPreferences.teaserCount().get().coerceIn(3, 20)
+        val pool = cachedDiscoveryPool
+        if (pool.size > count) {
+            val nextOffset = discoveryOffset + count
+            if (nextOffset < pool.size) {
+                discoveryOffset = nextOffset
+                val teaser = composeTeaserItems(pool, count, offset = discoveryOffset)
+                mutableState.update { it.copy(discovery = teaser) }
+                return
+            }
+        }
+        discoveryOffset = 0
+        if (state.value.isDiscoveryRefreshing) return
+        // Ручной рефреш делит общий cooldown с feed-экраном (5 мин от нажатия).
+        val now = System.currentTimeMillis()
+        val lastManual = discoveryPreferences.manualRefreshAt().get().takeIf { it > 0L }
+        if (eu.kanade.tachiyomi.ui.discovery.remainingCooldownSeconds(lastManual, now) > 0L) return
+        discoveryPreferences.manualRefreshAt().set(now)
+        mutableState.update { it.copy(isDiscoveryRefreshing = true) }
+        screenModelScope.launchIO {
+            try {
+                Injekt.get<eu.kanade.tachiyomi.data.discovery.DiscoveryRunner>().run(
+                    listOf(tachiyomi.domain.discovery.model.DiscoveryMediaType.ANIME),
+                    isManualRefresh = true,
+                )
+            } finally {
+                mutableState.update { it.copy(isDiscoveryRefreshing = false) }
             }
         }
     }
@@ -369,7 +469,13 @@ internal class HomeHubScreenModel(
         )
     }
 
+    private val animeExtensionManager: AnimeExtensionManager by injectLazy()
+
     fun getLastUsedAnimeSourceId(): Long = sourcePreferences.lastUsedAnimeSource().get()
+
+    fun setLastUsedAnimeSourceId(sourceId: Long) {
+        sourcePreferences.lastUsedAnimeSource().set(sourceId)
+    }
 
     fun getLastUsedAnimeSourceName(): String? {
         val sourceId = sourcePreferences.lastUsedAnimeSource().get()

@@ -87,6 +87,7 @@ import eu.kanade.presentation.reader.appbars.BottomBarButtonFlags
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.components.AutoScrollActionFab
 import eu.kanade.presentation.reader.manga.MangaSeriesInterstitialOverlay
+import eu.kanade.presentation.reader.manga.ReaderFinaleOverlay
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.data.coil.TachiyomiImageDecoder
@@ -190,6 +191,16 @@ class ReaderActivity : BaseActivity() {
 
     var isScrollingThroughPages = false
         private set
+
+    /**
+     * B-H2: the page-slider callback marks programmatic page moves so the viewers skip their
+     * scroll-induced hideMenu during the gesture. The mark is consumed by the first resulting
+     * page-change/scroll event; it used to never reset, so after the first slider use the pager
+     * stopped hiding the menu on swipes for the rest of the session.
+     */
+    fun consumeScrollingThroughPages() {
+        isScrollingThroughPages = false
+    }
 
     private fun isEInkMode(): Boolean = uiPreferences.eInkProfile().get().isEnabled
 
@@ -480,7 +491,6 @@ class ReaderActivity : BaseActivity() {
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     val isHttpSource = viewModel.getSource() is HttpSource
-                    val isFullscreen by readerPreferences.fullscreen().collectAsStateWithLifecycle()
                     val flashOnPageChange by readerPreferences.flashOnPageChange().collectAsStateWithLifecycle()
 
                     val colorOverlayEnabled by readerPreferences.colorFilter().collectAsStateWithLifecycle()
@@ -572,7 +582,6 @@ class ReaderActivity : BaseActivity() {
 
                     ReaderAppBars(
                         visible = state.menuVisible,
-                        fullscreen = isFullscreen,
 
                         mangaTitle = state.manga?.title,
                         chapterTitle = state.currentChapter?.chapter?.name,
@@ -599,8 +608,12 @@ class ReaderActivity : BaseActivity() {
                             moveToPageIndex(it)
                         },
 
+                        // B-L: resolveDefault = true so the toolbar icon shows the ACTUAL mode
+                        // (matching the selection dialog's highlight); with false the toolbar
+                        // kept drawing ic_reader_default ("auto") while the dialog resolved the
+                        // real mode, and the two disagreed for series/global defaults.
                         readingMode = ReadingMode.fromPreference(
-                            viewModel.getMangaReadingMode(resolveDefault = false),
+                            viewModel.getMangaReadingMode(resolveDefault = true),
                         ),
                         onClickReadingMode = viewModel::openReadingModeSelectDialog,
                         orientation = ReaderOrientation.fromPreference(
@@ -772,37 +785,64 @@ class ReaderActivity : BaseActivity() {
                         null -> {}
                     }
 
-                    state.seriesInterstitialState?.let { seriesState ->
-                        val onContinue = seriesState.nextManga?.manga?.id?.let { nextMangaId ->
-                            seriesState.nextChapterId?.let { nextChapterId ->
-                                {
-                                    viewModel.clearSeriesInterstitial()
-                                    startActivity(
-                                        ReaderActivity.newIntent(
-                                            this@ReaderActivity,
-                                            nextMangaId,
-                                            nextChapterId,
-                                            seriesId,
-                                        ),
-                                    )
-                                    finish()
-                                }
-                            }
-                        }
-
-                        MangaSeriesInterstitialOverlay(
-                            state = seriesState,
-                            onBackToSeries = {
-                                viewModel.clearSeriesInterstitial()
+                    state.finaleState?.let { finaleState ->
+                        ReaderFinaleOverlay(
+                            state = finaleState,
+                            reducedMotion = isEInkMode(),
+                            onBackToManga = {
+                                viewModel.clearFinale()
+                                openMangaScreen()
                                 finish()
                             },
-                            onContinue = onContinue,
+                            onStay = viewModel::clearFinale,
                         )
+                    }
+
+                    if (state.finaleState == null) {
+                        state.seriesInterstitialState?.let { seriesState ->
+                            val onContinue = seriesState.nextManga?.manga?.id?.let { nextMangaId ->
+                                seriesState.nextChapterId?.let { nextChapterId ->
+                                    {
+                                        viewModel.clearSeriesInterstitial()
+                                        startActivity(
+                                            ReaderActivity.newIntent(
+                                                this@ReaderActivity,
+                                                nextMangaId,
+                                                nextChapterId,
+                                                seriesId,
+                                            ),
+                                        )
+                                        finish()
+                                    }
+                                }
+                            }
+
+                            MangaSeriesInterstitialOverlay(
+                                state = seriesState,
+                                onBackToSeries = {
+                                    viewModel.clearSeriesInterstitial()
+                                    finish()
+                                },
+                                onContinue = onContinue,
+                            )
+                        }
                     }
 
                     AutoScrollActionFab(
                         autoScrollEnabled = state.autoScrollEnabled,
                         showFab = showAutoScrollFloatingButton && !state.menuVisible,
+                        // B-A4: TalkBack was silent - both labels defaulted to null; the novel
+                        // reader passes i18n labels for the same FAB.
+                        contentDescription = composeStringResource(
+                            if (state.autoScrollEnabled) {
+                                AYMR.strings.reader_auto_scroll_pause_description
+                            } else {
+                                AYMR.strings.reader_auto_scroll_play_description
+                            },
+                        ),
+                        longClickLabel = composeStringResource(
+                            AYMR.strings.reader_auto_scroll_settings_description,
+                        ),
                         onClick = { viewModel.toggleAutoScroll() },
                         onLongClick = {
                             setMenuVisibility(true)
@@ -1003,8 +1043,12 @@ class ReaderActivity : BaseActivity() {
      */
     private fun loadNextChapter() {
         lifecycleScope.launch {
-            viewModel.loadNextChapter()
-            moveToPageIndex(0)
+            // WEBTOON-ARROWS (H2): re-anchor ONLY when the switch actually happened - the
+            // unconditional moveToPageIndex(0) used to scroll the CURRENT chapter to its start
+            // whenever the load silently no-op'd (no next chapter / swallowed error).
+            if (viewModel.loadNextChapter()) {
+                moveToPageIndex(0)
+            }
         }
     }
 
@@ -1014,8 +1058,10 @@ class ReaderActivity : BaseActivity() {
      */
     private fun loadPreviousChapter() {
         lifecycleScope.launch {
-            viewModel.loadPreviousChapter()
-            moveToPageIndex(0)
+            // WEBTOON-ARROWS (H2): see loadNextChapter.
+            if (viewModel.loadPreviousChapter()) {
+                moveToPageIndex(0)
+            }
         }
     }
 
@@ -1410,64 +1456,6 @@ class ReaderActivity : BaseActivity() {
             defaultLightStatusBars = resources.getBoolean(R.bool.lightStatusBar),
         )
         windowInsetsController.isAppearanceLightStatusBars = lightStatusBars
-    }
-}
-
-@Composable
-private fun CrtShutdownAnimation(onAnimationFinished: () -> Unit) {
-    val scaleY = remember { Animatable(1f) }
-    val scaleX = remember { Animatable(1f) }
-    val dotAlpha = remember { Animatable(1f) }
-    val flicker = rememberInfiniteTransition(label = "crt_flicker")
-    val flickerAlpha by flicker.animateFloat(
-        initialValue = 0.9f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(80, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "flicker",
-    )
-
-    LaunchedEffect(Unit) {
-        scaleY.animateTo(
-            targetValue = 0.008f,
-            animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
-        )
-        scaleX.animateTo(
-            targetValue = 0.01f,
-            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-        )
-        dotAlpha.animateTo(
-            targetValue = 0f,
-            animationSpec = tween(durationMillis = 200, easing = LinearEasing),
-        )
-        onAnimationFinished()
-    }
-
-    androidx.compose.foundation.layout.Box(
-        modifier = androidx.compose.ui.Modifier
-            .fillMaxSize()
-            .background(androidx.compose.ui.graphics.Color.Black),
-        contentAlignment = androidx.compose.ui.Alignment.Center,
-    ) {
-        if (scaleY.value > 0.008f || scaleX.value > 0.01f) {
-            androidx.compose.foundation.layout.Box(
-                modifier = androidx.compose.ui.Modifier
-                    .fillMaxWidth(scaleX.value)
-                    .fillMaxHeight(scaleY.value)
-                    .background(androidx.compose.ui.graphics.Color(0xFFFF003C).copy(alpha = flickerAlpha)),
-            )
-        }
-        if (scaleY.value <= 0.008f && dotAlpha.value > 0f) {
-            androidx.compose.foundation.layout.Box(
-                modifier = androidx.compose.ui.Modifier
-                    .size(8.dp)
-                    .graphicsLayer(alpha = dotAlpha.value)
-                    .background(androidx.compose.ui.graphics.Color.White, CircleShape)
-                    .border(2.dp, androidx.compose.ui.graphics.Color(0xFFFF003C), CircleShape),
-            )
-        }
     }
 }
 

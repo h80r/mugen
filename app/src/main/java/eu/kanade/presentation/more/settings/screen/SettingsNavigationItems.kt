@@ -4,11 +4,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
 import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material.icons.outlined.Audiotrack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.GetApp
 import androidx.compose.material.icons.outlined.Info
@@ -130,6 +132,13 @@ internal fun libraryDataSettingsNavigationItems(): List<SettingsNavigationItem> 
         subtitleRes = AYMR.strings.pref_library_summary,
         icon = Icons.Outlined.CollectionsBookmark,
         screen = SettingsLibraryScreen,
+    ),
+    SettingsNavigationItem(
+        key = "discovery",
+        titleRes = AYMR.strings.pref_discovery_title,
+        subtitleRes = AYMR.strings.pref_discovery_summary,
+        icon = Icons.Outlined.AutoAwesome,
+        screen = SettingsDiscoveryScreen,
     ),
     SettingsNavigationItem(
         key = "downloads",

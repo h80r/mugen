@@ -1154,9 +1154,8 @@ object SettingsNovelReaderScreen : Screen() {
                 bionicReadingEnabled = bionicReading,
             )
         }
-        val chapterSwipeControlsEnabled = remember(swipeGestures, pageReader) {
+        val chapterSwipeControlsEnabled = remember(pageReader) {
             areChapterSwipeControlsEnabled(
-                swipeGesturesEnabled = swipeGestures,
                 pageReaderEnabled = pageReader,
             )
         }

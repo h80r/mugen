@@ -34,6 +34,7 @@ import eu.kanade.tachiyomi.ui.browse.novel.extension.details.NovelExtensionDetai
 import eu.kanade.tachiyomi.ui.browse.novel.extension.details.NovelSourcePreferencesScreen
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.collections.immutable.persistentListOf
+import mihon.domain.extensionstore.model.repoDisplayNameFallback
 import tachiyomi.domain.extension.novel.model.NovelPlugin
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -96,6 +97,7 @@ fun novelExtensionsTab(
                     )
                 },
                 onShareApk = extensionsScreenModel::shareApk,
+                onCancelInstall = extensionsScreenModel::cancelInstall,
                 onReinstallAfterSignatureMismatch = extensionsScreenModel::reinstallAfterSignatureMismatch,
                 onDismissSignatureMismatch = extensionsScreenModel::dismissSignatureMismatch,
             )
@@ -132,6 +134,18 @@ fun novelExtensionsTab(
                         pluginToReinstall = null
                     },
                     onDismissRequest = { pluginToReinstall = null },
+                )
+            }
+
+            // Queue-driven reinstall pause during update-all (B5): owned by the ScreenModel.
+            state.queuedReinstallPlugin?.let { plugin ->
+                NovelRepoReinstallDialog(
+                    plugin = plugin,
+                    candidates = state.queuedReinstallCandidates,
+                    onClickCandidate = { candidate ->
+                        extensionsScreenModel.resolveQueuedReinstall(candidate)
+                    },
+                    onDismissRequest = { extensionsScreenModel.resolveQueuedReinstall(null) },
                 )
             }
 
@@ -209,7 +223,7 @@ private fun NovelRepoReinstallDialog(
                 } else {
                     candidates.forEach { candidate ->
                         val repoName = candidate.repoName
-                            .ifBlank { candidate.repoUrl.substringAfter("://", candidate.repoUrl).substringBefore('/') }
+                            .ifBlank { candidate.repoUrl.repoDisplayNameFallback() }
                         Button(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { onClickCandidate(candidate) },

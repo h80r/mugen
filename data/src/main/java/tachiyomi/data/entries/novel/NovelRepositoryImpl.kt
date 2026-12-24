@@ -65,6 +65,14 @@ class NovelRepositoryImpl(
         return handler.subscribeToList { db -> db.novelsQueries.getFavoriteBySourceId(sourceId, NovelMapper::mapNovel) }
     }
 
+    override suspend fun getDuplicateLibraryNovel(id: Long, title: String): List<Novel> {
+        // BRN-11: the SQL already existed (novels.sq getDuplicateLibraryNovel) - wired up
+        // (manga etalon MangaRepositoryImpl:72-76).
+        return handler.awaitList { db ->
+            db.novelsQueries.getDuplicateLibraryNovel(title, id, NovelMapper::mapNovel)
+        }
+    }
+
     override suspend fun insertNovel(novel: Novel): Long? {
         return handler.awaitOneOrNullExecutable(inTransaction = true) { db ->
             db.novelsQueries.insert(
@@ -89,6 +97,7 @@ class NovelRepositoryImpl(
                 dateAdded = novel.dateAdded,
                 updateStrategy = novel.updateStrategy,
                 version = novel.version,
+                completedAt = novel.completedAt,
             )
             db.novelsQueries.selectLastInsertedRowId()
         }
@@ -129,6 +138,7 @@ class NovelRepositoryImpl(
                         dateAdded = toInsert.dateAdded,
                         updateStrategy = toInsert.updateStrategy,
                         version = toInsert.version,
+                        completedAt = toInsert.completedAt,
                     )
                     val insertedId = db.novelsQueries.selectLastInsertedRowId().executeAsOne()
                     toInsert.copy(id = insertedId)
@@ -166,6 +176,7 @@ class NovelRepositoryImpl(
                         updateStrategy = MangaUpdateStrategyColumnAdapter.encode(updated.updateStrategy),
                         version = updated.version,
                         isSyncing = 0,
+                        completedAt = updated.completedAt,
                     )
                     updated
                 } else if (autoFavorite && !local.favorite) {
@@ -194,6 +205,7 @@ class NovelRepositoryImpl(
                         updateStrategy = MangaUpdateStrategyColumnAdapter.encode(updated.updateStrategy),
                         version = updated.version,
                         isSyncing = 0,
+                        completedAt = updated.completedAt,
                     )
                     updated
                 } else {
@@ -228,6 +240,7 @@ class NovelRepositoryImpl(
                             updateStrategy = MangaUpdateStrategyColumnAdapter.encode(updated.updateStrategy),
                             version = updated.version,
                             isSyncing = 0,
+                            completedAt = updated.completedAt,
                         )
                         updated
                     } else {
@@ -328,6 +341,7 @@ class NovelRepositoryImpl(
                     updateStrategy = value.updateStrategy?.let(MangaUpdateStrategyColumnAdapter::encode),
                     version = value.version,
                     isSyncing = 0,
+                    completedAt = value.completedAt,
                 )
             }
         }

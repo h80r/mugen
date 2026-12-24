@@ -6,7 +6,6 @@ import `data`.Mangas
 import dataanime.Animehistory
 import dataanime.Animes
 import datanovel.Novel_history
-import datanovel.Novel_quotes
 import datanovel.Novels
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +88,8 @@ class ExtensionRepoToStoreMigrationIntegrationTest {
                 update_strategyAdapter = AnimeUpdateStrategyColumnAdapter,
                 fetch_typeAdapter = FetchTypeColumnAdapter,
             ),
+            reels_favoritesAdapter = dataanime.Reels_favorites.Adapter(added_atAdapter = DateColumnAdapter),
+            reels_followsAdapter = dataanime.Reels_follows.Adapter(added_atAdapter = DateColumnAdapter),
         )
         novelDatabase = NovelDatabase(
             driver = novelDriver,
@@ -100,7 +101,6 @@ class ExtensionRepoToStoreMigrationIntegrationTest {
                 update_strategyAdapter = MangaUpdateStrategyColumnAdapter,
                 custom_genreAdapter = StringListColumnAdapter,
             ),
-            novel_quotesAdapter = Novel_quotes.Adapter(saved_atAdapter = DateColumnAdapter),
         )
 
         mangaHandler = AndroidMangaDatabaseHandler(

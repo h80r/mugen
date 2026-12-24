@@ -23,6 +23,7 @@ data class BackupOptions(
     val extensions: Boolean = false,
     val activityLog: Boolean = true,
     val stats: Boolean = true,
+    val discoveryData: Boolean = true,
     val sisterAppCompatible: Boolean = false,
 ) {
 
@@ -49,6 +50,8 @@ data class BackupOptions(
         backupAnime,
         backupNovel,
         sisterAppCompatible,
+        false, // reels slot (removed in mugen); keeps discoveryData's index stable
+        discoveryData,
     )
 
     fun canCreate(): Boolean {
@@ -60,7 +63,8 @@ data class BackupOptions(
             customButton ||
             sourceSettings ||
             activityLog ||
-            stats
+            stats ||
+            discoveryData
     }
 
     companion object {
@@ -110,6 +114,11 @@ data class BackupOptions(
                 label = MR.strings.categories,
                 getter = BackupOptions::categories,
                 setter = { options, enabled -> options.copy(categories = enabled) },
+            ),
+            Entry(
+                label = AYMR.strings.backup_discovery_data,
+                getter = BackupOptions::discoveryData,
+                setter = { options, enabled -> options.copy(discoveryData = enabled) },
             ),
             Entry(
                 label = AYMR.strings.non_library_settings,
@@ -196,6 +205,7 @@ data class BackupOptions(
             backupAnime = array.getOrNull(15) ?: true,
             backupNovel = array.getOrNull(16) ?: true,
             sisterAppCompatible = array.getOrNull(17) ?: false,
+            discoveryData = array.getOrNull(19) ?: true,
         )
     }
 

@@ -21,6 +21,7 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeExtensionRepoResto
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeExtensionStoreRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CustomButtonRestorer
+import eu.kanade.tachiyomi.data.backup.restore.restorers.DiscoveryRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionsRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.FeedRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaCategoriesRestorer
@@ -78,6 +79,7 @@ class BackupRestorer(
     private val mangaSeriesRestorer: MangaSeriesRestorer = MangaSeriesRestorer(),
     private val novelSeriesRestorer: NovelSeriesRestorer = NovelSeriesRestorer(),
     private val feedRestorer: FeedRestorer = FeedRestorer(),
+    private val discoveryRestorer: DiscoveryRestorer = DiscoveryRestorer(),
     private val extensionsRestorer: ExtensionsRestorer = ExtensionsRestorer(context),
     private val activityStatsRestorer: ActivityStatsRestorer = ActivityStatsRestorer(),
 ) {
@@ -323,6 +325,16 @@ class BackupRestorer(
             // Restore feeds (always if present in backup)
             if (backup.backupFeeds.isNotEmpty()) {
                 feedRestorer.restoreFeeds(backup.backupFeeds)
+            }
+
+            // Restore discovery «Для тебя» (hidden titles + tag blacklist), idempotent merge
+            if (options.discoveryData &&
+                (backup.backupDiscoveryHidden.isNotEmpty() || backup.backupDiscoveryBlacklistTags.isNotEmpty())
+            ) {
+                discoveryRestorer.restoreDiscovery(
+                    backup.backupDiscoveryHidden,
+                    backup.backupDiscoveryBlacklistTags,
+                )
             }
 
             // Restore activity log and stats if option enabled

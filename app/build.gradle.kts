@@ -26,7 +26,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.h80r.mugen"
-        versionCode = 354
+        versionCode = 355
 
         versionName = "0.72.81"
 
@@ -395,6 +395,12 @@ dependencies {
 
     // mpv-android
     implementation(aniyomilibs.aniyomi.mpv)
+    // ExoPlayer for the short-video (Reels) feed player
+    implementation(libs.media3.exoplayer)
+    // HLS support (Bunny-CDN playlist.m3u8 feeds), resolved by DefaultMediaSourceFactory
+    implementation(libs.media3.exoplayer.hls)
+    // OkHttp-backed media data source so reels use the app network stack (cookies/DoH/proxy)
+    implementation(libs.media3.datasource.okhttp)
     // FFmpeg-kit
     implementation(aniyomilibs.ffmpeg.kit)
     implementation(aniyomilibs.arthenica.smartexceptions)

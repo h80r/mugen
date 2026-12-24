@@ -10,6 +10,7 @@ import eu.kanade.domain.ui.model.NavTransitionMode
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
+import eu.kanade.domain.ui.model.TitleScreenStyle
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
 import tachiyomi.domain.metadata.model.MetadataSource
@@ -42,6 +43,7 @@ class UiPreferences(
     fun showAnimeSection() = preferenceStore.getBoolean("aurora_show_anime_section", true)
     fun showMangaSection() = preferenceStore.getBoolean("aurora_show_manga_section", true)
     fun showNovelSection() = preferenceStore.getBoolean("aurora_show_novel_section", true)
+    fun showReelsVideoFeed() = preferenceStore.getBoolean("pref_show_reels_video_feed", true)
 
     fun hideFeedTab() = preferenceStore.getBoolean("hide_feed_tab", false)
     fun feedTabInFront() = preferenceStore.getBoolean("feed_tab_position", false)
@@ -138,6 +140,8 @@ class UiPreferences(
 
     fun auroraDarkRimLightEnabled() = preferenceStore.getBoolean("aurora_dark_rim_light_enabled", true)
 
+    fun auroraFinishedStampEnabled() = preferenceStore.getBoolean("aurora_finished_stamp_enabled", true)
+
     fun disableHomeHeaderScrollHide() = preferenceStore.getBoolean(
         "disable_home_header_scroll_hide",
         false,
@@ -168,6 +172,10 @@ class UiPreferences(
     fun entrySuggestionsExpandInline() = preferenceStore.getBoolean("entry_suggestions_expand_inline", true)
 
     fun entrySuggestionsInOverflow() = preferenceStore.getBoolean("entry_suggestions_in_overflow", false)
+
+    fun titleScreenStyle() = preferenceStore.getEnum("pref_title_screen_style", TitleScreenStyle.POSTER_IMMERSIVE)
+
+    fun titleScreenAnimation() = preferenceStore.getBoolean("pref_title_screen_animation", true)
 
     companion object {
         const val DEFAULT_APP_UI_FONT_ID = ""

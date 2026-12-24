@@ -10,6 +10,9 @@ import eu.kanade.presentation.reader.curl.resolvePageTurnRendererSettledBoundary
 import eu.kanade.presentation.reader.curl.resolveSpreadSlotFirstPageIndex
 import eu.kanade.tachiyomi.ui.reader.novel.NovelRichContentBlock
 import eu.kanade.tachiyomi.ui.reader.novel.PageReaderProgress
+import eu.kanade.tachiyomi.ui.reader.novel.decodeNativeScrollProgress
+import eu.kanade.tachiyomi.ui.reader.novel.decodePageReaderProgress
+import eu.kanade.tachiyomi.ui.reader.novel.decodeWebScrollProgressPercent
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelBookFlipAnimationSpeed
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelPageTransitionStyle
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderBackgroundTexture
@@ -185,7 +188,6 @@ internal fun resolveHorizontalChapterSwipeAction(
 }
 
 internal fun resolveVerticalChapterSwipeAction(
-    swipeGesturesEnabled: Boolean,
     swipeToNextChapter: Boolean,
     swipeToPrevChapter: Boolean,
     deltaX: Float,
@@ -199,7 +201,6 @@ internal fun resolveVerticalChapterSwipeAction(
     isNearChapterEnd: Boolean,
     isNearChapterStart: Boolean,
 ): VerticalChapterSwipeAction {
-    if (!swipeGesturesEnabled) return VerticalChapterSwipeAction.NONE
     if (gestureDurationMillis < minHoldDurationMillis) return VerticalChapterSwipeAction.NONE
 
     val absX = abs(deltaX)
@@ -217,7 +218,6 @@ internal fun resolveVerticalChapterSwipeAction(
 }
 
 internal fun resolveWebViewVerticalChapterSwipeAction(
-    swipeGesturesEnabled: Boolean,
     swipeToNextChapter: Boolean,
     swipeToPrevChapter: Boolean,
     deltaX: Float,
@@ -231,7 +231,6 @@ internal fun resolveWebViewVerticalChapterSwipeAction(
     isNearChapterEnd: Boolean,
     isNearChapterStart: Boolean,
 ): VerticalChapterSwipeAction {
-    if (!swipeGesturesEnabled) return VerticalChapterSwipeAction.NONE
     if (gestureDurationMillis < minHoldDurationMillis) return VerticalChapterSwipeAction.NONE
 
     val absX = abs(deltaX)
@@ -372,9 +371,58 @@ internal fun shouldPaginateForPageReader(
  */
 internal const val NOVEL_SPREAD_MIN_WIDTH_DP = 600
 
-/** Gap between the two columns of a spread. Deliberately independent of the page margin: the
- * margin is breathing room around the whole spread, this is the seam between its two halves. */
-internal const val NOVEL_SPREAD_COLUMN_GAP_DP = 24
+/**
+ * Extra vertical breathing room (dp) added above and below the text in a spread, so the first and
+ * last lines stay clear of a device's rounded screen corners. Single page mode keeps the existing
+ * (portrait-tuned) insets untouched.
+ */
+internal const val NOVEL_SPREAD_VERTICAL_SAFE_DP = 24
+
+/**
+ * Text width of one spread column, in px.
+ *
+ * Spread columns keep the same horizontal page margin the single-page reader applies, so a
+ * column's text width is the half-slot width minus both margins. The renderers lay full-width
+ * columns (screen/columns) with the margin applied inside each, so this must match exactly:
+ * paginating wider than the rendered text makes the text reflow narrower and overflow the page
+ * bottom. The visible "spine" is the two margins meeting at the screen center.
+ */
+internal fun resolveNovelSpreadColumnTextWidth(
+    screenWidthPx: Int,
+    horizontalPaddingPx: Int,
+    columns: Int,
+    cutoutLeftPx: Int = 0,
+    cutoutRightPx: Int = 0,
+): Int {
+    val safeColumns = columns.coerceAtLeast(1)
+    val reservedCutout = (cutoutLeftPx + cutoutRightPx).coerceAtLeast(0)
+    return if (safeColumns > 1) {
+        ((screenWidthPx - reservedCutout) / safeColumns - horizontalPaddingPx).coerceAtLeast(1)
+    } else {
+        (screenWidthPx - horizontalPaddingPx - reservedCutout).coerceAtLeast(1)
+    }
+}
+
+/**
+ * Vertical padding (px) subtracted from the page height when paginating a spread.
+ *
+ * Landscape spreads live on the short side of the screen: the status bar and the system
+ * navigation bar usually are not present, so what looked fine in portrait single-page mode
+ * (double-counted inset + navigation bar + a full extra page-turn bottom inset) simply wastes
+ * vertical room and shrinks the text to ~60% of the screen. Compact spread keeps a single
+ * [contentPaddingPx] breathing margin plus the anti-clip [pageFitSafetyPx], dropping the status
+ * bar, navigation bar and the book bottom inset so the text gets nearly the full height back.
+ */
+internal fun resolveNovelSpreadPageVerticalPadding(
+    contentPaddingPx: Int,
+    pageFitSafetyPx: Int,
+    bookBottomInsetPx: Int = 0,
+): Int {
+    // The rendered spread page reserves contentPadding on top and contentPadding + bookBottomInset
+    // on the bottom (the vertical-safe dp is folded into contentPaddingPx by the caller, so it
+    // counts on both edges evenly). Pagination must subtract the same total or the last line clips.
+    return (contentPaddingPx * 2 + pageFitSafetyPx + bookBottomInsetPx).coerceAtLeast(1)
+}
 
 /** How many text columns one pager slot should show side by side. */
 internal fun resolveNovelSpreadColumns(
@@ -439,8 +487,7 @@ internal fun syncShowWebViewWithReaderSettings(
 }
 
 internal fun resolveInitialPageReaderPage(
-    savedPageReaderProgress: PageReaderProgress?,
-    legacyLastSavedIndex: Int,
+    savedRawProgress: Long,
     pageCount: Int,
     chapterHandoffTarget: NovelReaderPageReaderHandoffTarget = NovelReaderPageReaderHandoffTarget.SAVED,
 ): Int {
@@ -452,11 +499,33 @@ internal fun resolveInitialPageReaderPage(
         NovelReaderPageReaderHandoffTarget.SAVED -> Unit
     }
     if (!shouldRestoreSavedPageReaderProgress(chapterHandoffTarget)) return 0
-    val savedProgress = savedPageReaderProgress ?: return legacyLastSavedIndex.coerceIn(0, lastPageIndex)
-    if (safePageCount == 1 || savedProgress.totalItems <= 1) return 0
-    val sourceLastPageIndex = (savedProgress.totalItems - 1).coerceAtLeast(1)
-    val normalizedProgress = savedProgress.index.toFloat() / sourceLastPageIndex.toFloat()
-    return (normalizedProgress * lastPageIndex.toFloat()).roundToInt().coerceIn(0, lastPageIndex)
+    // Saved progress comes from whichever renderer was used last (see NovelReaderProgressCodec),
+    // and every format has its own scale: a native block index or a web percent must be restored
+    // by fraction, never reused as a raw page index (that clamps onto the last page and falsely
+    // trips the read threshold on the first progress report).
+    decodePageReaderProgress(savedRawProgress)?.let { saved ->
+        if (safePageCount == 1 || saved.totalItems <= 1) return 0
+        val sourceLastPageIndex = (saved.totalItems - 1).coerceAtLeast(1)
+        val normalizedProgress = saved.index.toFloat() / sourceLastPageIndex.toFloat()
+        return (normalizedProgress * lastPageIndex.toFloat()).roundToInt().coerceIn(0, lastPageIndex)
+    }
+    decodeNativeScrollProgress(savedRawProgress)?.let { saved ->
+        // The legacy no-total native format carries no scale, so the fraction is unrecoverable;
+        // start from the beginning instead of landing on a foreign-scale position.
+        val totalItems = saved.totalItems ?: return 0
+        if (safePageCount == 1 || totalItems <= 1) return 0
+        val sourceLastIndex = (totalItems - 1).coerceAtLeast(1)
+        val normalizedProgress = saved.index.toFloat() / sourceLastIndex.toFloat()
+        return (normalizedProgress * lastPageIndex.toFloat()).roundToInt().coerceIn(0, lastPageIndex)
+    }
+    decodeWebScrollProgressPercent(savedRawProgress)?.let { percent ->
+        if (safePageCount == 1) return 0
+        val normalizedProgress = percent.coerceIn(0, 100) / 100f
+        return (normalizedProgress * lastPageIndex.toFloat()).roundToInt().coerceIn(0, lastPageIndex)
+    }
+    // Pre-codec saves stored a plain page index in lastPageRead.
+    val legacyIndex = savedRawProgress.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    return legacyIndex.coerceIn(0, lastPageIndex)
 }
 
 internal fun resolveInitialNativeReaderIndex(
@@ -619,7 +688,13 @@ internal fun resolveActivePageTransitionStyle(
 internal fun shouldShowNovelAtmosphereBackground(
     usePageReader: Boolean,
     activePageTransitionStyle: NovelPageTransitionStyle,
+    isBookMode: Boolean = false,
 ): Boolean {
+    // The Compose-pager Book Flip draws opaque page cards, so the atmosphere layer behind them
+    // was skipped there. The book engine's flip is a CSS turn INSIDE the transparent WebView:
+    // the atmosphere layer behind the document is exactly what the reader must see through it,
+    // and the engine stylesheet already forces html/body transparent, so it can never double.
+    if (isBookMode) return true
     return !usePageReader || activePageTransitionStyle != NovelPageTransitionStyle.BOOK_FLIP
 }
 

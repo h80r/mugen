@@ -1,6 +1,7 @@
 package tachiyomi.data.source.anime
 
 import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
+import eu.kanade.tachiyomi.animesource.AnimeFeedSource
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
@@ -20,12 +21,8 @@ class AnimeSourceRepositoryImpl(
 ) : AnimeSourceRepository {
 
     override fun getAnimeSources(): Flow<List<DomainSource>> {
-        return sourceManager.catalogueSources.map { sources ->
-            sources.map {
-                mapSourceToDomainSource(it).copy(
-                    supportsLatest = it.supportsLatest,
-                )
-            }
+        return sourceManager.sources.map { sources ->
+            sources.map { mapSourceToDomainSource(it) }
         }
     }
 
@@ -58,17 +55,29 @@ class AnimeSourceRepositoryImpl(
         query: String,
         filterList: AnimeFilterList,
     ): AnimeSourcePagingSourceType {
-        val source = sourceManager.get(sourceId) as AnimeCatalogueSource
+        // BRM-12 port: get() is nullable (an anime replace literally passes through an
+        // UNINSTALLED window); the eager cast crashed the Pager factory instead of surfacing
+        // an error state.
+        val source = sourceManager.get(sourceId) as? AnimeCatalogueSource
+            ?: return AnimeSourceUnavailablePagingSource()
         return AnimeSourceSearchPagingSource(source, query, filterList)
     }
 
     override fun getPopularAnime(sourceId: Long): AnimeSourcePagingSourceType {
-        val source = sourceManager.get(sourceId) as AnimeCatalogueSource
+        // BRM-12 port: get() is nullable (an anime replace literally passes through an
+        // UNINSTALLED window); the eager cast crashed the Pager factory instead of surfacing
+        // an error state.
+        val source = sourceManager.get(sourceId) as? AnimeCatalogueSource
+            ?: return AnimeSourceUnavailablePagingSource()
         return AnimeSourcePopularPagingSource(source)
     }
 
     override fun getLatestAnime(sourceId: Long): AnimeSourcePagingSourceType {
-        val source = sourceManager.get(sourceId) as AnimeCatalogueSource
+        // BRM-12 port: get() is nullable (an anime replace literally passes through an
+        // UNINSTALLED window); the eager cast crashed the Pager factory instead of surfacing
+        // an error state.
+        val source = sourceManager.get(sourceId) as? AnimeCatalogueSource
+            ?: return AnimeSourceUnavailablePagingSource()
         return AnimeSourceLatestPagingSource(source)
     }
 }
@@ -77,6 +86,17 @@ fun mapSourceToDomainSource(source: AnimeSource): DomainSource = DomainSource(
     id = source.id,
     lang = source.lang,
     name = source.name,
-    supportsLatest = false,
+    supportsLatest = (source as? AnimeCatalogueSource)?.supportsLatest ?: false,
     isStub = false,
+    isFeedSource = source is AnimeFeedSource,
 )
+
+/** BRM-12 port: fails as LoadState.Error instead of crashing the Pager factory. */
+private class AnimeSourceUnavailablePagingSource : AnimeSourcePagingSourceType() {
+    override fun getRefreshKey(
+        state: androidx.paging.PagingState<Long, tachiyomi.domain.entries.anime.model.Anime>,
+    ): Long? = null
+
+    override suspend fun load(params: LoadParams<Long>): LoadResult<Long, tachiyomi.domain.entries.anime.model.Anime> =
+        LoadResult.Error(IllegalStateException("Source is no longer installed"))
+}

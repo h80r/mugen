@@ -70,6 +70,7 @@ import eu.kanade.domain.source.interactor.NovelReaderIncognitoState
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
 import eu.kanade.domain.source.novel.interactor.GetNovelIncognitoState
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.UserProfilePreferences
 import eu.kanade.presentation.components.AppStateBanners
 import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
 import eu.kanade.presentation.components.IncognitoModeBannerBackgroundColor
@@ -111,6 +112,7 @@ import eu.kanade.tachiyomi.ui.deeplink.manga.DeepLinkMangaScreen
 import eu.kanade.tachiyomi.ui.deeplink.novel.DeepLinkNovelScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.entries.novel.NovelScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
@@ -167,6 +169,7 @@ class MainActivity : BaseActivity() {
     private val getMangaIncognitoState: GetMangaIncognitoState by injectLazy()
     private val getNovelIncognitoState: GetNovelIncognitoState by injectLazy()
     private val activityDataRepository: ActivityDataRepository by injectLazy()
+    private val userProfilePreferences: UserProfilePreferences by injectLazy()
 
     // To be checked by splash screen. If true then splash screen will be removed.
     var ready = false
@@ -260,7 +263,7 @@ class MainActivity : BaseActivity() {
                     val effectiveIncognito =
                         globalIncognito || incognito || incognitoAnime || incognitoNovel || novelReaderIncognito
                     LaunchedEffect(effectiveIncognito) {
-                        ForegroundIncognitoState.set(effectiveIncognito)
+                        ForegroundIncognitoState.set(ForegroundIncognitoState.AppOwner, effectiveIncognito)
                     }
 
                     val downloadOnly by preferences.downloadedOnly().collectAsStateWithLifecycle()
@@ -419,6 +422,9 @@ class MainActivity : BaseActivity() {
                                 .filter { !it }
                                 .onEach {
                                     val currentScreen = navigator.lastItem
+                                    // PARENT-1: the novel mirrors were missing - novel source
+                                    // screens were not popped when incognito turned off even
+                                    // though incognitoNovel is tracked right here (:358-367).
                                     if ((
                                             currentScreen is BrowseMangaSourceScreen ||
                                                 (currentScreen is MangaScreen && currentScreen.fromSource)
@@ -426,6 +432,10 @@ class MainActivity : BaseActivity() {
                                         (
                                             currentScreen is BrowseAnimeSourceScreen ||
                                                 (currentScreen is AnimeScreen && currentScreen.fromSource)
+                                            ) ||
+                                        (
+                                            currentScreen is BrowseNovelSourceScreen ||
+                                                (currentScreen is NovelScreen && currentScreen.fromSource)
                                             )
                                     ) {
                                         navigator.popUntilRoot()
@@ -779,11 +789,19 @@ class MainActivity : BaseActivity() {
                 if (!query.isNullOrEmpty()) {
                     navigator.popUntilRoot()
 
+                    // Explicit type wins; otherwise follow the media the user actually works
+                    // in (persisted library section) instead of always defaulting to anime.
                     val screenType = runCatching {
-                        intent.getStringExtra(INTENT_SEARCH_TYPE).orEmpty()
-                            .ifBlank { "ANIME" }
-                            .let(DeepLinkScreenType::valueOf)
-                    }.getOrDefault(DeepLinkScreenType.ANIME)
+                        intent.getStringExtra(INTENT_SEARCH_TYPE)
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let(DeepLinkScreenType::valueOf)
+                    }.getOrNull() ?: when (userProfilePreferences.libraryLastSection().get()) {
+                        "anime" -> DeepLinkScreenType.ANIME
+                        "novel" -> DeepLinkScreenType.NOVEL
+                        // Tadami's manga-first roots: fresh installs without a stored section
+                        // get manga results for an untyped search.
+                        else -> DeepLinkScreenType.MANGA
+                    }
 
                     when (screenType) {
                         DeepLinkScreenType.MANGA -> {

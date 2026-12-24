@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.reader.novel.setting
 
 import androidx.appcompat.app.AppCompatDelegate
 import eu.kanade.tachiyomi.data.download.novel.NovelTranslatedDownloadFormat
+import eu.kanade.tachiyomi.ui.reader.novel.NovelQuoteCardStyle
 import eu.kanade.tachiyomi.ui.reader.novel.replace.ReplaceRule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
@@ -76,6 +78,7 @@ data class NovelReaderSettings(
     val pageReader: Boolean,
     val showPageChapterTitle: Boolean = true,
     val twoPageLandscape: Boolean = false,
+    val spreadCutoutGuard: Boolean = true,
     val preferWebViewRenderer: Boolean,
     val richNativeRendererExperimental: Boolean,
     val pageTransitionStyle: NovelPageTransitionStyle = NovelPageTransitionStyle.SLIDE,
@@ -317,6 +320,14 @@ data class NovelReaderOverride(
     val margin: Int? = null,
     val textAlign: TextAlign? = null,
     val paragraphSpacingDp: Int? = null,
+
+    /**
+     * Pre-migration per-source paragraph spacing (legacy enum name COMPACT/NORMAL/SPACIOUS),
+     * decoded from the old JSON key so the one-shot init migration can translate it into
+     * [paragraphSpacingDp]. Never written by current code; always null after migration.
+     */
+    @SerialName("paragraphSpacing")
+    val legacyParagraphSpacing: String? = null,
     val forceParagraphIndent: Boolean? = null,
     val preserveSourceTextAlignInNative: Boolean? = null,
     val fontFamily: String? = null,
@@ -459,6 +470,7 @@ class NovelReaderPreferences(
 ) {
     init {
         migrateLegacyParagraphSpacingIfNeeded()
+        migrateLegacyOverrideParagraphSpacingIfNeeded()
         migrateLegacyBackgroundSelectionIfNeeded()
         migrateLegacyPageTransitionStyleIfNeeded()
         migrateStaleEnumValuesIfNeeded()
@@ -483,11 +495,32 @@ class NovelReaderPreferences(
         preferenceStore.getInt("novel_reader_paragraph_spacing_dp", DEFAULT_PARAGRAPH_SPACING_DP)
 
     private fun migrateLegacyParagraphSpacingIfNeeded() {
-        val legacyValue = preferenceStore
-            .getString("novel_reader_paragraph_spacing", "")
-            .get()
-            .ifBlank { return }
-        paragraphSpacing().set(resolveLegacyParagraphSpacingDp(legacyValue))
+        val legacyPreference = preferenceStore.getString("novel_reader_paragraph_spacing", "")
+        val legacyValue = legacyPreference.get().ifBlank { return }
+        // One-shot: this class is an app-scoped singleton, so without deleting the legacy key the
+        // init below re-copies the stale enum value over the user's current dp setting on every
+        // process start. The isSet gate additionally protects users who already changed the dp
+        // value on a build where the key was not yet deleted.
+        if (!paragraphSpacing().isSet()) {
+            paragraphSpacing().set(resolveLegacyParagraphSpacingDp(legacyValue))
+        }
+        legacyPreference.delete()
+    }
+
+    private fun migrateLegacyOverrideParagraphSpacingIfNeeded() {
+        val overrides = sourceOverrides().get()
+        var hasChanges = false
+        val migrated = overrides.mapValues { (_, value) ->
+            val legacyValue = value.legacyParagraphSpacing ?: return@mapValues value
+            hasChanges = true
+            value.copy(
+                paragraphSpacingDp = value.paragraphSpacingDp ?: resolveLegacyParagraphSpacingDp(legacyValue),
+                legacyParagraphSpacing = null,
+            )
+        }
+        if (hasChanges) {
+            sourceOverrides().set(migrated)
+        }
     }
 
     fun forceParagraphIndent() = preferenceStore.getBoolean("novel_reader_force_paragraph_indent", true)
@@ -557,6 +590,8 @@ class NovelReaderPreferences(
         preferenceStore.getBoolean("novel_reader_show_page_chapter_title", true)
 
     fun twoPageLandscape() = preferenceStore.getBoolean("novel_reader_two_page_landscape", false)
+
+    fun spreadCutoutGuard() = preferenceStore.getBoolean("novel_reader_spread_cutout_guard", true)
 
     fun preferWebViewRenderer() = preferenceStore.getBoolean("novel_reader_prefer_webview_renderer", false)
 
@@ -720,6 +755,13 @@ class NovelReaderPreferences(
 
     fun novelDictionaryTargetLanguage() =
         preferenceStore.getString("novel_reader_dictionary_target_language", "ru")
+
+    // Highlights
+    fun novelHighlightLastColor() =
+        preferenceStore.getLong("novel_highlight_last_color", DEFAULT_HIGHLIGHT_COLOR_ARGB)
+
+    fun quoteCardStyle() =
+        preferenceStore.getEnum("novel_quote_card_style", NovelQuoteCardStyle.CODEX_SACRA)
 
     fun novelDictionaryQuickAccess() =
         preferenceStore.getBoolean("novel_reader_dictionary_quick_access", false)
@@ -1098,6 +1140,12 @@ class NovelReaderPreferences(
                 forceBoldText = forceBoldText().get(),
                 forceItalicText = forceItalicText().get(),
                 textShadow = textShadow().get(),
+                textShadowColor = textShadowColor().get(),
+                textShadowBlur = textShadowBlur().get(),
+                textShadowX = textShadowX().get(),
+                textShadowY = textShadowY().get(),
+                pageEdgeShadow = pageEdgeShadow().get(),
+                pageEdgeShadowAlpha = pageEdgeShadowAlpha().get(),
                 theme = theme().get(),
                 backgroundColor = backgroundColor().get(),
                 textColor = textColor().get(),
@@ -1274,6 +1322,7 @@ class NovelReaderPreferences(
             pageReader = override?.pageReader ?: pageReader().get(),
             showPageChapterTitle = override?.showPageChapterTitle ?: showPageChapterTitle().get(),
             twoPageLandscape = override?.twoPageLandscape ?: twoPageLandscape().get(),
+            spreadCutoutGuard = spreadCutoutGuard().get(),
             preferWebViewRenderer = override?.preferWebViewRenderer ?: preferWebViewRenderer().get(),
             richNativeRendererExperimental =
             override?.richNativeRendererExperimental ?: richNativeRendererExperimental().get(),
@@ -1346,7 +1395,7 @@ class NovelReaderPreferences(
             override?.geminiAutoTranslateEnglishSource ?: geminiAutoTranslateEnglishSource().get(),
             geminiPrefetchNextChapterTranslation =
             override?.geminiPrefetchNextChapterTranslation ?: geminiPrefetchNextChapterTranslation().get(),
-            geminiPrivateUnlocked = geminiPrivateUnlocked().get(),
+            geminiPrivateUnlocked = override?.geminiPrivateUnlocked ?: geminiPrivateUnlocked().get(),
             geminiPrivatePythonLikeMode =
             override?.geminiPrivatePythonLikeMode ?: geminiPrivatePythonLikeMode().get(),
             translationProvider = override?.translationProvider ?: translationProvider().get(),
@@ -1543,6 +1592,7 @@ class NovelReaderPreferences(
             customTapZones().changes(),
             tapZoneActions().changes(),
             seamlessChapterTransition().changes(),
+            spreadCutoutGuard().changes(),
         ) { values: Array<Any?> ->
             NavigationSettings(
                 values[0] as Boolean,
@@ -1573,6 +1623,7 @@ class NovelReaderPreferences(
                 values[25] as Boolean,
                 values[26] as String,
                 values[27] as Boolean,
+                values[28] as Boolean,
             )
         }.distinctUntilChanged()
 
@@ -1825,6 +1876,7 @@ class NovelReaderPreferences(
                 pageReader = override?.pageReader ?: navigation.pageReader,
                 showPageChapterTitle = override?.showPageChapterTitle ?: navigation.showPageChapterTitle,
                 twoPageLandscape = override?.twoPageLandscape ?: navigation.twoPageLandscape,
+                spreadCutoutGuard = navigation.spreadCutoutGuard,
                 preferWebViewRenderer = override?.preferWebViewRenderer ?: navigation.preferWebViewRenderer,
                 richNativeRendererExperimental =
                 override?.richNativeRendererExperimental ?: navigation.richNativeRendererExperimental,
@@ -2005,6 +2057,7 @@ class NovelReaderPreferences(
         val customTapZones: Boolean,
         val tapZoneActions: String,
         val seamlessChapterTransition: Boolean,
+        val spreadCutoutGuard: Boolean,
     )
 
     private data class AccessibilitySettings(
@@ -2103,6 +2156,9 @@ class NovelReaderPreferences(
 
         private val SUPPORTED_TEXT_LOOKUP_LANGUAGES =
             setOf("en", "ru", "ja", "zh", "ko", "es", "fr", "de", "it", "pt")
+
+        /** 0xFFFBC02D — amber, the default highlight color. */
+        const val DEFAULT_HIGHLIGHT_COLOR_ARGB = 4294688813L
 
         /** Hidden debug flag guarding the reworked book-mode pipeline. */
         const val NOVEL_BOOK_MODE_V2_KEY = "novel_reader_book_mode_v2"

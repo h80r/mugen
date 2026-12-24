@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
@@ -185,6 +186,7 @@ private fun resolveComposePagerPageKey(
 internal fun ComposePagerPageRenderer(
     pagerState: PagerState,
     contentPages: List<NovelPageContentPage>,
+    chapterId: Long,
     // How many content pages one pager slot shows side by side. 1 is the ordinary single-page
     // reader; 2 is a landscape two-page spread. contentPageCount below (and therefore the pager's
     // own slot count) is expressed in slots, not raw content pages, so a slot always addresses
@@ -206,6 +208,10 @@ internal fun ComposePagerPageRenderer(
     chapterTitleTypeface: Typeface?,
     contentPadding: Dp,
     statusBarTopPadding: Dp,
+    // Horizontal (Dp) reserved on the short edges of a spread so text stays clear of a display
+    // cutout. Non-zero only when two-page landscape expands to the screen edges.
+    spreadCutoutLeftDp: Dp = 0.dp,
+    spreadCutoutRightDp: Dp = 0.dp,
     ttsHighlightState: NovelReaderTtsHighlightState? = null,
     ttsHighlightColor: Color = Color.Transparent,
     hasPreviousChapter: Boolean,
@@ -468,6 +474,7 @@ internal fun ComposePagerPageRenderer(
                     ttsHighlightState = ttsHighlightState,
                     ttsHighlightColor = ttsHighlightColor,
                     selectionSessionIdProvider = selectionSessionIdProvider,
+                    selectionAnchorChapterId = chapterId,
                     onSelectedTextSelectionChanged = onSelectedTextSelectionChanged,
                     onSelectionRendererActionsChanged = onSelectionRendererActionsChanged,
                     selectionClearRequestToken = selectionClearRequestToken,
@@ -479,7 +486,11 @@ internal fun ComposePagerPageRenderer(
                 // Two columns of one spread. Each gets a shared reader-content composable inside
                 // its own half-width slot; the pagination step (NovelReaderContentHost) already
                 // measured text against that half width, so no extra layout math is needed here.
-                Row(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = spreadCutoutLeftDp, end = spreadCutoutRightDp),
+                ) {
                     spreadPages.forEach { spreadPage ->
                         NovelPageReaderPageContent(
                             contentPage = spreadPage,
@@ -497,7 +508,9 @@ internal fun ComposePagerPageRenderer(
                             textShadowX = readerSettings.textShadowX,
                             textShadowY = readerSettings.textShadowY,
                             contentPadding = contentPadding,
-                            statusBarTopPadding = statusBarTopPadding,
+                            // Compact spread: landscape has no status bar on the text, so skip its
+                            // top inset to win back vertical space.
+                            statusBarTopPadding = if (spreadPages.size > 1) 0.dp else statusBarTopPadding,
                             ttsHighlightState = ttsHighlightState,
                             ttsHighlightColor = ttsHighlightColor,
                             selectionSessionIdProvider = selectionSessionIdProvider,

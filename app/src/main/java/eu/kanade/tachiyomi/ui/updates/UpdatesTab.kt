@@ -67,7 +67,6 @@ import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenu
 import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenuItem
 import eu.kanade.presentation.more.settings.screen.LibraryUpdatePacingScreen
 import eu.kanade.presentation.theme.AuroraTheme
-import eu.kanade.presentation.theme.auroraHeaderIconSurface
 import eu.kanade.presentation.updates.anime.AnimeUpdatesAuroraContent
 import eu.kanade.presentation.updates.manga.MangaUpdatesAuroraContent
 import eu.kanade.presentation.updates.novel.NovelUpdatesAuroraContent
@@ -129,6 +128,7 @@ data object UpdatesTab : Tab {
         val showAnimeSection by uiPreferences.showAnimeSection().collectAsStateWithLifecycle()
         val showMangaSection by uiPreferences.showMangaSection().collectAsStateWithLifecycle()
         val showNovelSection by uiPreferences.showNovelSection().collectAsStateWithLifecycle()
+        val fromMore = currentNavigationStyle() == NavStyle.MOVE_UPDATES_TO_MORE
         val libraryPreferences = remember { Injekt.get<LibraryPreferences>() }
 
         LaunchedEffect(Unit) {
@@ -257,11 +257,14 @@ data object UpdatesTab : Tab {
                                 onNovelClicked = { navigator.push(NovelScreen(it)) },
                                 onChapterClicked = { navigator.push(NovelReaderScreen(it)) },
                                 onRefresh = {
-                                    val started = NovelLibraryUpdateJob.startNow(context)
-                                    showUpdateToast(
-                                        started = started,
-                                        startedMessage = updatingNovelMessage,
-                                    )
+                                    // I15: startNow is suspend (blocking WM guard) - off MAIN.
+                                    scope.launch {
+                                        val started = NovelLibraryUpdateJob.startNow(context)
+                                        showUpdateToast(
+                                            started = started,
+                                            startedMessage = updatingNovelMessage,
+                                        )
+                                    }
                                 },
                                 contentPadding = PaddingValues(
                                     bottom = contentPadding.calculateBottomPadding(),
@@ -276,7 +279,7 @@ data object UpdatesTab : Tab {
         val initialPage = tabIds.indexOf(selectedTab).coerceAtLeast(0)
         val state = rememberPagerState(initialPage) { tabs.size }
 
-        fun refreshCurrentTab() {
+        suspend fun refreshCurrentTab() {
             refreshingTabId = selectedTab
             when (selectedTab) {
                 TAB_ANIME -> animeScreenModel.updateLibrary()
@@ -307,7 +310,7 @@ data object UpdatesTab : Tab {
             }
         }
 
-        fun refreshAllTabs() {
+        suspend fun refreshAllTabs() {
             refreshingTabId = null
             val started = LibraryUpdateCoordinator.startAll(
                 context = context,
@@ -405,8 +408,8 @@ data object UpdatesTab : Tab {
                             }
                         }
                     },
-                    onRefreshCurrent = ::refreshCurrentTab,
-                    onRefreshAll = ::refreshAllTabs,
+                    onRefreshCurrent = { scope.launch { refreshCurrentTab() } },
+                    onRefreshAll = { scope.launch { refreshAllTabs() } },
                     onOpenUpcoming = onOpenUpcoming,
                     onOpenPacingSettings = {
                         navigator.push(LibraryUpdatePacingScreen)
@@ -513,20 +516,15 @@ private fun AuroraUpdatesPinnedHeader(
                 }
             }
 
+            val homeHazeState = eu.kanade.tachiyomi.ui.home.LocalHomeHazeState.current
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
+                eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
                     onClick = onRefreshCurrent,
-                    modifier = Modifier
-                        .auroraHeaderIconSurface(colors)
-                        .size(44.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = stringResource(AYMR.strings.aurora_refresh_current_tab),
-                        tint = colors.textPrimary,
-                        modifier = Modifier.rotate(if (isRefreshSpinning) rotation else 0f),
-                    )
-                }
+                    icon = Icons.Filled.Refresh,
+                    contentDescription = stringResource(AYMR.strings.aurora_refresh_current_tab),
+                    iconRotation = if (isRefreshSpinning) rotation else 0f,
+                    hazeState = homeHazeState,
+                )
                 Spacer(modifier = Modifier.width(8.dp))
                 IconButton(
                     onClick = onRefreshAll,
@@ -543,20 +541,14 @@ private fun AuroraUpdatesPinnedHeader(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Box {
-                    IconButton(
+                    eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
                         onClick = {
                             pacingMenuExpanded = true
                         },
-                        modifier = Modifier
-                            .auroraHeaderIconSurface(colors)
-                            .size(44.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.MoreVert,
-                            contentDescription = stringResource(MR.strings.action_menu_overflow_description),
-                            tint = colors.textPrimary,
-                        )
-                    }
+                        icon = Icons.Filled.MoreVert,
+                        contentDescription = stringResource(MR.strings.action_menu_overflow_description),
+                        hazeState = homeHazeState,
+                    )
                     AuroraEntryDropdownMenu(
                         expanded = pacingMenuExpanded,
                         onDismissRequest = { pacingMenuExpanded = false },

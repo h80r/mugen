@@ -2,7 +2,6 @@ package tachiyomi.data.handlers.novel
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import datanovel.Novel_history
-import datanovel.Novel_quotes
 import datanovel.Novels
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import io.kotest.matchers.shouldBe
@@ -39,9 +38,6 @@ class NovelDatabaseHandlerTest {
                 update_strategyAdapter = MangaUpdateStrategyColumnAdapter,
                 custom_genreAdapter = StringListColumnAdapter,
             ),
-            novel_quotesAdapter = Novel_quotes.Adapter(
-                saved_atAdapter = DateColumnAdapter,
-            ),
         )
         handler = AndroidNovelDatabaseHandler(
             db = database,
@@ -75,6 +71,7 @@ class NovelDatabaseHandlerTest {
             calculateInterval = 0,
             pinned = false,
             version = 0,
+            completedAt = null,
         )
 
         val rows = handler.awaitList { db -> db.novelsQueries.getAllNovel() }

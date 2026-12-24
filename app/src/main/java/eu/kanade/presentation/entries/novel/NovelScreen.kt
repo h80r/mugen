@@ -79,6 +79,8 @@ fun NovelScreen(
     onDeleteBookSourceChaptersClicked: (() -> Unit)? = null,
     onDeleteBookClicked: (() -> Unit)? = null,
     onToggleReadAsBook: ((Boolean) -> Unit)? = null,
+    onToggleSort: (() -> Unit)? = null,
+    onToggleUnreadFilter: (() -> Unit)? = null,
 ) {
     val uiPreferences = Injekt.get<UiPreferences>()
     val autoJumpToNextEnabled by uiPreferences.entryAutoJumpToNextNovel().collectAsState()
@@ -97,6 +99,8 @@ fun NovelScreen(
     val navigator = cafe.adriel.voyager.navigator.LocalNavigator.current
 
     NovelScreenAuroraImpl(
+        onToggleSort = onToggleSort,
+        onToggleUnreadFilter = onToggleUnreadFilter,
         state = state,
         isFromSource = isFromSource,
         snackbarHostState = snackbarHostState,

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.ui.browse.anime.source
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +18,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourcePagerScreen
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
+import eu.kanade.tachiyomi.util.system.LAST_USED_KEY
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -36,12 +37,12 @@ fun Screen.animeSourcesTab(): TabContent {
         actions = persistentListOf(
             AppBar.Action(
                 title = stringResource(MR.strings.action_global_search),
-                icon = Icons.Outlined.TravelExplore,
+                icon = Icons.Filled.TravelExplore,
                 onClick = { navigator.push(GlobalAnimeSearchScreen()) },
             ),
             AppBar.Action(
                 title = stringResource(MR.strings.action_filter),
-                icon = Icons.Outlined.FilterList,
+                icon = Icons.Filled.FilterList,
                 onClick = { navigator.push(AnimeSourcesFilterScreen()) },
             ),
         ),
@@ -50,7 +51,9 @@ fun Screen.animeSourcesTab(): TabContent {
                 state = state,
                 contentPadding = contentPadding,
                 onClickItem = { source, listing ->
-                    val sourceIds = if (state.pinnedItems.any { it.id == source.id } && !state.verticalPinnedLayout) {
+                    val sourceIds = if (state.pinnedItems.any { it.id == source.id } &&
+                        !state.verticalPinnedLayout
+                    ) {
                         state.pinnedItems.map { it.id }
                     } else {
                         var currentHeaderLang: String? = null
@@ -66,7 +69,15 @@ fun Screen.animeSourcesTab(): TabContent {
                                 }
                             }
                         }
-                        groups.values.firstOrNull { it.contains(source.id) } ?: listOf(source.id)
+                        // BRM-15: a last-used source lives in the cross-language LAST_USED
+                        // group - prefer the source's own LANGUAGE group for pager
+                        // neighbors (manga etalon).
+                        val foundEntry = groups.entries.firstOrNull { it.value.contains(source.id) }
+                        when {
+                            foundEntry == null -> listOf(source.id)
+                            foundEntry.key == LAST_USED_KEY -> groups[source.lang] ?: listOf(source.id)
+                            else -> foundEntry.value
+                        }
                     }
                     navigator.push(BrowseAnimeSourcePagerScreen(source.id, sourceIds, listing.query))
                 },

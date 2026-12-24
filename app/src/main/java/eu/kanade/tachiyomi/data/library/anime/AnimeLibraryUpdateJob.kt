@@ -27,6 +27,7 @@ import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.library.LibraryUpdateFailure
 import eu.kanade.tachiyomi.data.library.LibraryUpdatePacingPolicy
+import eu.kanade.tachiyomi.data.library.processEntriesWithPacing
 import eu.kanade.tachiyomi.data.library.shouldRetryLegacyAutoUpdateRun
 import eu.kanade.tachiyomi.data.library.updateerror.LibraryUpdateErrorMedia
 import eu.kanade.tachiyomi.data.library.updateerror.LibraryUpdateErrorRunType
@@ -46,7 +47,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import logcat.LogPriority
 import mihon.domain.items.episode.interactor.FilterEpisodesForDownload
 import tachiyomi.core.common.i18n.stringResource
@@ -62,6 +62,7 @@ import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.model.NoEpisodesException
 import tachiyomi.domain.items.season.interactor.GetAnimeSeasonsByParentId
 import tachiyomi.domain.library.anime.LibraryAnime
+import tachiyomi.domain.library.model.GroupLibraryMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.ENTRY_HAS_UNVIEWED
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.ENTRY_NON_COMPLETED
@@ -116,21 +117,24 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         }
 
         if (tags.contains(WORK_NAME_AUTO)) {
-            if (context.workManager.isRunning(WORK_NAME_MANUAL)) {
+            // I6: check ENQUEUED too - a manual run that was enqueued but not yet RUNNING used
+            // to slip through this guard, and both workers executed full duplicate passes.
+            if (context.workManager.isRunningOrEnqueued(WORK_NAME_MANUAL)) {
                 return Result.retry()
             }
 
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-                val preferences = Injekt.get<LibraryPreferences>()
-                val restrictions = preferences.autoUpdateDeviceRestrictions().get()
-                if (shouldRetryLegacyAutoUpdateRun(
-                        restrictions = restrictions,
-                        isConnectedToWifi = context.isConnectedToWifi(),
-                        isCharging = context.isCharging(),
-                    )
-                ) {
-                    return Result.retry()
-                }
+            // I8: the runtime re-check used to run only below API 28 - but auto triggers are
+            // enqueued without WorkManager constraints, so a retried/deferred trigger could run
+            // the full update on metered data despite "Wi-Fi only" on ANY API level.
+            val preferences = Injekt.get<LibraryPreferences>()
+            val restrictions = preferences.autoUpdateDeviceRestrictions().get()
+            if (shouldRetryLegacyAutoUpdateRun(
+                    restrictions = restrictions,
+                    isConnectedToWifi = context.isConnectedToWifi(),
+                    isCharging = context.isCharging(),
+                )
+            ) {
+                return Result.retry()
             }
         }
 
@@ -161,7 +165,7 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val notifier = AnimeLibraryUpdateNotifier(context)
         return ForegroundInfo(
-            Notifications.ID_LIBRARY_PROGRESS,
+            Notifications.ID_ANIME_LIBRARY_UPDATE_PROGRESS,
             notifier.progressNotificationBuilder.build(),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
@@ -174,8 +178,11 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
     private suspend fun filterByCategoryId(libraryAnime: List<LibraryAnime>, categoryId: Long): List<LibraryAnime> {
         return when {
             categoryId == -1L -> {
-                // Ungrouped
-                libraryAnime.filter { it.category == 0L }
+                // D-M1 (anime port of the manga fix): the UI's "Ungrouped" pseudo-group flattens
+                // ALL items (applyGrouping UNGROUPED in the library screen model), while this
+                // branch used to take only category-0 rows - refreshing the visible group
+                // updated something else entirely. Match the UI semantics.
+                libraryAnime
             }
             categoryId == -2L -> {
                 // Untracked
@@ -232,7 +239,10 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
             else -> {
                 libraryAnime.filter { it.category == categoryId }
             }
-        }
+            // D-M2 (anime port of the manga fix): animelibView yields one row per (anime, category)
+            // membership; the attribute-based pseudo branches kept every row, so multi-category
+            // entries were fetched multiple times per refresh.
+        }.distinctBy { it.anime.id }
     }
 
     /**
@@ -253,23 +263,37 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         } else if (categoryId != -999L) {
             filterByCategoryId(libraryAnime, categoryId)
         } else {
-            val categoriesToUpdate = libraryPreferences.animeUpdateCategories().get().map { it.toLong() }
-            val includedAnime = if (categoriesToUpdate.isNotEmpty()) {
-                libraryAnime.filter { it.category in categoriesToUpdate }
-            } else {
-                libraryAnime
-            }
+            // РЕШ-15 revival (anime mirror of the manga job): animeGroupLibraryUpdateType was a
+            // dead setting. GLOBAL (default) keeps include/exclude; ALL updates every entry;
+            // ALL_BUT_UNGROUPED skips the Ungrouped bucket (pseudo-id -1 = category 0/Default).
+            when (libraryPreferences.animeGroupLibraryUpdateType().get()) {
+                GroupLibraryMode.ALL -> libraryAnime.distinctBy { it.anime.id }
+                GroupLibraryMode.ALL_BUT_UNGROUPED ->
+                    libraryAnime
+                        .filterNot { it.category == 0L }
+                        .distinctBy { it.anime.id }
+                GroupLibraryMode.GLOBAL -> {
+                    val categoriesToUpdate = libraryPreferences.animeUpdateCategories().get().map { it.toLong() }
+                    val includedAnime = if (categoriesToUpdate.isNotEmpty()) {
+                        libraryAnime.filter { it.category in categoriesToUpdate }
+                    } else {
+                        libraryAnime
+                    }
 
-            val categoriesToExclude = libraryPreferences.animeUpdateCategoriesExclude().get().map { it.toLong() }
-            val excludedAnimeIds = if (categoriesToExclude.isNotEmpty()) {
-                libraryAnime.filter { it.category in categoriesToExclude }.map { it.anime.id }
-            } else {
-                emptyList()
-            }
+                    val categoriesToExclude = libraryPreferences.animeUpdateCategoriesExclude().get().map {
+                        it.toLong()
+                    }
+                    val excludedAnimeIds = if (categoriesToExclude.isNotEmpty()) {
+                        libraryAnime.filter { it.category in categoriesToExclude }.map { it.anime.id }
+                    } else {
+                        emptyList()
+                    }
 
-            includedAnime
-                .filterNot { it.anime.id in excludedAnimeIds }
-                .distinctBy { it.anime.id }
+                    includedAnime
+                        .filterNot { it.anime.id in excludedAnimeIds }
+                        .distinctBy { it.anime.id }
+                }
+            }
         }
 
         if (targetEntryIds != null) {
@@ -379,20 +403,25 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         val newUpdates = CopyOnWriteArrayList<Pair<Anime, Array<Episode>>>()
         val failedUpdates = CopyOnWriteArrayList<LibraryUpdateFailure>()
         val hasDownloads = AtomicBoolean(false)
+        // I9: atomic accumulator - the per-entry preference getAndSet was a non-synchronized
+        // read-modify-write racing across the Semaphore(5) coroutines (lost badge increments).
+        val newEpisodeCountTotal = AtomicInteger(0)
         val fetchWindow = animeFetchInterval.getWindow(ZonedDateTime.now())
 
         coroutineScope {
             animeToUpdate.groupBy { it.anime.source }.values
                 .map { animeInSource ->
                     async {
-                        semaphore.withPermit {
-                            animeInSource.forEachIndexed { index, libraryAnime ->
+                        processEntriesWithPacing(
+                            entries = animeInSource,
+                            semaphore = semaphore,
+                            process = { libraryAnime ->
                                 val anime = libraryAnime.anime
                                 ensureActive()
 
                                 // Don't continue to update if anime is not in library
                                 if (anime.parentId == null && getAnime.await(anime.id)?.favorite != true) {
-                                    return@forEachIndexed
+                                    return@processEntriesWithPacing false
                                 }
 
                                 withUpdateNotification(
@@ -417,8 +446,7 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                                                 hasDownloads.set(true)
                                             }
 
-                                            libraryPreferences.newAnimeUpdatesCount()
-                                                .getAndSet { it + newEpisodes.size }
+                                            newEpisodeCountTotal.addAndGet(newEpisodes.size)
 
                                             // Convert to the anime that contains new episodes
                                             newUpdates.add(anime to newEpisodes.toTypedArray())
@@ -460,13 +488,16 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                                     }
                                 }
 
+                                true
+                            },
+                            paceAfter = {
                                 pacingPolicy.delayAfterUpdate(
                                     mediaTag = LibraryUpdatePacingPolicy.MEDIA_ANIME,
-                                    sourceId = anime.source,
-                                    shouldDelay = index != animeInSource.lastIndex,
+                                    sourceId = animeInSource.first().anime.source,
+                                    shouldDelay = true,
                                 )
-                            }
-                        }
+                            },
+                        )
                     }
                 }
                 .awaitAll()
@@ -475,6 +506,9 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         notifier.cancelProgressNotification()
 
         if (newUpdates.isNotEmpty()) {
+            // I9: single preference write after the run (see newEpisodeCountTotal).
+            libraryPreferences.newAnimeUpdatesCount()
+                .getAndSet { it + newEpisodeCountTotal.get() }
             notifier.showUpdateNotifications(newUpdates)
             if (hasDownloads.get()) {
                 downloadManager.startDownloads()
@@ -511,7 +545,10 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         // Update anime metadata if needed
         if (libraryPreferences.autoUpdateMetadata().get()) {
             val networkAnime = source.getAnimeDetails(anime.toSAnime())
-            animeRatingFetcher.await(source, anime, forceRefresh = true)
+            // The details page above is the heaviest request of this pass; do not force a
+            // second download through the rating cache. Honoring its 7-day TTL halves the
+            // network traffic per anime (manual metadata refresh still forces).
+            animeRatingFetcher.await(source, anime)
             updateAnime.awaitUpdateFromSource(anime, networkAnime, manualFetch = false, coverCache, backgroundCache)
         }
 
@@ -611,22 +648,25 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         ) {
             eu.kanade.tachiyomi.data.library.LibraryAutoUpdateSchedulerJob.setupTask(context, prefInterval)
         }
-        fun startNow(
+
+        // I15: the enqueue guard runs a blocking WorkManager query - never on the caller's
+        // thread (pull-to-refresh handlers live on MAIN).
+        suspend fun startNow(
             context: Context,
             category: Category? = null,
-        ): Boolean {
+        ): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val inputData = category
                 ?.let { workDataOf(KEY_CATEGORY to it.id) }
                 ?: workDataOf()
-            return enqueueManualUpdate(context, inputData)
+            enqueueManualUpdate(context, inputData)
         }
 
-        fun startNow(
+        suspend fun startNow(
             context: Context,
             entryIds: LongArray,
-        ): Boolean {
-            if (entryIds.isEmpty()) return false
-            return enqueueManualUpdate(context, workDataOf(KEY_ENTRY_IDS to entryIds))
+        ): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (entryIds.isEmpty()) return@withContext false
+            enqueueManualUpdate(context, workDataOf(KEY_ENTRY_IDS to entryIds))
         }
 
         private fun enqueueManualUpdate(
@@ -634,7 +674,10 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
             inputData: Data,
         ): Boolean {
             val wm = context.workManager
-            if (wm.isRunning(TAG) || wm.isRunningOrEnqueued(WORK_NAME_MANUAL)) {
+            // I6: ENQUEUED-aware single TAG query - an enqueued-but-not-yet-running auto
+            // trigger used to slip through the isRunning(TAG) check, letting a manual refresh
+            // start a duplicate full pass (TAG is carried by both manual and auto workers).
+            if (wm.isRunningOrEnqueued(TAG)) {
                 // Already running either as a scheduled or manual job
                 return false
             }
@@ -651,8 +694,17 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
         fun stop(context: Context) {
             val wm = context.workManager
+            // I5: cancel ENQUEUED/BLOCKED work too - a RUNNING-only query left an enqueued auto
+            // trigger (or a retry parked in backoff, or a constrained trigger waiting for Wi-Fi
+            // in BLOCKED) alive, resurrecting the update right after Cancel.
             val workQuery = WorkQuery.Builder.fromTags(listOf(TAG))
-                .addStates(listOf(WorkInfo.State.RUNNING))
+                .addStates(
+                    listOf(
+                        WorkInfo.State.RUNNING,
+                        WorkInfo.State.ENQUEUED,
+                        WorkInfo.State.BLOCKED,
+                    ),
+                )
                 .build()
             val future = wm.getWorkInfos(workQuery)
             future.addListener(

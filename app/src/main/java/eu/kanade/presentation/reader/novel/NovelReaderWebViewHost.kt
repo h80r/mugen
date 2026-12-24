@@ -1,9 +1,11 @@
 package eu.kanade.presentation.reader.novel
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.webkit.WebView
 import eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextSelection
 import eu.kanade.tachiyomi.ui.reader.novel.SelectedTextAction
@@ -17,7 +19,10 @@ class NovelReaderWebView(context: Context) : WebView(context) {
     var isTranslationEnabled = false
 
     init {
-        isFocusable = false
+        // Chromium shows selection drag handles only for a focusable WebView: with this view
+        // unfocusable, long-press produced the word menu but never the drag handles.
+        // focusableInTouchMode stays off so taps do not steal key/input focus from the reader.
+        isFocusable = true
         isFocusableInTouchMode = false
     }
 
@@ -25,6 +30,69 @@ class NovelReaderWebView(context: Context) : WebView(context) {
         // Returning null suppresses Android's floating contextual toolbar while leaving the DOM
         // range and WebView's native selection handles intact for the Aurora console.
         return null
+    }
+
+    private fun addReaderSelectionActions(mode: ActionMode?, menu: Menu?) {
+        if (menu == null) return
+        val menuOrder = 100
+        if (isDictionaryEnabled) {
+            menu.add(
+                Menu.NONE,
+                MENU_ID_DICTIONARY,
+                menuOrder,
+                context.getString(AYMR.strings.novel_reader_text_selection_action_dictionary.resourceId),
+            )
+        }
+        if (isTranslationEnabled) {
+            menu.add(
+                Menu.NONE,
+                MENU_ID_TRANSLATION,
+                menuOrder + 1,
+                context.getString(AYMR.strings.novel_reader_text_selection_action_translate.resourceId),
+            )
+        }
+        if (localSelection?.selectionAnchor != null) {
+            menu.add(
+                Menu.NONE,
+                MENU_ID_HIGHLIGHT,
+                menuOrder + 2,
+                context.getString(AYMR.strings.novel_highlight_action_save.resourceId),
+            )
+        }
+    }
+
+    private fun handleReaderSelectionAction(item: MenuItem?, mode: ActionMode?): Boolean {
+        if (item == null) return false
+        val selection = localSelection ?: return false
+        when (item.itemId) {
+            MENU_ID_DICTIONARY -> {
+                isExecutingAction = true
+                onSelectedTextSelectionChanged?.invoke(
+                    selection.copy(triggerAction = SelectedTextAction.DICTIONARY),
+                )
+                mode?.finish()
+                return true
+            }
+            MENU_ID_TRANSLATION -> {
+                isExecutingAction = true
+                onSelectedTextSelectionChanged?.invoke(
+                    selection.copy(triggerAction = SelectedTextAction.TRANSLATION),
+                )
+                mode?.finish()
+                return true
+            }
+            MENU_ID_HIGHLIGHT -> {
+                isExecutingAction = true
+                android.widget.Toast.makeText(
+                    context,
+                    context.getString(AYMR.strings.novel_highlight_saved.resourceId),
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+                mode?.finish()
+                return true
+            }
+        }
+        return false
     }
 }
 

@@ -33,12 +33,15 @@ data class BackupNovel(
     @ProtoNumber(803) var customDescription: String? = null,
     @ProtoNumber(804) var customGenre: List<String>? = null,
     @ProtoNumber(805) var customStatus: Long? = null,
+    @ProtoNumber(806) var completedAt: Long? = null,
     /**
      * Compiled-book state for this novel. The artifact itself is never backed up (it is derived
      * data and can weigh hundreds of megabytes); only the reading position and the flags needed to
      * detect that the book must be rebuilt travel with the backup.
      */
     @ProtoNumber(900) var bookState: BackupNovelBookState? = null,
+    /** Saved text highlights; chapters travel by URL (see [BackupNovelHighlight]). */
+    @ProtoNumber(901) var highlights: List<BackupNovelHighlight> = emptyList(),
 ) {
     fun getNovelImpl(): Novel {
         return Novel.create().copy(
@@ -64,6 +67,7 @@ data class BackupNovel(
             customDescription = customDescription,
             customGenre = customGenre,
             customStatus = customStatus,
+            completedAt = completedAt,
         )
     }
 }

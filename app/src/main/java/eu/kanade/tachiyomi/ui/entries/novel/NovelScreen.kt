@@ -113,6 +113,7 @@ import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.tachiyomi.data.download.novel.NovelTranslatedDownloadFormat
 import eu.kanade.tachiyomi.data.export.novel.NovelEpubExportProgress
 import eu.kanade.tachiyomi.data.export.novel.NovelEpubExportResult
+import eu.kanade.tachiyomi.data.export.novel.NovelEpubExporter
 import eu.kanade.tachiyomi.extension.novel.runtime.resolveUrl
 import eu.kanade.tachiyomi.novelsource.NovelSource
 import eu.kanade.tachiyomi.source.novel.NovelSiteSource
@@ -126,7 +127,6 @@ import eu.kanade.tachiyomi.ui.entries.manga.track.MangaTrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.entries.suggestions.toDirectEntryScreenOrNull
 import eu.kanade.tachiyomi.ui.entries.suggestions.toGlobalSearchScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
-import eu.kanade.tachiyomi.ui.library.novel.NovelLibraryTab
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderScreen
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderPreferences
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
@@ -140,6 +140,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import logcat.logcat
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.entries.novel.model.NovelUpdate
 import tachiyomi.i18n.MR
@@ -484,7 +485,7 @@ class NovelScreen(
             onOpenEpubExportDialog = { showEpubExportDialog = true },
             onChapterClick = { chapterId ->
                 if (screenModel.isAnyChapterSelected) {
-                    screenModel.toggleSelection(chapterId)
+                    screenModel.toggleSelection(chapterId, userSelected = true)
                 } else {
                     val srcId = successState.source.id
                     coroutineScope.launch {
@@ -536,6 +537,15 @@ class NovelScreen(
             chapterSwipeEndAction = screenModel.chapterSwipeEndAction,
             onChapterSwipe = screenModel::chapterSwipe,
             onFilterButtonClicked = screenModel::showSettingsDialog,
+            onToggleSort = { screenModel.setSorting(successState.novel.sorting) },
+            onToggleUnreadFilter = {
+                val next = when (successState.novel.unreadFilter) {
+                    TriState.DISABLED -> TriState.ENABLED_IS
+                    TriState.ENABLED_IS -> TriState.ENABLED_NOT
+                    TriState.ENABLED_NOT -> TriState.DISABLED
+                }
+                screenModel.setUnreadFilter(next)
+            },
             scanlatorChapterCounts = successState.scanlatorChapterCounts,
             selectedScanlator = successState.selectedScanlator,
             onScanlatorSelected = screenModel::selectScanlator,
@@ -544,7 +554,9 @@ class NovelScreen(
             chapterPageTotal = successState.chapterPageTotal,
             chapterPageLoading = successState.chapterPageLoading,
             onChapterPageChange = screenModel::selectChapterPage,
-            onChapterLongClick = screenModel::toggleSelection,
+            onChapterLongClick = { chapterId ->
+                screenModel.toggleSelection(chapterId, userSelected = true, fromLongPress = true)
+            },
             onAllChapterSelected = screenModel::toggleAllSelection,
             onInvertSelection = screenModel::invertSelection,
             onMultiBookmarkClicked = screenModel::bookmarkChapters,
@@ -1011,8 +1023,11 @@ class NovelScreen(
 
         when (val previousController = navigator.items[navigator.size - 2]) {
             is HomeScreen -> {
+                // C3: route through HomeScreen - the old NovelLibraryTab.search sent into a
+                // rendezvous channel of a tab that is never composed (dead shadow implementation),
+                // so the query was always silently lost.
                 navigator.pop()
-                NovelLibraryTab.search(query)
+                HomeScreen.searchLibrary(HomeScreen.LibrarySearchMedia.Novel, query)
             }
             is BrowseNovelSourceScreen -> {
                 navigator.pop()
@@ -1036,12 +1051,15 @@ class NovelScreen(
         } as? BrowseNovelSourceScreen
 
         if (existing != null) {
+            // RESH-B1: pop to the existing browse screen and REPLACE it with a fresh instance
+            // carrying the genre as a constructor arg (its SM applies searchGenre once) -
+            // replaces the static queryEvent channel signal.
             navigator.popUntil { it == existing }
-            existing.searchGenre(genreName)
+            navigator.replace(BrowseNovelSourceScreen(sourceId, null, genreQuery = genreName))
             return
         }
 
-        navigator.push(BrowseNovelSourceScreen(sourceId, genreName))
+        navigator.push(BrowseNovelSourceScreen(sourceId, null, genreQuery = genreName))
     }
 
     private suspend fun performGenresSearch(
@@ -1056,14 +1074,13 @@ class NovelScreen(
         } as? BrowseNovelSourceScreen
 
         if (existing != null) {
+            // RESH-B1: see performGenreSearch - constructor args instead of the static channel.
             navigator.popUntil { it == existing }
-            existing.searchGenres(genres)
+            navigator.replace(BrowseNovelSourceScreen(sourceId, null, genresQuery = genres))
             return
         }
 
-        val newScreen = BrowseNovelSourceScreen(sourceId, null)
-        navigator.push(newScreen)
-        newScreen.searchGenres(genres)
+        navigator.push(BrowseNovelSourceScreen(sourceId, null, genresQuery = genres))
     }
 
     private fun openNovelInWebView(
@@ -1243,7 +1260,7 @@ private fun NovelAuroraDownloadSheet(
     var scope by remember { mutableStateOf<NovelDownloadScope>(NovelDownloadScope.Next(20)) }
     val colors = AuroraTheme.colors
     val appHaptics = LocalAppHaptics.current
-    val supportsBlurBehind = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !colors.isEInk
+    val supportsBlurBehind = eu.kanade.presentation.util.rememberSupportsBlurBehind(colors.isEInk)
     var sheetReveal by remember { mutableFloatStateOf(0f) }
     val accent = if (colors.isEInk) colors.textPrimary else colors.accent
     val selectedChipAmount = (scope as? NovelDownloadScope.Next)?.amount?.takeIf { it in setOf(1, 5, 10) }
@@ -1763,7 +1780,7 @@ private fun NovelEpubExportSheet(
 
     val colors = AuroraTheme.colors
     val appHaptics = LocalAppHaptics.current
-    val supportsBlurBehind = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !colors.isEInk
+    val supportsBlurBehind = eu.kanade.presentation.util.rememberSupportsBlurBehind(colors.isEInk)
     var sheetReveal by remember { mutableFloatStateOf(0f) }
     val pressInteraction = remember { MutableInteractionSource() }
     val isPressed by pressInteraction.collectIsPressedAsState()
@@ -2189,7 +2206,9 @@ private fun calculateEpubSelectedChapterCount(
     downloadedOnly: Boolean,
 ): Int {
     if (chapters.isEmpty()) return 0
-    val ordered = chapters.sortedBy { it.sourceOrder }
+    // The exporter slices the range from ITS sorted list; counting positions in any other order
+    // (raw sourceOrder used to) made the preview count and the exported range disagree.
+    val ordered = NovelEpubExporter.sortChaptersForExport(chapters)
     val scoped = if (exportAll) {
         ordered
     } else if (rangeSelection.isValid && rangeSelection.startChapter != null && rangeSelection.endChapter != null) {

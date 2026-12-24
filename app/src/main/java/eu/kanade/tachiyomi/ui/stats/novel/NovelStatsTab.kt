@@ -20,10 +20,7 @@ fun Screen.novelStatsTab(): TabContent {
     val screenModel = rememberScreenModel { NovelStatsScreenModel() }
     val state by screenModel.state.collectAsStateWithLifecycle()
 
-    if (state is StatsScreenState.Loading) {
-        LoadingScreen()
-    }
-
+    // E-L: the Loading branch used to compose TWO LoadingScreens (outside + inside TabContent).
     return TabContent(
         titleRes = AYMR.strings.label_novel,
         content = { contentPadding, _ ->

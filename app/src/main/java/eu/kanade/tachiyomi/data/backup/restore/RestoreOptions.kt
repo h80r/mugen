@@ -19,6 +19,7 @@ data class RestoreOptions(
     val extensions: Boolean = false,
     val activityLog: Boolean = true,
     val stats: Boolean = true,
+    val discoveryData: Boolean = true,
     /**
      * Explicit user statement that a markerless, Mihon shaped file is an old Tadami sister export.
      *
@@ -50,6 +51,8 @@ data class RestoreOptions(
         restoreAnime,
         restoreNovel,
         legacySisterFallback,
+        false, // reels slot (removed in mugen); keeps discoveryData's index stable
+        discoveryData,
     )
 
     fun canRestore(): Boolean {
@@ -62,7 +65,8 @@ data class RestoreOptions(
             sourceSettings ||
             extensions ||
             activityLog ||
-            stats
+            stats ||
+            discoveryData
     }
 
     companion object {
@@ -94,6 +98,11 @@ data class RestoreOptions(
                 label = MR.strings.categories,
                 getter = RestoreOptions::categories,
                 setter = { options, enabled -> options.copy(categories = enabled) },
+            ),
+            Entry(
+                label = AYMR.strings.backup_discovery_data,
+                getter = RestoreOptions::discoveryData,
+                setter = { options, enabled -> options.copy(discoveryData = enabled) },
             ),
             Entry(
                 label = MR.strings.app_settings,
@@ -146,6 +155,7 @@ data class RestoreOptions(
             restoreAnime = array.getOrNull(10) ?: true,
             restoreNovel = array.getOrNull(11) ?: true,
             legacySisterFallback = array.getOrNull(12) ?: false,
+            discoveryData = array.getOrNull(14) ?: true,
         )
     }
 

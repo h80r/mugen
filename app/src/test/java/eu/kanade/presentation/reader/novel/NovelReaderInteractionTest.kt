@@ -164,4 +164,93 @@ class NovelReaderInteractionTest {
 
         resolveSpreadSlotForPageIndex(pageIndex = 5, columnsPerSpread = 1) shouldBe 5
     }
+
+    @Test
+    fun `spread column text width is half the screen minus both margins`() {
+        resolveNovelSpreadColumnTextWidth(screenWidthPx = 1200, horizontalPaddingPx = 32, columns = 2) shouldBe 568
+        resolveNovelSpreadColumnTextWidth(screenWidthPx = 1200, horizontalPaddingPx = 32, columns = 1) shouldBe 1168
+        resolveNovelSpreadColumnTextWidth(screenWidthPx = 10, horizontalPaddingPx = 32, columns = 2) shouldBe 1
+        resolveNovelSpreadColumnTextWidth(screenWidthPx = 1000, horizontalPaddingPx = 0, columns = 2) shouldBe 500
+    }
+
+    @Test
+    fun `compose pager seekbar in spread mode reports the first page of the slot`() {
+        // pagerCurrentPage = slot index 2 -> real pages 4..5 -> seekbar shows page 4 of 10
+        resolveReaderVerticalSeekbarValue(
+            showWebView = false,
+            webProgressPercent = 0,
+            usePageReader = true,
+            pageReaderRendererRoute = NovelPageReaderRendererRoute.COMPOSE_PAGER,
+            pagerCurrentPage = 2,
+            pageTurnCurrentPage = 0,
+            composePagerContentPageCount = 5,
+            composePagerHasPreviousChapter = false,
+            seekbarItemsCount = 10,
+            readingProgressPercent = 50,
+            spreadColumns = 2,
+        ) shouldBe 4f / 9f
+    }
+
+    @Test
+    fun `page turn seekbar in spread mode reports the real page index`() {
+        // pageTurnCurrentPage is already a real page; the spread must not shift it
+        resolveReaderVerticalSeekbarValue(
+            showWebView = false,
+            webProgressPercent = 0,
+            usePageReader = true,
+            pageReaderRendererRoute = NovelPageReaderRendererRoute.PAGE_TURN_RENDERER,
+            pagerCurrentPage = 0,
+            pageTurnCurrentPage = 5,
+            composePagerContentPageCount = 5,
+            composePagerHasPreviousChapter = false,
+            pageTurnContentPageCount = 10,
+            seekbarItemsCount = 10,
+            readingProgressPercent = 50,
+            spreadColumns = 2,
+        ) shouldBe 5f / 9f
+    }
+
+    @Test
+    fun `spread column width reserves cutout room on the short edges`() {
+        // Cutout-on: less text width (cutout px subtracted before the column split)
+        resolveNovelSpreadColumnTextWidth(
+            screenWidthPx = 1200,
+            horizontalPaddingPx = 32,
+            columns = 2,
+            cutoutLeftPx = 48,
+            cutoutRightPx = 48,
+        ) shouldBe 520
+
+        // Cutout-off: full width exactly as before
+        resolveNovelSpreadColumnTextWidth(
+            screenWidthPx = 1200,
+            horizontalPaddingPx = 32,
+            columns = 2,
+        ) shouldBe 568
+
+        // Single-page mode ignores cutout in the same gross-split formula
+        resolveNovelSpreadColumnTextWidth(
+            screenWidthPx = 1200,
+            horizontalPaddingPx = 32,
+            columns = 1,
+            cutoutLeftPx = 48,
+            cutoutRightPx = 48,
+        ) shouldBe 1072
+    }
+
+    @Test
+    fun `compact spread vertical padding keeps margin, anti-clip inset and book bottom`() {
+        // 2x content padding (top+bottom) + pageFitSafety + bookBottomInset
+        resolveNovelSpreadPageVerticalPadding(contentPaddingPx = 16, pageFitSafetyPx = 8) shouldBe 40
+        resolveNovelSpreadPageVerticalPadding(
+            contentPaddingPx = 16,
+            pageFitSafetyPx = 8,
+            bookBottomInsetPx = 32,
+        ) shouldBe 72
+        resolveNovelSpreadPageVerticalPadding(
+            contentPaddingPx = 0,
+            pageFitSafetyPx = 8,
+            bookBottomInsetPx = 0,
+        ) shouldBe 8
+    }
 }

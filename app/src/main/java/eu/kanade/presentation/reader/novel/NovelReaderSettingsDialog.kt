@@ -34,6 +34,7 @@ import eu.kanade.presentation.more.settings.widget.ListPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.reader.settings.AuroraTabRow
 import eu.kanade.presentation.theme.AuroraTheme
+import eu.kanade.presentation.util.rememberSupportsBlurBehind
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderOverride
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelTtsHighlightMode
@@ -73,6 +74,7 @@ fun NovelReaderSettingsDialog(
         stringResource(AYMR.strings.novel_reader_tab_general),
         stringResource(AYMR.strings.novel_reader_tab_reading),
         stringResource(AYMR.strings.novel_reader_tab_behavior),
+        stringResource(AYMR.strings.novel_reader_tab_tools),
     )
     val pagerState = rememberPagerState { tabTitles.size }
     val scope = rememberCoroutineScope()
@@ -125,27 +127,32 @@ fun NovelReaderSettingsDialog(
                         0 -> GeneralTab(
                             settings = settings,
                             sourceId = sourceId,
-                            currentWebViewActive = currentWebViewActive,
-                            currentPageReaderActive = currentPageReaderActive,
                             overrideEnabled = overrideEnabled,
                             preferences = preferences,
                             onDismissRequest = onDismissRequest,
                             bookModeActive = bookModeActive,
-                            onPrepareBook = onPrepareBook,
-                            prepareBookInProgress = prepareBookInProgress,
-                            preparedChapterCount = preparedChapterCount,
-                            totalChapterCount = totalChapterCount,
                         )
                         1 -> ReadingTab(
                             settings = settings,
                             sourceId = sourceId,
                             overrideEnabled = overrideEnabled,
                             preferences = preferences,
+                            onDismissRequest = onDismissRequest,
+                            currentWebViewActive = currentWebViewActive,
+                            currentPageReaderActive = currentPageReaderActive,
+                            bookModeActive = bookModeActive,
                         )
                         2 -> BehaviorTab(
                             settings = settings,
                             sourceId = sourceId,
                             currentPageReaderActive = currentPageReaderActive,
+                            overrideEnabled = overrideEnabled,
+                            preferences = preferences,
+                            onDismissRequest = onDismissRequest,
+                        )
+                        3 -> ToolsTab(
+                            settings = settings,
+                            sourceId = sourceId,
                             overrideEnabled = overrideEnabled,
                             preferences = preferences,
                         )

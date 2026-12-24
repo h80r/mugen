@@ -45,6 +45,7 @@ import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderAppearanceMode
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderBackgroundSource
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderBackgroundTexture
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderTapZoneAction
+import eu.kanade.tachiyomi.ui.reader.novel.tts.NovelTtsPlaybackState
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -839,6 +840,41 @@ class NovelReaderUiVisibilityTest {
                 activeValue = null,
                 loadingValue = null,
                 initialValue = null,
+            ),
+        )
+    }
+
+    @Test
+    fun `keep screen on honors the tts playback setting only while playing`() {
+        // The dedicated TTS setting holds the screen while speech is actually playing...
+        assertTrue(
+            resolveReaderKeepScreenOn(
+                keepScreenOn = false,
+                ttsKeepScreenOnDuringPlayback = true,
+                ttsPlaybackState = NovelTtsPlaybackState.PLAYING,
+            ),
+        )
+        // ...but not while paused (the user is not watching), and not when disabled.
+        assertFalse(
+            resolveReaderKeepScreenOn(
+                keepScreenOn = false,
+                ttsKeepScreenOnDuringPlayback = true,
+                ttsPlaybackState = NovelTtsPlaybackState.PAUSED,
+            ),
+        )
+        assertFalse(
+            resolveReaderKeepScreenOn(
+                keepScreenOn = false,
+                ttsKeepScreenOnDuringPlayback = false,
+                ttsPlaybackState = NovelTtsPlaybackState.PLAYING,
+            ),
+        )
+        // The reader-level setting keeps working independently of TTS.
+        assertTrue(
+            resolveReaderKeepScreenOn(
+                keepScreenOn = true,
+                ttsKeepScreenOnDuringPlayback = false,
+                ttsPlaybackState = NovelTtsPlaybackState.IDLE,
             ),
         )
     }
@@ -1855,7 +1891,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `vertical swipe up near chapter end opens next chapter`() {
         val result = resolveVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 40f,
@@ -1876,7 +1911,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `vertical swipe down near chapter start opens previous chapter`() {
         val result = resolveVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 20f,
@@ -1897,7 +1931,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `horizontal dominant swipe does not trigger vertical chapter switch`() {
         val result = resolveVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 320f,
@@ -1918,7 +1951,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `webview vertical swipe up near chapter end opens next chapter`() {
         val result = resolveWebViewVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 8f,
@@ -1939,7 +1971,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `webview vertical swipe requires minimum distance`() {
         val result = resolveWebViewVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 2f,
@@ -1960,7 +1991,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `webview vertical swipe ignores horizontal dominant gesture`() {
         val result = resolveWebViewVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 220f,
@@ -1981,7 +2011,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `vertical swipe requires deliberate hold duration`() {
         val result = resolveVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = false,
             deltaX = 4f,
@@ -2002,7 +2031,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `webview vertical swipe requires starting near chapter boundary`() {
         val result = resolveWebViewVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = false,
             deltaX = 2f,
@@ -2021,9 +2049,8 @@ class NovelReaderUiVisibilityTest {
     }
 
     @Test
-    fun `vertical chapter swipe ignores gestures when master switch is off`() {
+    fun `vertical chapter swipe works without the horizontal master switch`() {
         val result = resolveVerticalChapterSwipeAction(
-            swipeGesturesEnabled = false,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 8f,
@@ -2038,13 +2065,12 @@ class NovelReaderUiVisibilityTest {
             isNearChapterStart = false,
         )
 
-        assertTrue(result == VerticalChapterSwipeAction.NONE)
+        assertTrue(result == VerticalChapterSwipeAction.NEXT)
     }
 
     @Test
-    fun `webview vertical chapter swipe ignores gestures when master switch is off`() {
+    fun `webview vertical chapter swipe works without the horizontal master switch`() {
         val result = resolveWebViewVerticalChapterSwipeAction(
-            swipeGesturesEnabled = false,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 8f,
@@ -2059,7 +2085,7 @@ class NovelReaderUiVisibilityTest {
             isNearChapterStart = false,
         )
 
-        assertTrue(result == VerticalChapterSwipeAction.NONE)
+        assertTrue(result == VerticalChapterSwipeAction.NEXT)
     }
 
     @Test
@@ -3854,6 +3880,49 @@ class NovelReaderUiVisibilityTest {
     }
 
     @Test
+    fun `page turn built-in edge tap fallback is disabled when custom tap zones are enabled`() {
+        assertFalse(
+            resolvePageTurnBuiltInTapNavigationEnabled(
+                customTapZonesEnabled = true,
+                tapToScrollEnabled = true,
+                canMoveInDirection = true,
+            ),
+        )
+        assertFalse(
+            resolvePageTurnBuiltInTapNavigationEnabled(
+                customTapZonesEnabled = true,
+                tapToScrollEnabled = false,
+                canMoveInDirection = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `page turn built-in edge tap fallback follows tap to scroll and direction availability`() {
+        assertTrue(
+            resolvePageTurnBuiltInTapNavigationEnabled(
+                customTapZonesEnabled = false,
+                tapToScrollEnabled = true,
+                canMoveInDirection = true,
+            ),
+        )
+        assertFalse(
+            resolvePageTurnBuiltInTapNavigationEnabled(
+                customTapZonesEnabled = false,
+                tapToScrollEnabled = false,
+                canMoveInDirection = true,
+            ),
+        )
+        assertFalse(
+            resolvePageTurnBuiltInTapNavigationEnabled(
+                customTapZonesEnabled = false,
+                tapToScrollEnabled = true,
+                canMoveInDirection = false,
+            ),
+        )
+    }
+
+    @Test
     fun `page turn configured tap action moves backward from zone action on inner page`() {
         assertEquals(
             PageTurnCustomTapAction.MOVE_PREVIOUS_PAGE,
@@ -4273,27 +4342,15 @@ class NovelReaderUiVisibilityTest {
     }
 
     @Test
-    fun `chapter swipe controls are disabled while page mode is active`() {
-        assertFalse(
-            areChapterSwipeControlsEnabled(
-                swipeGesturesEnabled = true,
-                pageReaderEnabled = true,
-            ),
-        )
-    }
-
-    @Test
-    fun `chapter swipe controls require swipe gestures and scroll mode`() {
+    fun `chapter swipe controls are enabled only in scroll mode`() {
         assertTrue(
             areChapterSwipeControlsEnabled(
-                swipeGesturesEnabled = true,
                 pageReaderEnabled = false,
             ),
         )
         assertFalse(
             areChapterSwipeControlsEnabled(
-                swipeGesturesEnabled = false,
-                pageReaderEnabled = false,
+                pageReaderEnabled = true,
             ),
         )
     }
@@ -4412,8 +4469,7 @@ class NovelReaderUiVisibilityTest {
         assertEquals(
             8,
             resolveInitialPageReaderPage(
-                savedPageReaderProgress = PageReaderProgress(index = 4, totalItems = 5),
-                legacyLastSavedIndex = 0,
+                savedRawProgress = encodePageReaderProgress(index = 4, totalItems = 5),
                 pageCount = 9,
             ),
         )
@@ -4424,8 +4480,7 @@ class NovelReaderUiVisibilityTest {
         assertEquals(
             2,
             resolveInitialPageReaderPage(
-                savedPageReaderProgress = PageReaderProgress(index = 9, totalItems = 10),
-                legacyLastSavedIndex = 0,
+                savedRawProgress = encodePageReaderProgress(index = 9, totalItems = 10),
                 pageCount = 3,
             ),
         )
@@ -4436,8 +4491,7 @@ class NovelReaderUiVisibilityTest {
         assertEquals(
             6,
             resolveInitialPageReaderPage(
-                savedPageReaderProgress = PageReaderProgress(index = 0, totalItems = 1),
-                legacyLastSavedIndex = 0,
+                savedRawProgress = encodePageReaderProgress(index = 0, totalItems = 1),
                 pageCount = 7,
                 chapterHandoffTarget = NovelReaderPageReaderHandoffTarget.END,
             ),
@@ -4449,10 +4503,70 @@ class NovelReaderUiVisibilityTest {
         assertEquals(
             0,
             resolveInitialPageReaderPage(
-                savedPageReaderProgress = PageReaderProgress(index = 5, totalItems = 6),
-                legacyLastSavedIndex = 5,
+                savedRawProgress = encodePageReaderProgress(index = 5, totalItems = 6),
                 pageCount = 7,
                 chapterHandoffTarget = NovelReaderPageReaderHandoffTarget.START,
+            ),
+        )
+    }
+
+    @Test
+    fun `native scroll progress restores proportionally when reopening in page reader`() {
+        // Saved at block 120 of 300 (~40%) in native scroll; the page reader paginated the same
+        // chapter into 30 pages, so the restore must land at ~40% of the page range - never by
+        // clamping the foreign-scale block index onto the last page (which also falsely trips the
+        // 95% read threshold on the first progress report).
+        assertEquals(
+            12,
+            resolveInitialPageReaderPage(
+                savedRawProgress = encodeNativeScrollProgress(index = 120, offsetPx = 0, totalItems = 300),
+                pageCount = 30,
+            ),
+        )
+    }
+
+    @Test
+    fun `legacy no-total native scroll progress restarts page reader from the beginning`() {
+        // Without totalItems the native scale is unrecoverable; restarting at page 0 is safe,
+        // jumping to a clamped foreign-scale position is not.
+        assertEquals(
+            0,
+            resolveInitialPageReaderPage(
+                savedRawProgress = encodeNativeScrollProgress(index = 120, offsetPx = 0),
+                pageCount = 30,
+            ),
+        )
+    }
+
+    @Test
+    fun `web scroll percent restores proportionally when reopening in page reader`() {
+        assertEquals(
+            12,
+            resolveInitialPageReaderPage(
+                savedRawProgress = encodeWebScrollProgressPercent(40),
+                pageCount = 30,
+            ),
+        )
+    }
+
+    @Test
+    fun `pre-codec legacy page index is still restored as a page index`() {
+        assertEquals(
+            5,
+            resolveInitialPageReaderPage(
+                savedRawProgress = 5L,
+                pageCount = 30,
+            ),
+        )
+    }
+
+    @Test
+    fun `fresh chapter without saved progress opens the first page`() {
+        assertEquals(
+            0,
+            resolveInitialPageReaderPage(
+                savedRawProgress = 0L,
+                pageCount = 30,
             ),
         )
     }
@@ -4517,6 +4631,39 @@ class NovelReaderUiVisibilityTest {
         assertTrue(css.contains("--an-reader-first-line-indent: 2em;"))
         assertTrue(css.contains("text-align: var(--an-reader-align) !important;"))
         assertTrue(css.contains("text-indent: var(--an-reader-first-line-indent) !important;"))
+    }
+
+    @Test
+    fun `webview css paragraph spacing uses the raw dp-scale setting and clamps overshoot`() {
+        fun cssWithSpacing(spacing: Int): String = buildWebReaderCssText(
+            fontFaceCss = "",
+            paddingTop = 0,
+            paddingBottom = 0,
+            paddingHorizontal = 16,
+            fontSizePx = 16,
+            lineHeightMultiplier = 1.6f,
+            paragraphSpacingPx = spacing,
+            textAlignCss = null,
+            firstLineIndentCss = null,
+            textColorHex = "#111111",
+            backgroundHex = "#FFFFFF",
+            appearanceMode = NovelReaderAppearanceMode.THEME,
+            backgroundTexture = NovelReaderBackgroundTexture.PAPER_GRAIN,
+            oledEdgeGradient = false,
+            backgroundImageUrl = null,
+            fontFamilyName = null,
+            customCss = "",
+            textShadowCss = null,
+            forceBoldText = false,
+            forceItalicText = false,
+        )
+
+        // Call sites pass the raw dp-scale setting (CSS px == dp under the WebView viewport).
+        // A density-multiplied physical px value (e.g. 12dp at 2.75x = 33) hits the 0..32 clamp
+        // and diverges from the raw value other paths re-apply - the old spacing jump.
+        assertTrue(cssWithSpacing(12).contains("--an-reader-paragraph-spacing: 12px;"))
+        assertTrue(cssWithSpacing(12).contains("margin-bottom: 12px !important;"))
+        assertTrue(cssWithSpacing(33).contains("--an-reader-paragraph-spacing: 32px;"))
     }
 
     @Test

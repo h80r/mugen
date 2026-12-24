@@ -1,0 +1,192 @@
+version: 1
+language: pt-BR
+upstream:
+  remote: upstream
+  url: https://github.com/andarcanum/Tadami-Aniyomi-fork.git
+  branch: main
+fork_branch: develop
+area_noise: [tachiyomi, kanade]
+area_depth: 4
+checks:
+  - ./gradlew spotlessCheck
+  - ./gradlew assembleDebug   # AGENTS.md: bump versionCode antes de build debug
+last_sync:
+  upstream_commit: ca339e82199c269c3282d67f54b0bcba2a94e084   # etapa 1/3
+  date: 2026-12-24
+  log: log/2026-12-24-ca339e821.md
+
+decisions:
+  - id: achievements
+    title: Sistema de conquistas
+    paths:
+      - "app/src/main/assets/achievements/**"
+      - "app/src/*/java/eu/kanade/presentation/achievement/**"
+      - "app/src/*/java/eu/kanade/tachiyomi/data/achievement/**"
+      - "app/src/main/java/eu/kanade/tachiyomi/ui/achievement/**"
+      - "app/src/main/java/eu/kanade/tachiyomi/data/backup/**/*Achievement*"
+      - "app/src/main/java/eu/kanade/tachiyomi/data/backup/models/BackupUserProfile.kt"
+      - "app/src/main/java/eu/kanade/tachiyomi/data/backup/test/**"
+      - "app/src/test/java/eu/kanade/tachiyomi/data/backup/AchievementBackupRestoreIntegrationTest.kt"
+      - "app/src/main/java/mihon/core/migration/migrations/*Achievement*"
+      - "app/src/main/java/mihon/core/migration/migrations/CopyActivityLogToActivityDatabaseMigration.kt"
+      - "data/src/*/java/tachiyomi/data/achievement/**"
+      - "data/src/main/sqldelightachievements/**"
+      - "domain/src/*/java/tachiyomi/domain/achievement/**"
+    exclude:   # resíduo ainda vivo (estatísticas, desbloqueáveis); ver change remove-achievement-residue
+      - "app/src/main/java/eu/kanade/presentation/achievement/components/AchievementActivityGraph.kt"
+      - "app/src/main/java/eu/kanade/presentation/achievement/components/AchievementStatsComparison.kt"
+      - "app/src/main/java/eu/kanade/presentation/achievement/components/AchievementTimeFormatter.kt"
+      - "app/src/main/java/eu/kanade/presentation/achievement/components/ActivityStreakIndicator.kt"
+      - "app/src/test/java/eu/kanade/presentation/achievement/components/AchievementTimeFormatterTest.kt"
+      - "app/src/androidTest/java/eu/kanade/presentation/achievement/components/AchievementActivityGraphUITest.kt"
+      # heatmap de 365 dias: portado para Estatísticas no sync 2026-12-24 (pode mudar de pasta)
+      - "app/src/*/java/eu/kanade/presentation/achievement/components/AchievementHeatmap*"
+      - "app/src/androidTest/java/eu/kanade/presentation/achievement/AchievementScreenTest.kt"
+      - "data/src/main/java/tachiyomi/data/achievement/ActivityDataRepositoryImpl.kt"
+      - "data/src/main/java/tachiyomi/data/achievement/UnlockableManager.kt"
+      - "data/src/main/java/tachiyomi/data/achievement/handler/checkers/StreakAchievementChecker.kt"
+      - "data/src/test/java/tachiyomi/data/achievement/ActivityDataRepositoryImplTest.kt"
+      - "data/src/test/java/tachiyomi/data/achievement/README.md"
+      - "data/src/test/java/tachiyomi/data/achievement/StatsReadCountSqlTest.kt"
+      - "data/src/test/java/tachiyomi/data/achievement/StreakAchievementCheckerTest.kt"
+      - "data/src/test/java/tachiyomi/data/achievement/TEST_SUITE_SUMMARY.md"
+      - "data/src/test/java/tachiyomi/data/achievement/UnlockableManagerTest.kt"
+      - "domain/src/main/java/tachiyomi/domain/achievement/model/DayActivity.kt"
+      - "domain/src/main/java/tachiyomi/domain/achievement/model/MonthStats.kt"
+      - "domain/src/main/java/tachiyomi/domain/achievement/repository/ActivityDataRepository.kt"
+    policy: keep-removed
+    reason: Removido por completo no fork (banco, telas, eventos); estatísticas migradas para fora da gamificação.
+    since: 1342f5d9d
+    decided: 2026-12-24
+    history:
+      - "2026-12-24 ca339e821: mantido removido (inclusive QuoteRule/Inkwell); heatmap de 365 dias portado para Estatísticas; correções de conclusão/trackers/estatísticas entram pelo merge normal"
+
+  - id: easter-eggs
+    title: Easter eggs Aurora Heart, Lattice Resonance e Void Broadcast
+    paths:
+      - "app/src/*/java/eu/kanade/domain/easteregg/**"
+      - "app/src/*/java/eu/kanade/presentation/easteregg/**"
+      - "app/src/main/java/eu/kanade/presentation/components/CouncilCodeLock.kt"
+      - "app/src/main/java/eu/kanade/presentation/components/GlitchStack*.kt"
+      - "app/src/main/java/eu/kanade/presentation/components/Meltdown*.kt"
+      - "app/src/main/java/eu/kanade/presentation/components/RealityBreach.kt"
+      - "app/src/main/java/eu/kanade/presentation/components/Rift*.kt"
+      - "app/src/main/java/eu/kanade/presentation/components/TerminalGlitchDialog.kt"
+      - "app/src/*/java/eu/kanade/presentation/more/settings/screen/about/AboutEasterEgg*"
+      - "app/src/*/java/eu/kanade/presentation/more/settings/screen/about/AboutHiddenFeature*"
+      - "app/src/test/java/eu/kanade/presentation/more/settings/screen/about/AboutVersionTextTest.kt"
+      - "app/src/test/java/eu/kanade/presentation/theme/AuroraPrimeOverlayTest.kt"
+    exclude:   # ainda usados pelo tema
+      - "app/src/main/java/eu/kanade/presentation/easteregg/lattice/LatticeMotion.kt"
+      - "app/src/main/java/eu/kanade/presentation/easteregg/lattice/LatticeProtocolLiveColors.kt"
+    policy: keep-removed
+    reason: Easter eggs removidos; cosméticos de recompensa ficam desbloqueados por padrão.
+    since: 9bfd808f6
+    decided: 2026-12-24
+    history:
+      - "2026-12-24 ca339e821: mantido removido; 19 arquivos novos do upstream descartados"
+
+  - id: treasury
+    title: Tela do Tesouro
+    paths:
+      - "app/src/*/java/eu/kanade/presentation/more/settings/screen/SettingsTreasuryScreen.kt"
+      - "app/src/test/java/eu/kanade/presentation/more/settings/screen/TreasuryRewardProgressTest.kt"
+    policy: keep-removed
+    reason: Tela do Tesouro e atalho de debug removidos.
+    since: e0aa233f7
+    decided: 2026-12-24
+    history:
+      - "2026-12-24 ca339e821: mantido removido; InkWaterShader entra via Quotes Library"
+
+  - id: standard-ui
+    title: Interface "padrão" (não-Aurora) de Mais, biblioteca, atualizações e estatísticas
+    paths:
+      - "app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt"
+      - "app/src/main/java/eu/kanade/presentation/library/anime/AnimeLibraryContent.kt"
+      - "app/src/main/java/eu/kanade/presentation/more/stats/*StatsScreenContent.kt"
+      - "app/src/main/java/eu/kanade/tachiyomi/ui/updates/*/*UpdatesTab.kt"
+      - "app/src/test/java/eu/kanade/presentation/entries/anime/AnimeScreenLayoutTest.kt"
+      - "app/src/test/java/eu/kanade/presentation/entries/novel/NovelScreenPaginationTest.kt"
+      - "app/src/test/java/eu/kanade/presentation/more/settings/screen/about/AboutFooterLinksTest.kt"
+    policy: keep-removed
+    reason: O fork usa só a interface Aurora; variantes padrão eram código morto.
+    since: 0ad482e05
+    decided: 2026-12-24
+    history:
+      - "2026-12-24 ca339e821: mantido removido; remoção upstream de NovelLibraryContent/Tab aceita; conferir correções nas variantes Aurora"
+
+  - id: launcher-icons
+    title: Ícones do launcher do Tadami
+    paths:
+      - "app/src/debug/res/drawable/ic_launcher_foreground.xml"
+      - "app/src/main/res/drawable-nodpi/ic_launcher_foreground.png"
+      - "app/src/main/res/drawable/ic_ani_monochrome_launcher.xml"
+      - "app/src/main/res/drawable/ic_launcher_background.xml"
+    policy: prefer-fork
+    reason: Rebrand para mugen; o fork tem identidade visual própria.
+    since: 9caded79f
+    decided: 2026-12-24
+    history: []
+
+  - id: ci
+    title: Workflows de CI
+    paths:
+      - ".github/**"
+    policy: prefer-fork
+    reason: Pipeline de release próprio (tag-triggered, assinatura, GitHub Releases do mugen).
+    since: a93f18c3c
+    decided: 2026-12-24
+    history: []
+
+  - id: reels
+    title: Reels (feed de vídeos curtos via extensões de feed)
+    paths:
+      - "app/src/*/java/eu/kanade/tachiyomi/ui/reels/**"
+      - "app/src/*/java/eu/kanade/tachiyomi/data/backup/**/*Reels*"
+      - "data/src/*/java/tachiyomi/data/reels/**"
+      - "domain/src/*/java/tachiyomi/domain/reels/**"
+      - "source-api/FEED_CONTRACT.md"
+    exclude:   # migrações 146–149 do banco de anime criam as tabelas; a sequência precisa ficar contígua
+      - "data/src/main/sqldelightanime/migrations/*.sqm"
+      - "data/src/main/sqldelightanime/dataanime/reels_*.sq"
+    policy: keep-removed
+    reason: Fora do foco anime/mangá/novel; conteúdo vem de extensões de feed (RedGIFs, XFree). Tabelas ficam no banco sem uso.
+    notes: Tirar as entradas em MoreTab, AnimeSourcesTab, DI e backup (Backup.kt/BackupCreator/BackupRestorer/opções) à mão; não reutilizar o ProtoNumber do campo de reels no Backup. Interfaces de feed no source-api decididas no merge.
+    since: null
+    decided: 2026-12-24
+    history:
+      - "2026-12-24 ca339e821: não trazer"
+
+  - id: discord-rpc
+    title: Discord Rich Presence
+    paths:
+      - "app/src/*/java/eu/kanade/tachiyomi/data/discord/**"
+    policy: keep-removed
+    reason: Usa token de usuário do Discord (cliente de gateway), o que viola os Termos de Serviço e pode levar ao banimento da conta.
+    notes: Tirar o registro em DomainModule/AppModule e a seção em SettingsTrackingScreen à mão.
+    since: null
+    decided: 2026-12-24
+    history:
+      - "2026-12-24 ca339e821: não trazer"
+
+  - id: novel-quotes
+    title: Citações e destaques do leitor de novels
+    paths:
+      - "data/src/main/sqldelightnovel/migrations/*.sqm"
+      - "data/src/main/sqldelightnovel/datanovel/novel_quotes.sq"
+      - "app/src/main/java/eu/kanade/presentation/quote/**"
+      - "app/src/main/java/eu/kanade/tachiyomi/ui/quote/**"
+    policy: review
+    reason: Fork e upstream criaram features de citações em paralelo, e as duas usaram a migração 26 do banco de novels.
+    plan: |
+      Adotar a feature do upstream (novel_highlights, Quotes Library/Codex Sacra, cartão de imagem, backup)
+      e a numeração de migrações do upstream. A migração 26 do fork (novel_quotes) dá lugar à 26 do upstream.
+      Uma migração do fork depois da última do upstream: CREATE TABLE IF NOT EXISTS novel_highlights
+      (com as colunas da 27), copia novel_quotes para novel_highlights (block_index/char offsets
+      reconstruídos pelo NovelReaderQuoteBlockMatch quando possível, senão 0) e apaga novel_quotes.
+      Garantir que um aparelho na v26 do fork também passe pela 27 do upstream (ALTER em tabela que não existe):
+      a migração do fork precisa ficar segura nos dois caminhos. Portar o "tocar para ir ao trecho" para a Quotes Library.
+    since: 102be4cac
+    decided: 2026-12-24
+    history:
+      - "2026-12-24 ca339e821: adotar o upstream + portar o pulo para o trecho"

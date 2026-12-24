@@ -6,7 +6,6 @@ import data.Mangas
 import dataanime.Animehistory
 import dataanime.Animes
 import datanovel.Novel_history
-import datanovel.Novel_quotes
 import datanovel.Novels
 import eu.kanade.tachiyomi.animesource.model.AnimeUpdateStrategy
 import eu.kanade.tachiyomi.animesource.model.FetchType
@@ -64,9 +63,6 @@ class StatsReadCountSqlTest {
                 custom_genreAdapter = StringListColumnAdapter,
                 update_strategyAdapter = MangaUpdateStrategyColumnAdapter,
             ),
-            novel_quotesAdapter = Novel_quotes.Adapter(
-                saved_atAdapter = DateColumnAdapter,
-            ),
         )
 
         db.novelsQueries.insertNovel(id = 1)
@@ -95,6 +91,8 @@ class StatsReadCountSqlTest {
                 update_strategyAdapter = tachiyomi.data.AnimeUpdateStrategyColumnAdapter,
                 fetch_typeAdapter = tachiyomi.data.FetchTypeColumnAdapter,
             ),
+            reels_favoritesAdapter = dataanime.Reels_favorites.Adapter(added_atAdapter = DateColumnAdapter),
+            reels_followsAdapter = dataanime.Reels_follows.Adapter(added_atAdapter = DateColumnAdapter),
         )
 
         db.animesQueries.insertAnime(id = 1)
@@ -134,6 +132,7 @@ class StatsReadCountSqlTest {
             version = 0L,
             rating = -1.0,
             memo = kotlinx.serialization.json.JsonObject(emptyMap()),
+            completedAt = null,
         )
     }
 
@@ -178,6 +177,7 @@ class StatsReadCountSqlTest {
             updateStrategy = UpdateStrategy.ALWAYS_UPDATE,
             calculateInterval = 0L,
             version = 0L,
+            completedAt = null,
         )
     }
 
@@ -230,6 +230,7 @@ class StatsReadCountSqlTest {
             seasonSourceOrder = 0L,
             backgroundUrl = null,
             backgroundLastModified = 0L,
+            completedAt = null,
         )
     }
 

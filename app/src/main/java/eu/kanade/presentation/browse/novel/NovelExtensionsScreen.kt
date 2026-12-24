@@ -23,9 +23,11 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +58,7 @@ import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.ui.browse.novel.extension.NovelExtensionItem
 import eu.kanade.tachiyomi.ui.browse.novel.extension.NovelExtensionsScreenModel
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import mihon.domain.extensionstore.model.repoDisplayNameFallback
 import tachiyomi.domain.extension.novel.model.NovelPlugin
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
@@ -179,6 +182,7 @@ fun NovelExtensionScreen(
     onToggleSection: (String) -> Unit,
     onCopyDiagnostic: (NovelPlugin) -> Unit,
     onShareApk: (NovelPlugin) -> Unit,
+    onCancelInstall: ((NovelPlugin) -> Unit)?,
     onReinstallAfterSignatureMismatch: () -> Unit,
     onDismissSignatureMismatch: () -> Unit,
 ) {
@@ -233,6 +237,7 @@ fun NovelExtensionScreen(
                     onToggleSection = onToggleSection,
                     onCopyDiagnostic = onCopyDiagnostic,
                     onShareApk = onShareApk,
+                    onCancelInstall = onCancelInstall,
                 )
             }
         }
@@ -255,6 +260,7 @@ private fun NovelExtensionContent(
     onToggleSection: (String) -> Unit,
     onCopyDiagnostic: (NovelPlugin) -> Unit,
     onShareApk: (NovelPlugin) -> Unit,
+    onCancelInstall: ((NovelPlugin) -> Unit)?,
 ) {
     val grouped = state.items.groupBy { it.status }
     val context = LocalContext.current
@@ -270,10 +276,14 @@ private fun NovelExtensionContent(
                     textRes = MR.strings.ext_updates_pending,
                     action = {
                         if (updates.any { it.hasUpdate }) {
-                            IconButton(onClick = onUpdateAll) {
-                                Icon(
-                                    imageVector = Icons.Outlined.GetApp,
-                                    contentDescription = stringResource(MR.strings.ext_update_all),
+                            // Parity with the manga/anime extensions header: a labeled
+                            // "Update all" button, not a bare download-looking icon.
+                            Button(onClick = onUpdateAll) {
+                                Text(
+                                    text = stringResource(MR.strings.ext_update_all),
+                                    style = LocalTextStyle.current.copy(
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                    ),
                                 )
                             }
                         }
@@ -296,6 +306,7 @@ private fun NovelExtensionContent(
                     onTrustExtension = { trustState = it },
                     onCopyDiagnostic = onCopyDiagnostic,
                     onShareApk = onShareApk,
+                    onCancelInstall = onCancelInstall,
                 )
             }
         }
@@ -320,6 +331,7 @@ private fun NovelExtensionContent(
                     onTrustExtension = { trustState = it },
                     onCopyDiagnostic = onCopyDiagnostic,
                     onShareApk = onShareApk,
+                    onCancelInstall = onCancelInstall,
                 )
             }
         }
@@ -368,6 +380,7 @@ private fun NovelExtensionContent(
                         onInstallExtension = onInstallExtension,
                         onCopyDiagnostic = onCopyDiagnostic,
                         onShareApk = onShareApk,
+                        onCancelInstall = onCancelInstall,
                     )
                 }
             }
@@ -403,6 +416,7 @@ private fun NovelExtensionItemRow(
     onTrustExtension: ((NovelPlugin.Untrusted) -> Unit)? = null,
     onCopyDiagnostic: ((NovelPlugin) -> Unit)? = null,
     onShareApk: ((NovelPlugin) -> Unit)? = null,
+    onCancelInstall: ((NovelPlugin) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val plugin = item.plugin
@@ -465,7 +479,15 @@ private fun NovelExtensionItemRow(
         },
         action = {
             when (item.installStep) {
-                InstallStep.Pending, InstallStep.Downloading, InstallStep.Installing -> Unit
+                InstallStep.Pending, InstallStep.Downloading, InstallStep.Installing -> {
+                    // Cancellation parity with manga/anime rows: a cross while the row is busy.
+                    IconButton(onClick = { onCancelInstall?.invoke(plugin) }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = stringResource(MR.strings.action_cancel),
+                        )
+                    }
+                }
                 InstallStep.Error -> {
                     Row {
                         val retryAction = resolveNovelExtensionRowAction(item)
@@ -583,7 +605,7 @@ private fun NovelExtensionItemRow(
                     plugin is NovelPlugin.Available && item.repoSourceCount > 1 -> {
                         pluralStringResource(MR.plurals.num_repos, count = item.repoSourceCount, item.repoSourceCount)
                     }
-                    repoDisplayName != null -> repoDisplayName.oneWordRepoName()
+                    repoDisplayName != null -> repoDisplayName.truncateLabel()
                     else -> plugin.repoDisplayName(item.repoSourceCount)
                 }
                 repoName?.takeIf { it.isNotBlank() }?.let { name ->
@@ -644,54 +666,16 @@ private fun NovelPlugin.repoDisplayName(repoSourceCount: Int): String? {
     }
 
     val rawName = when (this) {
-        is NovelPlugin.Available -> repoName.ifBlank { repoUrl.shortRepoName() }
-        is NovelPlugin.Installed -> repoName?.takeIf { it.isNotBlank() } ?: repoUrl.shortRepoName()
+        is NovelPlugin.Available -> repoName.ifBlank { repoUrl.repoDisplayNameFallback() }
+        is NovelPlugin.Installed -> repoName?.takeIf { it.isNotBlank() } ?: repoUrl.repoDisplayNameFallback()
         is NovelPlugin.Untrusted -> null
     }
 
-    return rawName?.takeIf { it.isNotBlank() }?.oneWordRepoName()
+    return rawName?.takeIf { it.isNotBlank() }?.truncateLabel()
 }
 
-private fun String.shortRepoName(): String {
-    val withoutScheme = substringAfter("://", this)
-    val host = withoutScheme.substringBefore('/').removePrefix("www.")
-    if (host.equals("github.com", ignoreCase = true) || host.equals("raw.githubusercontent.com", ignoreCase = true)) {
-        val owner = withoutScheme.substringAfter('/', "").substringBefore('/')
-        if (owner.isNotBlank()) return owner
-    }
-    return host.ifBlank { this }
-}
-
-private fun String.oneWordRepoName(maxLength: Int = 14): String {
-    val commonWords = setOf(
-        "novel",
-        "anime",
-        "manga",
-        "extension",
-        "extensions",
-        "plugin",
-        "plugins",
-        "repo",
-        "repos",
-        "repository",
-        "repositories",
-        "source",
-        "sources",
-    )
-    val normalized = trim()
-        .removePrefix("http://")
-        .removePrefix("https://")
-        .substringBefore('/')
-        .removePrefix("www.")
-        .replace('-', ' ')
-        .replace('_', ' ')
-        .replace('.', ' ')
-    val word = normalized
-        .split(' ')
-        .firstOrNull { it.isNotBlank() && it.lowercase() !in commonWords }
-        ?: trim()
-
-    return if (word.length <= maxLength) word else word.take(maxLength - 1).trimEnd() + "…"
+private fun String.truncateLabel(maxLength: Int = 16): String {
+    return if (length <= maxLength) this else take(maxLength - 1).trimEnd() + "…"
 }
 
 @Composable

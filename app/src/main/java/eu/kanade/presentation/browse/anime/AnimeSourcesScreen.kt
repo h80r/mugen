@@ -51,9 +51,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.browse.anime.components.BaseAnimeSourceItem
 import eu.kanade.presentation.theme.AuroraTheme
+import eu.kanade.presentation.theme.auroraHeaderIconSurface
 import eu.kanade.tachiyomi.ui.browse.anime.source.AnimeSourcesScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreenModel.Listing
+import eu.kanade.tachiyomi.ui.home.LocalHomeHazeState
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import eu.kanade.tachiyomi.util.system.PINNED_KEY
 import tachiyomi.domain.source.anime.model.AnimeSource
 import tachiyomi.domain.source.anime.model.Pin
 import tachiyomi.i18n.MR
@@ -115,12 +118,14 @@ fun AnimeSourcesScreen(
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                         ) {
                             if (!active) {
-                                // Collapsed - Icon Button
+                                // Collapsed - Icon Button (shared Aurora header lens)
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(searchBackground)
+                                        .auroraHeaderIconSurface(
+                                            colors = colors,
+                                            hazeState = LocalHomeHazeState.current,
+                                        )
                                         .clickable { isSearchActive = true },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -242,7 +247,9 @@ fun AnimeSourcesScreen(
                     },
                     key = {
                         when (it) {
-                            is AnimeSourceUiModel.Header -> it.hashCode()
+                            // BRM-13: stable per language - Header.hashCode() changed with
+                            // isCollapsed and destroyed the item on every toggle (manga etalon).
+                            is AnimeSourceUiModel.Header -> "header-${it.language}"
                             is AnimeSourceUiModel.Item -> "source-${it.source.key()}"
                         }
                     },
@@ -253,6 +260,8 @@ fun AnimeSourcesScreen(
                                 modifier = Modifier.animateItem(),
                                 language = model.language,
                                 isCollapsed = model.isCollapsed,
+                                // BRM-14: the PINNED group never collapses (SM ignores it).
+                                collapsible = model.language != PINNED_KEY,
                                 onToggle = { onToggleLanguage?.invoke(model.language) },
                             )
                         }
@@ -276,12 +285,13 @@ private fun AnimeSourceHeader(
     isCollapsed: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    collapsible: Boolean = true,
 ) {
     val context = LocalContext.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onToggle)
+            .then(if (collapsible) Modifier.clickable(onClick = onToggle) else Modifier)
             .padding(
                 horizontal = MaterialTheme.padding.medium,
                 vertical = MaterialTheme.padding.small,
@@ -293,11 +303,13 @@ private fun AnimeSourceHeader(
             text = LocaleHelper.getSourceDisplayName(language, context),
             style = MaterialTheme.typography.header,
         )
-        Icon(
-            imageVector = if (isCollapsed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (collapsible) {
+            Icon(
+                imageVector = if (isCollapsed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -326,10 +338,14 @@ private fun AnimeSourceItem(
                     )
                 }
             }
-            AnimeSourcePinButton(
-                isPinned = Pin.Pinned in source.pin,
-                onClick = { onClickPin(source) },
-            )
+            // Feed (Reels) sources always live in the fixed REELS group: pinning is a no-op
+            // for them, so the affordance is hidden.
+            if (!source.isFeedSource) {
+                AnimeSourcePinButton(
+                    isPinned = Pin.Pinned in source.pin,
+                    onClick = { onClickPin(source) },
+                )
+            }
         },
     )
 }
@@ -370,14 +386,16 @@ fun AnimeSourceOptionsDialog(
         },
         text = {
             Column {
-                val textId = if (Pin.Pinned in source.pin) MR.strings.action_unpin else MR.strings.action_pin
-                Text(
-                    text = stringResource(textId),
-                    modifier = Modifier
-                        .clickable(onClick = onClickPin)
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                )
+                if (!source.isFeedSource) {
+                    val textId = if (Pin.Pinned in source.pin) MR.strings.action_unpin else MR.strings.action_pin
+                    Text(
+                        text = stringResource(textId),
+                        modifier = Modifier
+                            .clickable(onClick = onClickPin)
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                    )
+                }
                 if (source.id != LocalAnimeSource.ID) {
                     Text(
                         text = stringResource(MR.strings.action_disable),

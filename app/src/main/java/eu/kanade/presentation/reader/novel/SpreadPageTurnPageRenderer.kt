@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,6 +110,10 @@ internal fun SpreadPageTurnPageRenderer(
     chapterTitleTypeface: Typeface?,
     contentPadding: Dp,
     statusBarTopPadding: Dp,
+    // Horizontal (Dp) reserved on the short edges of a spread so text stays clear of a display
+    // cutout. Non-zero only when two-page landscape expands to the screen edges.
+    spreadCutoutLeftDp: Dp = 0.dp,
+    spreadCutoutRightDp: Dp = 0.dp,
     ttsHighlightState: NovelReaderTtsHighlightState? = null,
     ttsHighlightColor: Color = Color.Transparent,
     hasPreviousChapter: Boolean,
@@ -519,7 +524,9 @@ internal fun SpreadPageTurnPageRenderer(
             height = with(density) { maxHeight.roundToPx() }.coerceAtLeast(1),
         )
         val contentPaddingPx = with(density) { contentPadding.roundToPx() }
-        val statusBarTopPaddingPx = with(density) { statusBarTopPadding.roundToPx() }
+        // Compact spread: landscape has no status bar on the text, so skip its top inset to win
+        // back vertical space (matches the pagination math in NovelReaderContentHost).
+        val statusBarTopPaddingPx = with(density) { 0.dp.roundToPx() }
         val snapshotCache = remember(
             halfPageSize,
             transitionStyle,
@@ -587,7 +594,11 @@ internal fun SpreadPageTurnPageRenderer(
             rightCurrent
         }
 
-        Row(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = spreadCutoutLeftDp, end = spreadCutoutRightDp),
+        ) {
             SpreadColumnCurl(
                 modifier = Modifier
                     .fillMaxWidth(0.5f)
@@ -610,6 +621,7 @@ internal fun SpreadPageTurnPageRenderer(
                 boundaryChapterHint = boundaryChapterHint,
                 safeContentPages = safeContentPages,
                 backContentLayerCache = backContentLayerCache,
+                chapterId = chapterId,
                 rendererConfig = rendererConfig,
                 pageSize = halfPageSize,
                 snapshotCache = snapshotCache,
@@ -664,6 +676,7 @@ internal fun SpreadPageTurnPageRenderer(
                 boundaryChapterHint = boundaryChapterHint,
                 safeContentPages = safeContentPages,
                 backContentLayerCache = backContentLayerCache,
+                chapterId = chapterId,
                 rendererConfig = rendererConfig,
                 pageSize = halfPageSize,
                 snapshotCache = snapshotCache,
@@ -846,6 +859,7 @@ private fun SpreadColumnCurl(
     boundaryChapterHint: String,
     safeContentPages: List<NovelPageContentPage>,
     backContentLayerCache: SpreadCurlBackContentLayerCache,
+    chapterId: Long,
     rendererConfig: NovelPageTurnRendererConfig,
     pageSize: IntSize,
     snapshotCache: NovelPageTurnSnapshotCache<ImageBitmap>,
@@ -1141,6 +1155,7 @@ private fun SpreadColumnCurl(
                         ttsHighlightState = ttsHighlightState,
                         ttsHighlightColor = ttsHighlightColor,
                         selectionSessionIdProvider = selectionSessionIdProvider,
+                        selectionAnchorChapterId = chapterId,
                         onSelectedTextSelectionChanged = onSelectedTextSelectionChanged,
                         onSelectionRendererActionsChanged = onSelectionRendererActionsChanged,
                         selectionClearRequestToken = selectionClearRequestToken,

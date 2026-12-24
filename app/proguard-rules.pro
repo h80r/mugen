@@ -34,6 +34,12 @@
 # app awaits through this bridge, and the bridge is only reachable from extension code.
 -keep class tachiyomi.core.common.util.lang.RxCoroutineBridgeKt { *; }
 -keep,allowoptimization class kotlinx.serialization.** { public protected *; }
+# Extension ABI, kotlinx.serialization desugared companion. Extensions built with D8 interface
+# desugaring (minSdk < 24) against kotlinx-serialization 1.8.x as compileOnly link to the synthetic
+# GeneratedSerializer$-CC companion (KT-84952). The app (minSdk 26) never generates it, so it is
+# provided as an explicit shim in core/common and must survive R8; resolved via the app parent
+# classloader at runtime. (Also covered by the kotlinx.serialization.** keep above.)
+-keep class kotlinx.serialization.internal.GeneratedSerializer$-CC { *; }
 -keep,allowoptimization class okhttp3.** { public protected *; }
 -keep,allowoptimization class okio.** { public protected *; }
 -keep,allowoptimization class org.jsoup.** { public protected *; }
@@ -46,6 +52,18 @@
 # implementations and the generated JS shim stay in sync (method names are the
 # JS contract), and nothing gets inlined away or merged incorrectly.
 -keep class eu.kanade.tachiyomi.extension.novel.runtime.** { *; }
+
+# WebView JS bridges: @JavascriptInterface methods are only invoked from JavaScript
+# via addJavascriptInterface, so R8 sees no Kotlin/Java callers and strips them in
+# release builds. The JS then finds the method missing and never calls back, which
+# is what made the book reader's page-by-page mode hang (onReady never fired).
+# Keep every annotated method so the JS contract survives minification:
+#   - NovelBookWebViewRenderer.NativeBridge (book reader ready/relocated/measured/boundary)
+#   - NovelReaderWebViewBridge (chapter selection)
+#   - OmniBuilderScreenModel (element picker)
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 -keep,allowoptimization class uy.kohesive.injekt.** { public protected *; }
 -keep,allowoptimization class is.xyz.mpv.** { public protected *; }
 -keep,allowoptimization class com.arthenica.** { public protected *; }

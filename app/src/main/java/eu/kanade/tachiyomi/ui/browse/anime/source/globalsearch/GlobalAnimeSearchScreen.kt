@@ -20,7 +20,10 @@ import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
 
-data class GlobalAnimeSearchScreen(
+// BGS-13: was a data class (manga/novel analogues are plain) - structural equality made two
+// distinct instances with the same query interchangeable for popUntil/contains-style stack
+// operations.
+class GlobalAnimeSearchScreen(
     val searchQuery: String = "",
     private val extensionFilter: String? = null,
 ) : Screen() {

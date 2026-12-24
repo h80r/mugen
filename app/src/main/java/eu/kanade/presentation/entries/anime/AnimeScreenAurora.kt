@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -70,15 +72,23 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import aniyomi.domain.anime.SeasonAnime
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import eu.kanade.domain.entries.anime.model.episodesFiltered
+import eu.kanade.domain.entries.anime.model.seasonsFiltered
 import eu.kanade.domain.metadata.model.MetadataLoadError
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.TitleScreenStyle
+import eu.kanade.presentation.components.AuroraBackground
 import eu.kanade.presentation.components.EntryDownloadDropdownMenu
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.TitleFastScrollOverlayAccumulator
@@ -88,6 +98,7 @@ import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.anime.components.NextEpisodeAiringListItem
 import eu.kanade.presentation.entries.anime.components.aurora.AnimeActionCard
 import eu.kanade.presentation.entries.anime.components.aurora.AnimeEpisodeCardCompact
+import eu.kanade.presentation.entries.anime.components.aurora.AnimeGlassHeroCard
 import eu.kanade.presentation.entries.anime.components.aurora.AnimeHeroContent
 import eu.kanade.presentation.entries.anime.components.aurora.AnimeInfoCard
 import eu.kanade.presentation.entries.anime.components.aurora.AnimeStatsCard
@@ -99,12 +110,18 @@ import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenu
 import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenuItem
 import eu.kanade.presentation.entries.components.AuroraEntryHoldToRefresh
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
+import eu.kanade.presentation.entries.components.FinaleStamp
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
 import eu.kanade.presentation.entries.components.ResolvedCover
 import eu.kanade.presentation.entries.components.aurora.AuroraTitleHeroActionFab
 import eu.kanade.presentation.entries.components.aurora.AuroraZIndex
 import eu.kanade.presentation.entries.components.aurora.auroraPosterLongPress
 import eu.kanade.presentation.entries.components.aurora.auroraSpringClick
+import eu.kanade.presentation.entries.components.aurora.rememberTitleScreenStaggerState
+import eu.kanade.presentation.entries.components.aurora.resolveAuroraFabBottomPadding
+import eu.kanade.presentation.entries.components.aurora.resolveAuroraHeroBottomPadding
+import eu.kanade.presentation.entries.components.aurora.titleScreenPosterEntrance
+import eu.kanade.presentation.entries.components.aurora.titleScreenStagger
 import eu.kanade.presentation.entries.components.normalizeAuroraGlobalSearchQuery
 import eu.kanade.presentation.entries.components.resolveExternalMetadataCover
 import eu.kanade.presentation.entries.reduceTitleFastScrollOverlayAccumulator
@@ -118,11 +135,13 @@ import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.theme.aurora.adaptive.AuroraDeviceClass
 import eu.kanade.presentation.theme.aurora.adaptive.auroraCenteredMaxWidth
 import eu.kanade.presentation.theme.aurora.adaptive.resolveAuroraAdaptiveSpec
+import eu.kanade.presentation.theme.auroraHeaderIconSurface
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
-import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
@@ -134,6 +153,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeCover
@@ -145,10 +165,13 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.VerticalFastScroller
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.LocalAppHaptics
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.text.DateFormat
 import java.time.Instant
+import java.util.Date
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -199,6 +222,8 @@ fun AnimeScreenAuroraImpl(
     onDownloadLongClick: ((Episode) -> Unit)?,
     onRetryMetadata: () -> Unit,
     onSettingsClicked: (() -> Unit)?,
+    onToggleSort: (() -> Unit)? = null,
+    onToggleUnseenFilter: (() -> Unit)? = null,
     isAutoJumpToNextEnabled: Boolean,
     autoJumpToNextLabel: String,
     onToggleAutoJumpToNext: () -> Unit,
@@ -219,6 +244,10 @@ fun AnimeScreenAuroraImpl(
     val showSeasonTabs by uiPreferences.showSeasonTabs().collectAsState()
     val alwaysShowFullEpisodeList by uiPreferences.alwaysShowFullEpisodeList().collectAsState()
     val episodeListDensity by uiPreferences.episodeListDensity().collectAsState()
+    val titleScreenStyle by uiPreferences.titleScreenStyle().collectAsState()
+    val titleScreenAnimation by uiPreferences.titleScreenAnimation().collectAsState()
+    val titleStaggerState = rememberTitleScreenStaggerState(titleScreenAnimation)
+    val showOriginalTitle by uiPreferences.showOriginalTitle().collectAsState()
     val globalSearchQuery = remember(anime.displayTitle) { normalizeAuroraGlobalSearchQuery(anime.displayTitle) }
     val episodes = state.episodeListItems
     val selectedEpisodes = remember(episodes) {
@@ -232,17 +261,32 @@ fun AnimeScreenAuroraImpl(
             seasons = seasons.map { it.seasonAnime },
         )
     }
+    val hasFilters = remember(state) {
+        when (state.anime.fetchType) {
+            FetchType.Seasons -> state.anime.seasonsFiltered(state.downloadedOnly)
+            FetchType.Episodes -> state.anime.episodesFiltered(state.downloadedOnly)
+        }
+    }
 
-    val distinctVirtualSeasons = remember(episodes) {
+    // Cheap content signature (ids + names + numbers): keeps the regex-heavy season
+    // classification below from re-running on download/selection ticks that merely
+    // swap the list instance without changing classified fields.
+    val seasonsSignature = remember(episodes) {
+        var hash = 7
+        for (item in episodes) {
+            val episode = (item as? EpisodeList.Item)?.episode ?: continue
+            hash = hash * 31 + episode.id.hashCode()
+            hash = hash * 31 + episode.name.hashCode()
+            hash = hash * 31 + episode.episodeNumber.hashCode()
+        }
+        hash
+    }
+
+    val distinctVirtualSeasons = remember(seasonsSignature) {
         val items = episodes.filterIsInstance<EpisodeList.Item>()
         if (items.isEmpty()) {
             emptyList<String>()
         } else {
-            val seasonRegex = Regex("""(?i)(?:^|\b|\s|\[|_)(?:s|season\s*)(\d+)(?:\s|e|x|\||-|\.|\b|\]|_|$)""")
-            val specialKeywordsRegex =
-                Regex(
-                    """(?i)\b(ova|oav|ona|movie|pv|trailer|bonus|recap|summary|prologue|extra|special|omake|teaser|clip|interview|preview)s?\b""",
-                )
             val seasonsList = items.map { item ->
                 val name = item.episode.name
                 val num = item.episode.episodeNumber
@@ -296,16 +340,11 @@ fun AnimeScreenAuroraImpl(
         }
     }
 
-    val episodeIdToVirtualSeason = remember(episodes) {
+    val episodeIdToVirtualSeason = remember(seasonsSignature) {
         val items = episodes.filterIsInstance<EpisodeList.Item>()
         if (items.isEmpty()) {
             emptyMap<Long, String>()
         } else {
-            val seasonRegex = Regex("""(?i)(?:^|\b|\s|\[|_)(?:s|season\s*)(\d+)(?:\s|e|x|\||-|\.|\b|\]|_|$)""")
-            val specialKeywordsRegex =
-                Regex(
-                    """(?i)\b(ova|oav|ona|movie|pv|trailer|bonus|recap|summary|prologue|extra|special|omake|teaser|clip|interview|preview)s?\b""",
-                )
             items.associate { item ->
                 val name = item.episode.name
                 val num = item.episode.episodeNumber
@@ -365,8 +404,10 @@ fun AnimeScreenAuroraImpl(
     }
 
     val colors = AuroraTheme.colors
+    val hazeState = remember { HazeState() }
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
+    val navigationBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val auroraAdaptiveSpec = remember(isTabletUi, configuration.screenWidthDp) {
         resolveAuroraAdaptiveSpec(
             isTabletUi = isTabletUi,
@@ -390,10 +431,13 @@ fun AnimeScreenAuroraImpl(
         resolveCoverUrl(state, metadataSource != MetadataSource.NONE)
     }
     val refererUrl = remember(state.source) {
-        (state.source as? HttpSource)?.baseUrl
+        (state.source as? AnimeHttpSource)?.baseUrl
     }
     val sourceHeaders = remember(state.source) {
-        (state.source as? HttpSource)?.headers?.toMap()
+        (state.source as? AnimeHttpSource)?.headers?.toMap()
+    }
+    val sourceClient = remember(state.source) {
+        (state.source as? AnimeHttpSource)?.client
     }
     LaunchedEffect(
         anime.id,
@@ -415,8 +459,11 @@ fun AnimeScreenAuroraImpl(
     }
 
     val lazyListState = rememberLazyListState()
-    val scrollOffset by remember { derivedStateOf { lazyListState.firstVisibleItemScrollOffset } }
-    val firstVisibleItemIndex by remember { derivedStateOf { lazyListState.firstVisibleItemIndex } }
+    // Scroll values are exposed as State and read only inside the smallest consumer scopes
+    // (poster background, hero layer, top bar row) so per-pixel scroll updates do not
+    // recompose the whole screen.
+    val scrollOffsetState = remember { derivedStateOf { lazyListState.firstVisibleItemScrollOffset } }
+    val firstVisibleItemIndexState = remember { derivedStateOf { lazyListState.firstVisibleItemIndex } }
     val context = LocalContext.current
     val animeDetailsSnapshot = remember(
         anime,
@@ -441,6 +488,16 @@ fun AnimeScreenAuroraImpl(
             metadataError = state.metadataError,
             context = context,
         )
+    }
+
+    // Keepsake «finished» stamp: live predicate (completed status + fully watched) + pref;
+    // keepsake date from the persisted first completion.
+    val finishedStampEnabled by uiPreferences.auroraFinishedStampEnabled().collectAsState()
+    val showFinishedStamp = finishedStampEnabled &&
+        anime.displayStatus == SManga.COMPLETED.toLong() &&
+        animeDetailsSnapshot.progress?.isCompleted == true
+    val finishedStampDate = remember(anime.completedAt) {
+        anime.completedAt?.let { DateFormat.getDateInstance(DateFormat.SHORT).format(Date(it)) }
     }
 
     // State for episodes expansion
@@ -565,6 +622,8 @@ fun AnimeScreenAuroraImpl(
         Injekt.get<eu.kanade.domain.ui.UiPreferences>().metadataAuthHintShown()
     }
     var metadataHintDismissed by remember { mutableStateOf(false) }
+    val authHintMessage = stringResource(AYMR.strings.metadata_auth_hint_message)
+    val authHintAction = stringResource(AYMR.strings.metadata_auth_hint_action)
 
     // One-time Snackbar when metadata source is not authenticated
     LaunchedEffect(state.metadataError) {
@@ -574,8 +633,8 @@ fun AnimeScreenAuroraImpl(
             onTrackingClicked != null
         ) {
             val result = snackbarHostState.showSnackbar(
-                message = "Авторизуйтесь в сервисе для рейтинга, типа и обложки",
-                actionLabel = "Войти",
+                message = authHintMessage,
+                actionLabel = authHintAction,
                 withDismissAction = true, // Add dismiss button
                 duration = SnackbarDuration.Long,
             )
@@ -586,7 +645,6 @@ fun AnimeScreenAuroraImpl(
                 }
                 SnackbarResult.Dismissed -> {
                     metadataHintDismissed = true
-                    metadataAuthHintShown.set(true) // Don't show again
                 }
             }
         }
@@ -597,6 +655,28 @@ fun AnimeScreenAuroraImpl(
         episodes.any { episodeItem ->
             val episode = (episodeItem as? EpisodeList.Item)?.episode ?: return@any false
             episode.seen || episode.lastSecondSeen > 0L
+        }
+    }
+    val nextEpisodeNum = remember(animeDetailsSnapshot.progress) {
+        val watched = animeDetailsSnapshot.progress?.watchedCount ?: 0
+        val total = animeDetailsSnapshot.progress?.totalEpisodes ?: 0
+        if (watched in 1 until total) {
+            watched + 1
+        } else if (watched == total && total > 0) {
+            total
+        } else {
+            null
+        }
+    }
+    val animeActionResumeText = stringResource(MR.strings.action_resume)
+    val animeHeroTargetEpText = nextEpisodeNum?.takeIf { it > 0 }?.let {
+        stringResource(AYMR.strings.aurora_hero_cta_episode, it)
+    }
+    val animeHeroActionLabel = remember(hasWatchingProgress, animeHeroTargetEpText, animeActionResumeText) {
+        if (hasWatchingProgress && animeHeroTargetEpText != null) {
+            "$animeActionResumeText • $animeHeroTargetEpText"
+        } else {
+            null
         }
     }
     val auroraTranslationPreferences = remember { Injekt.get<UiPreferences>() }
@@ -639,16 +719,60 @@ fun AnimeScreenAuroraImpl(
                 .fillMaxSize()
                 .auroraPosterLongPress(onPosterLongClicked ?: onCoverClicked),
         ) {
-            // Fixed background poster
-            FullscreenPosterBackground(
-                anime = anime,
-                scrollOffset = scrollOffset,
-                firstVisibleItemIndex = firstVisibleItemIndex,
-                resolvedCoverUrl = resolvedCover.coverUrl,
-                resolvedCoverUrlFallback = resolvedCover.coverUrlFallback,
-                refererUrl = refererUrl,
-                sourceHeaders = sourceHeaders,
-            )
+            // Fixed background poster or Aurora background.
+            // The haze source is scoped to the background layer only: the top
+            // bar lenses must blur the poster/aurora backdrop, never the
+            // scrolling list content passing underneath them.
+            if (titleScreenStyle == TitleScreenStyle.POSTER_IMMERSIVE) {
+                FullscreenPosterBackground(
+                    anime = anime,
+                    scrollOffsetState = scrollOffsetState,
+                    firstVisibleItemIndexState = firstVisibleItemIndexState,
+                    resolvedCoverUrl = resolvedCover.coverUrl,
+                    resolvedCoverUrlFallback = resolvedCover.coverUrlFallback,
+                    refererUrl = refererUrl,
+                    sourceHeaders = sourceHeaders,
+                    sourceClient = sourceClient,
+                    modifier = Modifier
+                        .titleScreenPosterEntrance(titleStaggerState)
+                        .hazeSource(state = hazeState),
+                )
+
+                // Keepsake «finished» stamp pinned to the poster corner, clear below the top
+                // bar row, fading out together with the poster itself while scrolling.
+                if (showFinishedStamp && LocalLayoutDirection.current != LayoutDirection.Rtl) {
+                    val stampDensity = LocalDensity.current
+                    val stampAlpha by remember(scrollOffsetState, firstVisibleItemIndexState) {
+                        derivedStateOf {
+                            if (firstVisibleItemIndexState.value > 0) {
+                                0f
+                            } else {
+                                (1f - scrollOffsetState.value / with(stampDensity) { 360.dp.toPx() })
+                                    .coerceIn(0f, 1f)
+                            }
+                        }
+                    }
+                    FinaleStamp(
+                        label = stringResource(MR.strings.reader_finale_stamp_label),
+                        date = finishedStampDate,
+                        accent = colors.accent,
+                        size = 88.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .zIndex(AuroraZIndex.SNACKBAR + 1f)
+                            .statusBarsPadding()
+                            .padding(top = 60.dp, end = 14.dp)
+                            .graphicsLayer { alpha = stampAlpha },
+                    )
+                }
+            } else {
+                AuroraBackground(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .titleScreenPosterEntrance(titleStaggerState)
+                        .hazeSource(state = hazeState),
+                ) {}
+            }
 
             if (useTwoPaneLayout) {
                 val topContentPadding = 96.dp
@@ -693,77 +817,165 @@ fun AnimeScreenAuroraImpl(
                                         alignment = Alignment.TopStart,
                                     ),
                             ) {
-                                AnimeHeroContent(
-                                    anime = anime,
-                                    translation = auroraEntryTranslation,
-                                    hasWatchingProgress = hasWatchingProgress,
-                                    ratingText = animeDetailsSnapshot.ratingText,
-                                    episodeCount = state.episodes.size,
-                                    statusText = animeDetailsSnapshot.statusText,
-                                    note = anime.notes,
-                                    onEditNotesClicked = onEditNotesClicked,
-                                    onContinueWatching = onContinueWatching,
-                                    onDubbingClicked = onDubbingClicked,
-                                    selectedDubbing = selectedDubbing,
-                                    onGenreClick = onGenreClick,
-                                    onGenreLongClick = { genre ->
-                                        selectedGenres = if (genre in selectedGenres) {
-                                            selectedGenres - genre
-                                        } else {
-                                            selectedGenres + genre
-                                        }
-                                    },
-                                    selectedGenres = selectedGenres,
-                                    onSearchSelected = {
-                                        onGenresSearch?.invoke(selectedGenres.toList())
-                                        selectedGenres = emptySet()
-                                    },
-                                    onClearSelected = { selectedGenres = emptySet() },
-                                    onCopyTitle = onTitleCopy,
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                AnimeStatsCard(
-                                    snapshot = animeDetailsSnapshot,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                AnimeInfoCard(
-                                    anime = anime,
-                                    translation = auroraEntryTranslation,
-                                    onTagSearch = onTagSearch,
-                                    descriptionExpanded = descriptionExpanded,
-                                    genresExpanded = genresExpanded,
-                                    onToggleDescription = {
-                                        descriptionExpanded = !descriptionExpanded
-                                    },
-                                    onToggleGenres = { genresExpanded = !genresExpanded },
-                                    selectedGenres = selectedGenres,
-                                    onGenreClick = onGenreClick,
-                                    onGenreLongClick = { genre ->
-                                        selectedGenres = if (genre in selectedGenres) {
-                                            selectedGenres - genre
-                                        } else {
-                                            selectedGenres + genre
-                                        }
-                                    },
-                                    onSearchSelected = {
-                                        onGenresSearch?.invoke(selectedGenres.toList())
-                                        selectedGenres = emptySet()
-                                    },
-                                    onClearSelected = { selectedGenres = emptySet() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                AnimeActionCard(
-                                    anime = anime,
-                                    trackingCount = state.trackingCount,
-                                    onAddToLibraryClicked = onAddToLibraryClicked,
-                                    onAddToLibraryLongClicked = onEditCategoryClicked,
-                                    onWebViewClicked = onWebViewClicked,
-                                    onTrackingClicked = onTrackingClicked,
-                                    onShareClicked = onShareClicked,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                                if (titleScreenStyle == TitleScreenStyle.POSTER_IMMERSIVE) {
+                                    AnimeHeroContent(
+                                        anime = anime,
+                                        translation = auroraEntryTranslation,
+                                        hasWatchingProgress = hasWatchingProgress,
+                                        ratingText = animeDetailsSnapshot.ratingText,
+                                        episodeCount = state.episodes.size,
+                                        statusText = animeDetailsSnapshot.statusText,
+                                        note = anime.notes,
+                                        onEditNotesClicked = onEditNotesClicked,
+                                        onContinueWatching = onContinueWatching,
+                                        onDubbingClicked = onDubbingClicked,
+                                        selectedDubbing = selectedDubbing,
+                                        onGenreClick = onGenreClick,
+                                        onGenreLongClick = { genre ->
+                                            selectedGenres = if (genre in selectedGenres) {
+                                                selectedGenres - genre
+                                            } else {
+                                                selectedGenres + genre
+                                            }
+                                        },
+                                        selectedGenres = selectedGenres,
+                                        onSearchSelected = {
+                                            onGenresSearch?.invoke(selectedGenres.toList())
+                                            selectedGenres = emptySet()
+                                        },
+                                        onClearSelected = { selectedGenres = emptySet() },
+                                        onCopyTitle = onTitleCopy,
+                                        titleStaggerState = titleStaggerState,
+                                        hazeState = hazeState,
+                                        modifier = Modifier,
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    AnimeStatsCard(
+                                        anime = anime,
+                                        snapshot = animeDetailsSnapshot,
+                                        showAuthor = false,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 2),
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    AnimeInfoCard(
+                                        anime = anime,
+                                        translation = auroraEntryTranslation,
+                                        onTagSearch = onTagSearch,
+                                        descriptionExpanded = descriptionExpanded,
+                                        genresExpanded = genresExpanded,
+                                        onToggleDescription = {
+                                            descriptionExpanded = !descriptionExpanded
+                                        },
+                                        onToggleGenres = { genresExpanded = !genresExpanded },
+                                        selectedGenres = selectedGenres,
+                                        onGenreClick = onGenreClick,
+                                        onGenreLongClick = { genre ->
+                                            selectedGenres = if (genre in selectedGenres) {
+                                                selectedGenres - genre
+                                            } else {
+                                                selectedGenres + genre
+                                            }
+                                        },
+                                        onSearchSelected = {
+                                            onGenresSearch?.invoke(selectedGenres.toList())
+                                            selectedGenres = emptySet()
+                                        },
+                                        onClearSelected = { selectedGenres = emptySet() },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 3),
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    AnimeActionCard(
+                                        anime = anime,
+                                        trackingCount = state.trackingCount,
+                                        onAddToLibraryClicked = onAddToLibraryClicked,
+                                        onAddToLibraryLongClicked = onEditCategoryClicked,
+                                        onWebViewClicked = onWebViewClicked,
+                                        onTrackingClicked = onTrackingClicked,
+                                        onShareClicked = onShareClicked,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 4),
+                                    )
+                                } else {
+                                    AnimeGlassHeroCard(
+                                        anime = anime,
+                                        translation = auroraEntryTranslation,
+                                        hasWatchingProgress = hasWatchingProgress,
+                                        note = anime.notes,
+                                        onEditNotesClicked = onEditNotesClicked,
+                                        onContinueWatching = onContinueWatching,
+                                        onCoverClicked = onCoverClicked,
+                                        onCopyTitle = onTitleCopy,
+                                        actionLabel = animeHeroActionLabel,
+                                        showOriginalTitle = showOriginalTitle,
+                                        episodeCount = state.episodes.size,
+                                        resolvedCoverUrl = resolvedCover.coverUrl,
+                                        resolvedCoverUrlFallback = resolvedCover.coverUrlFallback,
+                                        refererUrl = refererUrl,
+                                        sourceHeaders = sourceHeaders,
+                                        sourceClient = sourceClient,
+                                        showFinishedStamp = showFinishedStamp,
+                                        finishedStampDate = finishedStampDate,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 1),
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    AnimeActionCard(
+                                        anime = anime,
+                                        trackingCount = state.trackingCount,
+                                        onAddToLibraryClicked = onAddToLibraryClicked,
+                                        onAddToLibraryLongClicked = onEditCategoryClicked,
+                                        onWebViewClicked = onWebViewClicked,
+                                        onTrackingClicked = onTrackingClicked,
+                                        onShareClicked = onShareClicked,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 4),
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    AnimeInfoCard(
+                                        anime = anime,
+                                        translation = auroraEntryTranslation,
+                                        onTagSearch = onTagSearch,
+                                        descriptionExpanded = descriptionExpanded,
+                                        genresExpanded = genresExpanded,
+                                        onToggleDescription = {
+                                            descriptionExpanded = !descriptionExpanded
+                                        },
+                                        onToggleGenres = { genresExpanded = !genresExpanded },
+                                        selectedGenres = selectedGenres,
+                                        onGenreClick = onGenreClick,
+                                        onGenreLongClick = { genre ->
+                                            selectedGenres = if (genre in selectedGenres) {
+                                                selectedGenres - genre
+                                            } else {
+                                                selectedGenres + genre
+                                            }
+                                        },
+                                        onSearchSelected = {
+                                            onGenresSearch?.invoke(selectedGenres.toList())
+                                            selectedGenres = emptySet()
+                                        },
+                                        onClearSelected = { selectedGenres = emptySet() },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 3),
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    AnimeStatsCard(
+                                        anime = anime,
+                                        snapshot = animeDetailsSnapshot,
+                                        showAuthor = false,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 2),
+                                    )
+                                }
                                 if (entrySuggestionsEnabled) {
                                     if (entrySuggestionsExpandInline) {
                                         Spacer(modifier = Modifier.height(16.dp))
@@ -838,7 +1050,7 @@ fun AnimeScreenAuroraImpl(
                                     .fillMaxSize()
                                     .padding(start = 6.dp, end = 12.dp),
                             ) {
-                                item {
+                                item(key = "season-rail") {
                                     if (seasons.size > 1) {
                                         AnimeSeasonRailAurora(
                                             anime = anime,
@@ -852,7 +1064,7 @@ fun AnimeScreenAuroraImpl(
                                     }
                                 }
 
-                                item {
+                                item(key = "episodes-header") {
                                     EpisodesHeader(
                                         itemCount = if (state.anime.fetchType == FetchType.Seasons) {
                                             seasons.size
@@ -860,10 +1072,18 @@ fun AnimeScreenAuroraImpl(
                                             filteredEpisodes.size
                                         },
                                         fetchType = state.anime.fetchType,
+                                        isDescending = anime.sortDescending(),
+                                        unseenFilter = anime.unseenFilter,
+                                        filterActive = hasFilters,
+                                        onClickSort = onToggleSort ?: onFilterButtonClicked,
+                                        onLongClickSort = onFilterButtonClicked,
+                                        onClickFilter = onToggleUnseenFilter ?: onFilterButtonClicked,
+                                        onLongClickFilter = onFilterButtonClicked,
+                                        modifier = Modifier.titleScreenStagger(titleStaggerState, 5),
                                     )
                                 }
 
-                                item {
+                                item(key = "season-switcher") {
                                     if (showSeasonTabs && seasonSwitcherItems.size > 1) {
                                         AnimeSeasonSwitcherAurora(
                                             items = seasonSwitcherItems,
@@ -875,7 +1095,7 @@ fun AnimeScreenAuroraImpl(
                                     }
                                 }
 
-                                item {
+                                item(key = "virtual-season-switcher") {
                                     if (showSeasonTabs && distinctVirtualSeasons.size > 1) {
                                         VirtualSeasonSwitcherAurora(
                                             seasons = distinctVirtualSeasons,
@@ -890,10 +1110,12 @@ fun AnimeScreenAuroraImpl(
 
                                 if (state.anime.fetchType == FetchType.Episodes && state.airingTime > 0L) {
                                     item(key = "airing-time") {
-                                        // Handles the second by second countdown
+                                        // Handles the second by second countdown; keyed on the
+                                        // upstream deadline so refreshed airing values restart cleanly.
                                         var timer by remember { mutableLongStateOf(state.airingTime) }
-                                        LaunchedEffect(key1 = timer) {
-                                            if (timer > 0L) {
+                                        LaunchedEffect(state.airingTime) {
+                                            timer = state.airingTime
+                                            while (isActive && timer > 0L) {
                                                 delay(1000L)
                                                 timer -= 1000L
                                             }
@@ -1096,71 +1318,182 @@ fun AnimeScreenAuroraImpl(
                         contentPadding = PaddingValues(bottom = 100.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        // Spacer for poster/hero area
-                        item {
-                            Spacer(modifier = Modifier.height(screenHeight))
-                        }
+                        if (titleScreenStyle == TitleScreenStyle.POSTER_IMMERSIVE) {
+                            // Spacer for poster/hero area
+                            item {
+                                Spacer(modifier = Modifier.height(screenHeight))
+                            }
 
-                        // Info and Action cards merged into one item for layout stability
-                        item {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .auroraCenteredMaxWidth(contentMaxWidthDp)
-                                    .animateContentSize(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = Spring.StiffnessLow,
+                            // Info and Action cards merged into one item for layout stability
+                            item {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .auroraCenteredMaxWidth(contentMaxWidthDp)
+                                        .animateContentSize(
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = Spring.StiffnessLow,
+                                            ),
+                                            alignment = Alignment.TopStart,
                                         ),
-                                        alignment = Alignment.TopStart,
+                                ) {
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    AnimeStatsCard(
+                                        anime = anime,
+                                        snapshot = animeDetailsSnapshot,
+                                        showAuthor = false,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 2),
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    AnimeInfoCard(
+                                        anime = anime,
+                                        translation = auroraEntryTranslation,
+                                        onTagSearch = onTagSearch,
+                                        descriptionExpanded = descriptionExpanded,
+                                        genresExpanded = genresExpanded,
+                                        onToggleDescription = {
+                                            descriptionExpanded = !descriptionExpanded
+                                        },
+                                        onToggleGenres = {
+                                            genresExpanded = !genresExpanded
+                                        },
+                                        selectedGenres = selectedGenres,
+                                        onGenreClick = onGenreClick,
+                                        onGenreLongClick = { genre ->
+                                            selectedGenres = if (genre in selectedGenres) {
+                                                selectedGenres - genre
+                                            } else {
+                                                selectedGenres + genre
+                                            }
+                                        },
+                                        onSearchSelected = {
+                                            onGenresSearch?.invoke(selectedGenres.toList())
+                                            selectedGenres = emptySet()
+                                        },
+                                        onClearSelected = { selectedGenres = emptySet() },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 3),
+                                    )
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    AnimeActionCard(
+                                        anime = anime,
+                                        trackingCount = state.trackingCount,
+                                        onAddToLibraryClicked = onAddToLibraryClicked,
+                                        onAddToLibraryLongClicked = onEditCategoryClicked,
+                                        onWebViewClicked = onWebViewClicked,
+                                        onTrackingClicked = onTrackingClicked,
+                                        onShareClicked = onShareClicked,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 4),
+                                    )
+                                }
+                            }
+                        } else {
+                            item {
+                                Spacer(
+                                    modifier = Modifier.height(
+                                        WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp,
                                     ),
-                            ) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                AnimeStatsCard(
-                                    snapshot = animeDetailsSnapshot,
-                                    modifier = Modifier.fillMaxWidth(),
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                AnimeInfoCard(
+                                AnimeGlassHeroCard(
                                     anime = anime,
                                     translation = auroraEntryTranslation,
-                                    onTagSearch = onTagSearch,
-                                    descriptionExpanded = descriptionExpanded,
-                                    genresExpanded = genresExpanded,
-                                    onToggleDescription = {
-                                        descriptionExpanded = !descriptionExpanded
-                                    },
-                                    onToggleGenres = {
-                                        genresExpanded = !genresExpanded
-                                    },
-                                    selectedGenres = selectedGenres,
-                                    onGenreClick = onGenreClick,
-                                    onGenreLongClick = { genre ->
-                                        selectedGenres = if (genre in selectedGenres) {
-                                            selectedGenres - genre
-                                        } else {
-                                            selectedGenres + genre
-                                        }
-                                    },
-                                    onSearchSelected = {
-                                        onGenresSearch?.invoke(selectedGenres.toList())
-                                        selectedGenres = emptySet()
-                                    },
-                                    onClearSelected = { selectedGenres = emptySet() },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    hasWatchingProgress = hasWatchingProgress,
+                                    note = anime.notes,
+                                    onEditNotesClicked = onEditNotesClicked,
+                                    onContinueWatching = onContinueWatching,
+                                    onCoverClicked = onCoverClicked,
+                                    onCopyTitle = onTitleCopy,
+                                    actionLabel = animeHeroActionLabel,
+                                    showOriginalTitle = showOriginalTitle,
+                                    episodeCount = state.episodes.size,
+                                    resolvedCoverUrl = resolvedCover.coverUrl,
+                                    resolvedCoverUrlFallback = resolvedCover.coverUrlFallback,
+                                    refererUrl = refererUrl,
+                                    sourceHeaders = sourceHeaders,
+                                    sourceClient = sourceClient,
+                                    showFinishedStamp = showFinishedStamp,
+                                    finishedStampDate = finishedStampDate,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .auroraCenteredMaxWidth(contentMaxWidthDp)
+                                        .titleScreenStagger(titleStaggerState, 1),
                                 )
+                            }
 
-                                Spacer(modifier = Modifier.height(12.dp))
-                                AnimeActionCard(
-                                    anime = anime,
-                                    trackingCount = state.trackingCount,
-                                    onAddToLibraryClicked = onAddToLibraryClicked,
-                                    onAddToLibraryLongClicked = onEditCategoryClicked,
-                                    onWebViewClicked = onWebViewClicked,
-                                    onTrackingClicked = onTrackingClicked,
-                                    onShareClicked = onShareClicked,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                            item {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .auroraCenteredMaxWidth(contentMaxWidthDp)
+                                        .animateContentSize(
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = Spring.StiffnessLow,
+                                            ),
+                                            alignment = Alignment.TopStart,
+                                        ),
+                                ) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    AnimeActionCard(
+                                        anime = anime,
+                                        trackingCount = state.trackingCount,
+                                        onAddToLibraryClicked = onAddToLibraryClicked,
+                                        onAddToLibraryLongClicked = onEditCategoryClicked,
+                                        onWebViewClicked = onWebViewClicked,
+                                        onTrackingClicked = onTrackingClicked,
+                                        onShareClicked = onShareClicked,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 4),
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    AnimeInfoCard(
+                                        anime = anime,
+                                        translation = auroraEntryTranslation,
+                                        onTagSearch = onTagSearch,
+                                        descriptionExpanded = descriptionExpanded,
+                                        genresExpanded = genresExpanded,
+                                        onToggleDescription = {
+                                            descriptionExpanded = !descriptionExpanded
+                                        },
+                                        onToggleGenres = {
+                                            genresExpanded = !genresExpanded
+                                        },
+                                        selectedGenres = selectedGenres,
+                                        onGenreClick = onGenreClick,
+                                        onGenreLongClick = { genre ->
+                                            selectedGenres = if (genre in selectedGenres) {
+                                                selectedGenres - genre
+                                            } else {
+                                                selectedGenres + genre
+                                            }
+                                        },
+                                        onSearchSelected = {
+                                            onGenresSearch?.invoke(selectedGenres.toList())
+                                            selectedGenres = emptySet()
+                                        },
+                                        onClearSelected = { selectedGenres = emptySet() },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 3),
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    AnimeStatsCard(
+                                        anime = anime,
+                                        snapshot = animeDetailsSnapshot,
+                                        showAuthor = false,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .titleScreenStagger(titleStaggerState, 2),
+                                    )
+                                }
                             }
                         }
 
@@ -1244,7 +1577,16 @@ fun AnimeScreenAuroraImpl(
                                     filteredEpisodes.size
                                 },
                                 fetchType = state.anime.fetchType,
-                                modifier = Modifier.auroraCenteredMaxWidth(contentMaxWidthDp),
+                                isDescending = anime.sortDescending(),
+                                unseenFilter = anime.unseenFilter,
+                                filterActive = hasFilters,
+                                onClickSort = onToggleSort ?: onFilterButtonClicked,
+                                onLongClickSort = onFilterButtonClicked,
+                                onClickFilter = onToggleUnseenFilter ?: onFilterButtonClicked,
+                                onLongClickFilter = onFilterButtonClicked,
+                                modifier = Modifier
+                                    .auroraCenteredMaxWidth(contentMaxWidthDp)
+                                    .titleScreenStagger(titleStaggerState, 5),
                             )
                         }
 
@@ -1429,28 +1771,37 @@ fun AnimeScreenAuroraImpl(
 
             // Hero content (fixed at bottom of first screen) - fades out on scroll
             val heroThreshold = (screenHeight.value * 0.7f).toInt()
+            // Derived booleans/floats so scroll only invalidates when thresholds are crossed;
+            // alpha itself is read deferred inside graphicsLayer.
+            val showHero by remember(useTwoPaneLayout, isAnyEpisodeSelected, heroThreshold) {
+                derivedStateOf {
+                    shouldShowAnimeAuroraHeroContent(
+                        useTwoPaneLayout = useTwoPaneLayout,
+                        firstVisibleItemIndex = firstVisibleItemIndexState.value,
+                        scrollOffset = scrollOffsetState.value,
+                        heroThreshold = heroThreshold,
+                        isSelectionMode = isAnyEpisodeSelected,
+                    )
+                }
+            }
             if (
-                shouldShowAnimeAuroraHeroContent(
-                    useTwoPaneLayout = useTwoPaneLayout,
-                    firstVisibleItemIndex = firstVisibleItemIndex,
-                    scrollOffset = scrollOffset,
-                    heroThreshold = heroThreshold,
-                    isSelectionMode = isAnyEpisodeSelected,
-                )
+                titleScreenStyle == TitleScreenStyle.POSTER_IMMERSIVE &&
+                showHero
             ) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .zIndex(AuroraZIndex.HERO)
-                        .padding(bottom = 0.dp),
+                        .zIndex(AuroraZIndex.HERO),
                     contentAlignment = Alignment.BottomStart,
                 ) {
-                    val heroAlpha = (1f - (scrollOffset / heroThreshold.toFloat())).coerceIn(0f, 1f)
+                    val heroAlphaState = remember(heroThreshold) {
+                        derivedStateOf { (1f - (scrollOffsetState.value / heroThreshold.toFloat())).coerceIn(0f, 1f) }
+                    }
 
                     Box(
                         modifier = Modifier
                             .zIndex(AuroraZIndex.HERO)
-                            .graphicsLayer { alpha = heroAlpha },
+                            .graphicsLayer { alpha = heroAlphaState.value },
                     ) {
                         AnimeHeroContent(
                             anime = anime,
@@ -1479,20 +1830,31 @@ fun AnimeScreenAuroraImpl(
                             },
                             onClearSelected = { selectedGenres = emptySet() },
                             onCopyTitle = onTitleCopy,
+                            titleStaggerState = titleStaggerState,
+                            hazeState = hazeState,
+                            bottomPadding = resolveAuroraHeroBottomPadding(navigationBarsBottom),
+                            modifier = Modifier,
                         )
                     }
                 }
             }
 
             // Floating Play button (shows after Hero Content is hidden)
-            val showFab = firstVisibleItemIndex > 0 || scrollOffset > heroThreshold
+            val showFab by remember(heroThreshold) {
+                derivedStateOf {
+                    firstVisibleItemIndexState.value > 0 || scrollOffsetState.value > heroThreshold
+                }
+            }
             val shouldShowFab = !useTwoPaneLayout && showFab && !isAnyEpisodeSelected
             if (shouldShowTitleFastScrollFloatingActionButton(shouldShowFab, isThumbFastScrolling)) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .zIndex(AuroraZIndex.HERO)
-                        .padding(end = 20.dp, bottom = 20.dp),
+                        .padding(
+                            end = 20.dp,
+                            bottom = resolveAuroraFabBottomPadding(navigationBarsBottom),
+                        ),
                     contentAlignment = Alignment.BottomEnd,
                 ) {
                     AuroraTitleHeroActionFab(
@@ -1510,6 +1872,8 @@ fun AnimeScreenAuroraImpl(
                 targetValue = if (!isAnyEpisodeSelected && showAnimeOverlayChrome) 0f else -1f,
                 label = "overlayChromeOffsetY",
             )
+            val isPosterMode = titleScreenStyle == TitleScreenStyle.POSTER_IMMERSIVE
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1518,16 +1882,26 @@ fun AnimeScreenAuroraImpl(
                         alpha = overlayChromeAlpha
                         translationY = overlayChromeOffsetY * size.height
                     }
+                    .titleScreenStagger(titleStaggerState, 0)
                     .padding(WindowInsets.statusBars.asPaddingValues())
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // Scoped read: progress is recomputed only within this row on scroll.
+                val topBarScrollProgress = if (firstVisibleItemIndexState.value > 0) {
+                    1f
+                } else {
+                    (scrollOffsetState.value / heroThreshold.toFloat()).coerceIn(0f, 1f)
+                }
                 // Back button - Aurora glassmorphism style
                 AuroraActionButton(
                     onClick = navigateUp,
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = null,
+                    hazeState = hazeState,
+                    scrollProgress = topBarScrollProgress,
+                    isPosterMode = isPosterMode,
                 )
 
                 Spacer(modifier = Modifier.weight(1f))
@@ -1537,6 +1911,9 @@ fun AnimeScreenAuroraImpl(
                     onClick = onFilterButtonClicked,
                     icon = Icons.Default.FilterList,
                     contentDescription = null,
+                    hazeState = hazeState,
+                    scrollProgress = topBarScrollProgress,
+                    isPosterMode = isPosterMode,
                 )
 
                 // Download menu - Aurora glassmorphism style
@@ -1547,6 +1924,9 @@ fun AnimeScreenAuroraImpl(
                             onClick = { downloadExpanded = !downloadExpanded },
                             icon = Icons.Filled.Download,
                             contentDescription = null,
+                            hazeState = hazeState,
+                            scrollProgress = topBarScrollProgress,
+                            isPosterMode = isPosterMode,
                         )
                         EntryDownloadDropdownMenu(
                             expanded = downloadExpanded,
@@ -1565,6 +1945,9 @@ fun AnimeScreenAuroraImpl(
                         onClick = { showMenu = !showMenu },
                         icon = Icons.Default.MoreVert,
                         contentDescription = null,
+                        hazeState = hazeState,
+                        scrollProgress = topBarScrollProgress,
+                        isPosterMode = isPosterMode,
                     )
                     AuroraEntryDropdownMenu(
                         expanded = showMenu,
@@ -1883,6 +2266,13 @@ private fun AnimeSeasonRailAurora(
     }
 }
 
+private val seasonRegex = Regex("""(?i)(?:^|\b|\s|\[|_)(?:s|season\s*)(\d+)(?:\s|e|x|\||-|\.|\b|\]|_|$)""")
+
+private val specialKeywordsRegex =
+    Regex(
+        """(?i)\b(ova|oav|ona|movie|pv|trailer|bonus|recap|summary|prologue|extra|special|omake|teaser|clip|interview|preview)s?\b""",
+    )
+
 internal fun shouldUseAnimeAuroraTwoPane(deviceClass: AuroraDeviceClass): Boolean {
     return deviceClass == AuroraDeviceClass.TabletExpanded
 }
@@ -1978,43 +2368,34 @@ private fun AuroraActionButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String?,
     modifier: Modifier = Modifier,
+    iconTint: Color? = null,
+    hazeState: HazeState? = null,
+    scrollProgress: Float = 0f,
+    isPosterMode: Boolean = false,
 ) {
     val colors = AuroraTheme.colors
+    val appHaptics = LocalAppHaptics.current
+    val tint = iconTint ?: colors.accent.copy(alpha = 0.95f)
 
     Box(
         modifier = modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        colors.surface.copy(alpha = 0.9f),
-                        colors.surface.copy(alpha = 0.6f),
-                    ),
-                    center = Offset(0.3f, 0.3f),
-                    radius = 0.8f,
-                ),
+            .auroraHeaderIconSurface(
+                colors = colors,
+                hazeState = hazeState,
+                scrollProgress = scrollProgress,
+                isPosterMode = isPosterMode,
             )
-            .drawBehind {
-                // Subtle inner glow
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            colors.accent.copy(alpha = 0.15f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(size.width * 0.3f, size.height * 0.3f),
-                        radius = size.width * 0.6f,
-                    ),
-                )
-            }
-            .clickable(onClick = onClick),
+            .size(44.dp)
+            .clickable(onClick = {
+                appHaptics.tap()
+                onClick()
+            }),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = colors.accent.copy(alpha = 0.95f),
+            tint = tint,
             modifier = Modifier.size(22.dp),
         )
     }

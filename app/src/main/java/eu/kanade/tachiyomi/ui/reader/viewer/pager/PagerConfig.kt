@@ -123,13 +123,13 @@ class PagerConfig(
         readerPreferences.joinDoublePages()
             .register(
                 { joinDoublePages = it },
-                { imagePropertyChangedListener?.invoke() },
+                { spreadPropertyChangedListener?.invoke() },
             )
 
         readerPreferences.shiftDoublePages()
             .register(
                 { shiftDoublePages = it },
-                { imagePropertyChangedListener?.invoke() },
+                { spreadPropertyChangedListener?.invoke() },
             )
 
         // Curl on/off selects a different Viewer entirely (see ReadingMode.toViewer); the
