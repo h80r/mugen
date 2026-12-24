@@ -230,3 +230,24 @@ decisions:
     decided: 2026-12-24
     history:
       - "2026-12-24 b62d33a47: não trazer"
+
+  - id: flexible-adapter
+    title: Adapter da fila de downloads em RecyclerView (FlexibleAdapter)
+    paths:
+      - "app/src/*/java/eu/kanade/tachiyomi/ui/download/anime/AnimeDownloadAdapter.kt"
+      - "app/src/*/java/eu/kanade/tachiyomi/ui/download/anime/AnimeDownload*Holder.kt"
+      - "app/src/*/java/eu/kanade/tachiyomi/ui/download/manga/MangaDownloadAdapter.kt"
+      - "app/src/*/java/eu/kanade/tachiyomi/ui/download/manga/MangaDownload*Holder.kt"
+      - "app/src/main/res/layout/download_header.xml"
+      - "app/src/main/res/layout/download_item.xml"
+      - "app/src/main/res/layout/download_list.xml"
+      - "app/src/main/res/menu/download_single.xml"
+    policy: keep-removed
+    reason: Código morto (a fila é Compose; o adapter nunca era instanciado) e o artefato do JitPack não compila mais (404), quebrando builds com cache limpo.
+    notes: |
+      *DownloadItem e *DownloadHeaderItem continuam, como classes simples sem FlexibleAdapter. Em conflitos
+      nesses arquivos ou nos *DownloadQueueScreenModel, manter a versão do fork. Nunca trazer de volta
+      a dependência flexible-adapter-core (libs.versions.toml / app/build.gradle.kts).
+    since: null
+    decided: 2026-12-24
+    history: []
