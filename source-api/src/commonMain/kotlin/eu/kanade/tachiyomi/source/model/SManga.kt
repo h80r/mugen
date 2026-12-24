@@ -21,7 +21,14 @@ interface SManga : Serializable {
 
     var status: Int
 
-    var rating: Float
+    /**
+     * Source-provided rating of the manga, `null` if the source has none.
+     *
+     * Extensions link against this exact type, so it must stay the same as Mihon's.
+     *
+     * @since tachiyomix 1.7
+     */
+    var rating: Rating?
 
     var thumbnail_url: String?
 
@@ -59,6 +66,18 @@ interface SManga : Serializable {
         it.initialized = initialized
         it.memo = memo
     }
+
+    /**
+     * Rating of a manga on the source.
+     *
+     * @property score Percentile score, between 0 and 100.
+     * @property votes Number of ratings behind [score], `null` if unknown.
+     * @since tachiyomix 1.7
+     */
+    class Rating(
+        val score: Int,
+        val votes: Int? = null,
+    ) : Serializable
 
     companion object {
         const val UNKNOWN = 0
