@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.data.backup.create.creators.AnimeBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeCategoriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeExtensionRepoBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeExtensionStoreBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.AnimeSeriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeSourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.CustomButtonBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.DiscoveryBackupCreator
@@ -30,6 +31,7 @@ import eu.kanade.tachiyomi.data.backup.create.creators.NovelExtensionStoreBackup
 import eu.kanade.tachiyomi.data.backup.create.creators.NovelSeriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.NovelSourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.PreferenceBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.TranslationConfigurationBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
@@ -101,12 +103,15 @@ class BackupCreator(
     private val animeSourcesBackupCreator: AnimeSourcesBackupCreator = AnimeSourcesBackupCreator(),
     private val mangaSourcesBackupCreator: MangaSourcesBackupCreator = MangaSourcesBackupCreator(),
     private val novelSourcesBackupCreator: NovelSourcesBackupCreator = NovelSourcesBackupCreator(),
+    private val animeSeriesBackupCreator: AnimeSeriesBackupCreator = AnimeSeriesBackupCreator(),
     private val mangaSeriesBackupCreator: MangaSeriesBackupCreator = MangaSeriesBackupCreator(),
     private val novelSeriesBackupCreator: NovelSeriesBackupCreator = NovelSeriesBackupCreator(),
     private val feedBackupCreator: FeedBackupCreator = FeedBackupCreator(),
     private val discoveryBackupCreator: DiscoveryBackupCreator = DiscoveryBackupCreator(),
     private val extensionsBackupCreator: ExtensionsBackupCreator = ExtensionsBackupCreator(context),
     private val activityStatsBackupCreator: ActivityStatsBackupCreator = ActivityStatsBackupCreator(),
+    private val translationConfigurationBackupCreator: TranslationConfigurationBackupCreator =
+        TranslationConfigurationBackupCreator(),
 ) {
 
     suspend fun backup(uri: Uri, options: BackupOptions): String = backupCreationMutex.withLock {
@@ -187,6 +192,9 @@ class BackupCreator(
             val activityStatsData = BackupDiagnosticLog.measure(context, "collect_activity_stats") {
                 activityStatsBackupCreator(options)
             }
+            val backupAnimeSeries = BackupDiagnosticLog.measure(context, "collect_anime_series") {
+                if (shouldBackupAnime) animeSeriesBackupCreator() else emptyList()
+            }
             val backupMangaSeries = BackupDiagnosticLog.measure(context, "collect_manga_series") {
                 if (shouldBackupManga) mangaSeriesBackupCreator() else emptyList()
             }
@@ -202,11 +210,7 @@ class BackupCreator(
                 if (options.discoveryData && !options.sisterAppCompatible) {
                     discoveryBackupCreator()
                 } else {
-                    Triple(
-                        emptyList<eu.kanade.tachiyomi.data.backup.models.BackupDiscoveryHidden>(),
-                        emptyList<eu.kanade.tachiyomi.data.backup.models.BackupDiscoveryTag>(),
-                        emptyList<eu.kanade.tachiyomi.data.backup.models.BackupDiscoverySignal>(),
-                    )
+                    eu.kanade.tachiyomi.data.backup.create.creators.DiscoveryBackupPayload()
                 }
             }
 
@@ -271,10 +275,22 @@ class BackupCreator(
                 backupStats = if (options.sisterAppCompatible) null else activityStatsData.stats,
                 backupMangaSeries = if (options.sisterAppCompatible) emptyList() else backupMangaSeries,
                 backupNovelSeries = if (options.sisterAppCompatible) emptyList() else backupNovelSeries,
+                backupAnimeSeries = if (options.sisterAppCompatible) emptyList() else backupAnimeSeries,
                 backupFeeds = if (options.sisterAppCompatible) emptyList() else backupFeeds,
-                backupDiscoveryHidden = if (options.sisterAppCompatible) emptyList() else backupDiscovery.first,
-                backupDiscoveryBlacklistTags = if (options.sisterAppCompatible) emptyList() else backupDiscovery.second,
-                backupDiscoverySignals = if (options.sisterAppCompatible) emptyList() else backupDiscovery.third,
+                backupDiscoveryHidden = if (options.sisterAppCompatible) emptyList() else backupDiscovery.hidden,
+                backupDiscoveryBlacklistTags = if (options.sisterAppCompatible) emptyList() else backupDiscovery.tags,
+                backupDiscoverySignals = if (options.sisterAppCompatible) emptyList() else backupDiscovery.signals,
+                backupTranslationConfiguration = translationConfigurationBackupCreator(options),
+                backupDiscoveryTitleMemory = if (options.sisterAppCompatible) {
+                    emptyList()
+                } else {
+                    backupDiscovery.titleMemory
+                },
+                backupDiscoveryTasteResetEpochs = if (options.sisterAppCompatible) {
+                    emptyList()
+                } else {
+                    backupDiscovery.tasteResetEpochs
+                },
             )
 
             // The object above already mirrors the wire: sister mode flattens novels into the

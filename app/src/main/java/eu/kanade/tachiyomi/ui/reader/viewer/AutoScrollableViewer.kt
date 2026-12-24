@@ -9,4 +9,5 @@ interface AutoScrollableViewer {
     fun startAutoScroll(speed: Int? = null)
     fun stopAutoScroll()
     fun setAutoScrollCooldown(delayMs: Long)
+    fun setAutoScrollSpeed(speed: Int)
 }

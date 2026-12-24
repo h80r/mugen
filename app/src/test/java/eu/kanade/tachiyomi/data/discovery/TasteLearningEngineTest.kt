@@ -1,10 +1,14 @@
 package eu.kanade.tachiyomi.data.discovery
 
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import tachiyomi.domain.discovery.model.DiscoveryMediaType
+import tachiyomi.domain.discovery.model.DiscoveryRowType
 import tachiyomi.domain.discovery.model.DiscoverySignal
 import tachiyomi.domain.discovery.model.DiscoverySignalType
+import tachiyomi.domain.discovery.model.DiscoverySuggestion
 
 class TasteLearningEngineTest {
 
@@ -45,13 +49,105 @@ class TasteLearningEngineTest {
     }
 
     @Test
-    fun `hide signal produces negative weight and is excluded from positive profile`() {
-        val profile = foldLearnedTasteProfile(
-            listOf(signal("x", DiscoverySignalType.HIDE, listOf("mecha"))),
+    fun `hide signal produces negative genre weight retained in learned profile`() {
+        val negative = foldLearnedTasteProfile(
+            listOf(signal("t2", DiscoverySignalType.HIDE, genres = listOf("harem"))),
             nowMs = now,
         )
-        // Негативный жанр в позитивный профиль не попадает (лента не обязана его «любить»).
-        profile.genres.any { it.first == "mecha" } shouldBe false
+        negative.genres.first { it.first == "harem" }.second shouldBe (-1.0)
+    }
+
+    @Test
+    fun `cross language hide feedback lowers the matching library genre score`() {
+        val signals = listOf(signal("Hidden action", DiscoverySignalType.HIDE, listOf("Action"))) +
+            List(19) { index -> signal("Other click $index", DiscoverySignalType.CLICK) }
+        val learned = foldLearnedTasteProfile(signals, nowMs = now)
+
+        val merged = mergeTasteProfiles(listOf("Экшен" to 2.0), learned)
+
+        tasteScore(listOf("Action"), merged) shouldBe 1.0
+    }
+
+    @Test
+    fun `synonymous tags in one hide signal lower the genre only once`() {
+        val signals = listOf(
+            signal("Hidden action", DiscoverySignalType.HIDE, listOf("Action", "Экшен")),
+        ) + List(19) { index -> signal("Other click $index", DiscoverySignalType.CLICK) }
+        val learned = foldLearnedTasteProfile(signals, nowMs = now)
+
+        val merged = mergeTasteProfiles(listOf("Экшен" to 2.0), learned)
+
+        tasteScore(listOf("Action"), merged) shouldBe 1.0
+    }
+
+    @Test
+    fun `cross language positive feedback uses max rather than adding library weight`() {
+        val signals = listOf(
+            signal("Liked action", DiscoverySignalType.LIKE, listOf("Action", "Экшен")),
+        ) + List(19) { index -> signal("Other click $index", DiscoverySignalType.CLICK) }
+        val learned = foldLearnedTasteProfile(signals, nowMs = now)
+
+        val merged = mergeTasteProfiles(listOf("Экшен" to 2.0), learned)
+
+        tasteScore(listOf("Action"), merged) shouldBe 2.0
+    }
+
+    @Test
+    fun `a cold cross language negative retains the existing linear ramp up`() {
+        val learned = foldLearnedTasteProfile(
+            listOf(signal("Hidden action", DiscoverySignalType.HIDE, listOf("Экшен"))),
+            nowMs = now,
+        )
+
+        val merged = mergeTasteProfiles(listOf("Action" to 2.0), learned)
+
+        tasteScore(listOf("Экшен"), merged) shouldBe (1.95 plusOrMinus 1e-9)
+    }
+
+    @Test
+    fun `a cross language fundamental genre keeps its slower decay`() {
+        val signals = listOf(
+            signal("Old drama", DiscoverySignalType.HIDE, listOf("Drama"), createdAt = now - 90L * DAY_MS_TEST),
+        ) + List(19) { index -> signal("Other click $index", DiscoverySignalType.CLICK) }
+        val learned = foldLearnedTasteProfile(signals, nowMs = now)
+
+        val merged = mergeTasteProfiles(listOf("Драма" to 2.0), learned)
+
+        tasteScore(listOf("Drama"), merged) shouldBe (1.3333333333333333 plusOrMinus 1e-9)
+    }
+
+    @Test
+    fun `merge lets learned negative suppress library genre`() {
+        val library = listOf("harem" to 2.0, "drama" to 1.0)
+        val learned = LearnedTasteProfile(genres = listOf("harem" to -0.9), signalCount = 20)
+        val merged = mergeTasteProfiles(library, learned)
+        merged.first { it.first == "harem" }.second shouldBe 1.1
+    }
+
+    @Test
+    fun `implicit negative skips genres already in taste profile`() {
+        val suggestion = DiscoverySuggestion(
+            id = 1L,
+            mediaType = DiscoveryMediaType.MANGA,
+            rowType = DiscoveryRowType.TASTE,
+            title = "t",
+            cleanTitle = "t",
+            coverUrl = null,
+            reason = "harem",
+            seedTitle = null,
+            provider = "anilist",
+            score = 0.0,
+            position = 0L,
+            createdAt = 0L,
+        )
+        val signals = synthesizeImplicitNegatives(
+            shownWithCount = listOf(Triple("t", 0L, 5)),
+            explicitSignals = emptyList(),
+            currentSuggestions = listOf(suggestion),
+            mediaType = DiscoveryMediaType.MANGA,
+            profileGenres = listOf("harem"),
+        )
+        signals.shouldBeEmpty()
     }
 
     @Test
@@ -217,6 +313,50 @@ class TasteLearningEngineTest {
         (positive > zero) shouldBe true
         (huge <= 20.0) shouldBe true
         (negative >= 4.0) shouldBe true
+    }
+
+    @Test
+    fun `affinity boost works when libraryWeight is zero`() {
+        val zeroLibZeroAffinity = applySourceAffinity(libraryWeight = 0, affinity = 0.0)
+        val zeroLibPositive = applySourceAffinity(libraryWeight = 0, affinity = 2.0)
+        (zeroLibPositive > zeroLibZeroAffinity) shouldBe true
+        (zeroLibZeroAffinity >= 1.0) shouldBe true
+    }
+
+    @Test
+    fun `applySourceAffinity in manual mode ignores library weight and starts at 1_0`() {
+        val zeroAffinity = applySourceAffinity(libraryWeight = 100, affinity = 0.0, isManualMode = true)
+        zeroAffinity shouldBe 1.0
+    }
+
+    @Test
+    fun `applySourceAffinity in manual mode boosts weight with positive affinity up to 4_5`() {
+        val positive = applySourceAffinity(libraryWeight = 0, affinity = 4.0, isManualMode = true)
+        val huge = applySourceAffinity(libraryWeight = 0, affinity = 1000.0, isManualMode = true)
+        (positive > 1.0) shouldBe true
+        (huge <= 4.5) shouldBe true
+    }
+
+    @Test
+    fun `applySourceAffinity in manual mode does not drop below 1_0 for negative affinity`() {
+        val negative = applySourceAffinity(libraryWeight = 100, affinity = -5.0, isManualMode = true)
+        negative shouldBe 1.0
+    }
+
+    @Test
+    fun `mergeTasteProfiles preserves user non-ontology genre spelling while folding cross-language weights`() {
+        val library = listOf("Яндэре" to 2.0, "Умный гг" to 1.5, "Milf" to 1.2)
+        val learned = LearnedTasteProfile(
+            genres = listOf("Yandere" to 3.0, "Smart MC" to -0.5),
+            signalCount = 20,
+        )
+
+        val merged = mergeTasteProfiles(library, learned).toMap()
+
+        merged.getValue("Яндэре") shouldBe 3.0
+        merged.getValue("Умный гг") shouldBe 1.0
+        merged.getValue("Milf") shouldBe 1.2
+        merged.containsKey("cougar") shouldBe false
     }
 
     private companion object {

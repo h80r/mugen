@@ -8,6 +8,7 @@ import android.app.assist.AssistContent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -94,7 +95,9 @@ import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
 import eu.kanade.tachiyomi.data.updater.AppUpdateJob
 import eu.kanade.tachiyomi.data.updater.GITHUB_REPO
 import eu.kanade.tachiyomi.data.updater.RELEASE_URL
+import eu.kanade.tachiyomi.data.updater.UpdatedChangelogPromptDecision
 import eu.kanade.tachiyomi.data.updater.resolveUpdatedChangelogPrompt
+import eu.kanade.tachiyomi.data.updater.shouldCommitUpdatedChangelogImmediately
 import eu.kanade.tachiyomi.extension.ExtensionAutoUpdateRunner
 import eu.kanade.tachiyomi.extension.anime.api.AnimeExtensionApi
 import eu.kanade.tachiyomi.extension.manga.api.MangaExtensionApi
@@ -139,6 +142,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import mihon.core.migration.Migrator
 import tachiyomi.core.common.util.lang.launchIO
@@ -279,7 +283,7 @@ class MainActivity : BaseActivity() {
                     val statusBarBackgroundColor = when {
                         indexing || indexingAnime -> IndexingBannerBackgroundColor
                         downloadOnly -> DownloadedOnlyBannerBackgroundColor
-                        effectiveIncognito -> IncognitoModeBannerBackgroundColor
+                        globalIncognito -> IncognitoModeBannerBackgroundColor
                         else -> MaterialTheme.colorScheme.surface
                     }
                     LaunchedEffect(isSystemInDarkTheme, statusBarBackgroundColor, navigator.lastItem) {
@@ -371,13 +375,18 @@ class MainActivity : BaseActivity() {
                             NovelReaderBackdropSession.update(null)
                         }
                     }
-                    val scaffoldInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+                    val isNovelReaderActive = navigator.lastItem is NovelReaderScreen
+                    val scaffoldInsets = if (isNovelReaderActive) {
+                        WindowInsets(0, 0, 0, 0)
+                    } else {
+                        WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+                    }
                     Scaffold(
                         containerColor = readerBackdropColor ?: MaterialTheme.colorScheme.background,
                         topBar = {
                             AppStateBanners(
                                 downloadedOnlyMode = downloadOnly,
-                                incognitoMode = effectiveIncognito,
+                                incognitoMode = globalIncognito,
                                 indexing = indexing || indexingAnime,
                                 modifier = Modifier.windowInsetsPadding(scaffoldInsets),
                             )
@@ -393,8 +402,9 @@ class MainActivity : BaseActivity() {
                                     .padding(contentPadding)
                                     .consumeWindowInsets(contentPadding),
                             )
-                            // Draw navigation bar scrim when needed
-                            if (remember { isNavigationBarNeedsScrim() }) {
+                            // Draw navigation bar scrim when needed. NovelReaderScreen owns the
+                            // window; generic scrims must not cover the reader bottom bar/pages.
+                            if (remember { isNavigationBarNeedsScrim() } && !isNovelReaderActive) {
                                 Spacer(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
@@ -446,45 +456,79 @@ class MainActivity : BaseActivity() {
 
                         HandleOnNewIntent(context = context, navigator = navigator)
 
-                        CheckForUpdates()
+                        val updatesSettled = CheckForUpdates()
                         ShowOnboarding()
 
                         // PERF: moved the migration/changelog inside the Navigator to lighten
                         // the outer setComposeContent composition (faster to HomeScreen.Content)
                         var showChangelog by remember { mutableStateOf(false) }
+                        var changelogSettled by remember { mutableStateOf(false) }
+                        var changelogDismissed by remember { mutableStateOf(false) }
                         var installedRelease by remember { mutableStateOf<Release?>(null) }
-                        LaunchedEffect(migrationReady.value) {
-                            if (migrationReady.value) {
-                                val shouldShowChangelog = withContext(Dispatchers.IO) {
+                        var pendingChangelogDecision by remember {
+                            mutableStateOf<UpdatedChangelogPromptDecision?>(null)
+                        }
+                        var changelogCommitted by remember { mutableStateOf(false) }
+                        val commitChangelogSeen: () -> Unit = {
+                            val decisionToCommit = pendingChangelogDecision
+                            if (!changelogCommitted && decisionToCommit != null) {
+                                changelogCommitted = true
+                                lifecycleScope.launchIO {
                                     val appUpdatePreferences = Injekt.get<AppUpdatePreferences>()
                                     val seenVersionPreference =
                                         appUpdatePreferences.lastSeenUpdatedChangelogVersionCode()
                                     val pendingPreviousVersionPreference =
                                         appUpdatePreferences.pendingUpdatedChangelogPreviousVersionCode()
-                                    val decision = resolveUpdatedChangelogPrompt(
-                                        currentVersionCode = BuildConfig.VERSION_CODE,
-                                        lastSeenVersionCode = seenVersionPreference.get(),
-                                        pendingPreviousVersionCode = pendingPreviousVersionPreference.get(),
-                                        isDebug = BuildConfig.DEBUG,
-                                    )
-
-                                    if (decision.nextSeenVersionCode != seenVersionPreference.get()) {
-                                        seenVersionPreference.set(decision.nextSeenVersionCode)
+                                    if (decisionToCommit.nextSeenVersionCode != seenVersionPreference.get()) {
+                                        seenVersionPreference.set(decisionToCommit.nextSeenVersionCode)
                                     }
-                                    if (decision.nextPendingPreviousVersionCode !=
+                                    if (decisionToCommit.nextPendingPreviousVersionCode !=
                                         pendingPreviousVersionPreference.get()
                                     ) {
                                         pendingPreviousVersionPreference.set(
-                                            decision.nextPendingPreviousVersionCode,
+                                            decisionToCommit.nextPendingPreviousVersionCode,
                                         )
                                     }
-
-                                    decision.shouldPrompt
                                 }
+                            }
+                        }
+                        LaunchedEffect(migrationReady.value) {
+                            if (!migrationReady.value) {
+                                changelogSettled = false
+                                return@LaunchedEffect
+                            }
+                            val decision = withContext(Dispatchers.IO) {
+                                val appUpdatePreferences = Injekt.get<AppUpdatePreferences>()
+                                val seenVersionPreference =
+                                    appUpdatePreferences.lastSeenUpdatedChangelogVersionCode()
+                                val pendingPreviousVersionPreference =
+                                    appUpdatePreferences.pendingUpdatedChangelogPreviousVersionCode()
+                                val resolved = resolveUpdatedChangelogPrompt(
+                                    currentVersionCode = BuildConfig.VERSION_CODE,
+                                    lastSeenVersionCode = seenVersionPreference.get(),
+                                    pendingPreviousVersionCode = pendingPreviousVersionPreference.get(),
+                                    isDebug = BuildConfig.DEBUG,
+                                )
+                                if (shouldCommitUpdatedChangelogImmediately(resolved)) {
+                                    if (resolved.nextSeenVersionCode != seenVersionPreference.get()) {
+                                        seenVersionPreference.set(resolved.nextSeenVersionCode)
+                                    }
+                                    if (resolved.nextPendingPreviousVersionCode !=
+                                        pendingPreviousVersionPreference.get()
+                                    ) {
+                                        pendingPreviousVersionPreference.set(
+                                            resolved.nextPendingPreviousVersionCode,
+                                        )
+                                    }
+                                }
+                                resolved
+                            }
 
-                                if (shouldShowChangelog) {
-                                    installedRelease = withContext(Dispatchers.IO) {
-                                        runCatching {
+                            if (decision.shouldPrompt) {
+                                pendingChangelogDecision = decision
+                                installedRelease = withTimeoutOrNull(3_500L) {
+                                    withContext(Dispatchers.IO) {
+                                        try {
                                             Injekt.get<GetApplicationRelease>().awaitCurrent(
                                                 GetApplicationRelease.Arguments(
                                                     isPreview = isPreviewBuildType,
@@ -494,10 +538,22 @@ class MainActivity : BaseActivity() {
                                                     forceCheck = true,
                                                 ),
                                             )
-                                        }.getOrNull()
+                                        } catch (e: kotlinx.coroutines.CancellationException) {
+                                            throw e
+                                        } catch (_: Exception) {
+                                            null
+                                        }
                                     }
-                                    showChangelog = true
                                 }
+                                showChangelog = true
+                            } else {
+                                changelogSettled = true
+                            }
+                        }
+                        LaunchedEffect(changelogDismissed) {
+                            if (changelogDismissed && !changelogSettled) {
+                                delay(550L)
+                                changelogSettled = true
                             }
                         }
                         if (showChangelog) {
@@ -506,8 +562,15 @@ class MainActivity : BaseActivity() {
                                 versionName = release?.version ?: "v${BuildConfig.VERSION_NAME}",
                                 releaseDate = release?.releaseDate.orEmpty(),
                                 changelogInfo = release?.info.orEmpty(),
-                                onOpenInBrowser = { openInBrowser(release?.releaseLink ?: RELEASE_URL) },
-                                onDismiss = { showChangelog = false },
+                                onOpenInBrowser = {
+                                    commitChangelogSeen()
+                                    openInBrowser(release?.releaseLink ?: RELEASE_URL)
+                                },
+                                onDismiss = {
+                                    commitChangelogSeen()
+                                    showChangelog = false
+                                    changelogDismissed = true
+                                },
                             )
                         }
                     } // end deferSideEffects
@@ -518,8 +581,7 @@ class MainActivity : BaseActivity() {
         val startTime = System.currentTimeMillis()
         splashScreen?.setKeepOnScreenCondition {
             val elapsed = System.currentTimeMillis() - startTime
-            elapsed <= SPLASH_MIN_DURATION ||
-                ((!ready || !migrationReady.value) && elapsed <= SPLASH_MAX_DURATION)
+            (!ready || !migrationReady.value) && elapsed <= SPLASH_MAX_DURATION
         }
         setSplashScreenExitAnimation(splashScreen)
 
@@ -575,7 +637,7 @@ class MainActivity : BaseActivity() {
             val duration = System.currentTimeMillis() - startTime
             // Only record if session was longer than 5 seconds (filter out accidental opens)
             if (duration > 5000) {
-                lifecycleScope.launch {
+                lifecycleScope.launchIO {
                     activityDataRepository.recordAppSession(duration)
                 }
             }
@@ -586,6 +648,8 @@ class MainActivity : BaseActivity() {
     override fun onStop() {
         super.onStop()
         eu.kanade.tachiyomi.ui.home.HomeHubScreenModel.saveOnExit()
+        eu.kanade.tachiyomi.ui.home.MangaHomeHubScreenModel.saveOnExit()
+        eu.kanade.tachiyomi.ui.home.NovelHomeHubScreenModel.saveOnExit()
     }
 
     override fun onProvideAssistContent(outContent: AssistContent) {
@@ -611,9 +675,10 @@ class MainActivity : BaseActivity() {
     }
 
     @Composable
-    private fun CheckForUpdates() {
+    private fun CheckForUpdates(): Boolean {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
+        var checkSettled by remember { mutableStateOf(!updaterEnabled) }
 
         // App updates
         LaunchedEffect(Unit) {
@@ -644,7 +709,10 @@ class MainActivity : BaseActivity() {
                     }
                     updateScreen?.let(navigator::push)
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     logcat(LogPriority.ERROR, e)
+                } finally {
+                    checkSettled = true
                 }
             }
         }
@@ -680,6 +748,7 @@ class MainActivity : BaseActivity() {
                     }
             }
         }
+        return checkSettled
     }
 
     @Composable
@@ -753,16 +822,11 @@ class MainActivity : BaseActivity() {
             Constants.SHORTCUT_LIBRARY -> HomeScreen.Tab.Library()
             Constants.SHORTCUT_MANGA -> {
                 val idToOpen = intent.extras?.getLong(Constants.MANGA_EXTRA) ?: return false
-                navigator.popUntilRoot()
                 HomeScreen.Tab.Library(idToOpen)
             }
-            Constants.SHORTCUT_NOVEL -> {
-                navigator.popUntilRoot()
-                HomeScreen.Tab.NovelLib()
-            }
+            Constants.SHORTCUT_NOVEL -> HomeScreen.Tab.NovelLib()
             Constants.SHORTCUT_ANIME -> {
                 val idToOpen = intent.extras?.getLong(Constants.ANIME_EXTRA) ?: return false
-                navigator.popUntilRoot()
                 HomeScreen.Tab.AnimeLib(idToOpen)
             }
             Constants.SHORTCUT_UPDATES -> HomeScreen.Tab.Updates
@@ -770,14 +834,8 @@ class MainActivity : BaseActivity() {
             Constants.SHORTCUT_SOURCES -> HomeScreen.Tab.Browse(false)
             Constants.SHORTCUT_ANIMEEXTENSIONS -> HomeScreen.Tab.Browse(true, true)
             Constants.SHORTCUT_EXTENSIONS -> HomeScreen.Tab.Browse(true)
-            Constants.SHORTCUT_DOWNLOADS -> {
-                navigator.popUntilRoot()
-                HomeScreen.Tab.More(toDownloads = true)
-            }
-            Constants.SHORTCUT_ANIME_DOWNLOADS -> {
-                navigator.popUntilRoot()
-                HomeScreen.Tab.More(toDownloads = true)
-            }
+            Constants.SHORTCUT_DOWNLOADS -> HomeScreen.Tab.More(toDownloads = true)
+            Constants.SHORTCUT_ANIME_DOWNLOADS -> HomeScreen.Tab.More(toDownloads = true)
             Intent.ACTION_SEARCH, Intent.ACTION_SEND, "com.google.android.gms.actions.SEARCH_ACTION" -> {
                 // If the intent match the "standard" Android search intent
                 // or the Google-specific search intent (triggered by saying or typing "search *query* on *Tachiyomi*" in Google Search/Google Assistant)
@@ -902,6 +960,7 @@ class MainActivity : BaseActivity() {
         }
 
         if (tabToOpen != null) {
+            navigator.popUntilRoot()
             lifecycleScope.launch { HomeScreen.openTab(tabToOpen) }
         }
 
@@ -1027,7 +1086,6 @@ internal fun resolveMainActivityWindowBackgroundArgb(
 }
 
 // Splash screen
-private const val SPLASH_MIN_DURATION = 500 // ms
 private const val SPLASH_MAX_DURATION = 5000 // ms
 private const val SPLASH_EXIT_ANIM_DURATION = 400L // ms
 private const val MIGRATION_STARTUP_TIMEOUT = 15_000L // ms

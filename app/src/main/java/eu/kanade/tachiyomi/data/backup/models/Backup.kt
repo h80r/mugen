@@ -31,10 +31,12 @@ data class LegacyBackup(
     // Activity log & stats
     @ProtoNumber(602) var backupActivityLog: List<BackupDayActivity> = emptyList(),
     @ProtoNumber(603) var backupStats: BackupStats? = null,
+    // 604 was upstream's Crystal Memorial; it is not part of mugen. Never reuse 604.
     @ProtoNumber(620) var backupMangaSeries: List<BackupMangaSeries> = emptyList(),
     @ProtoNumber(621) var backupNovelSeries: List<BackupNovelSeries> = emptyList(),
     // Feed
     @ProtoNumber(622) var backupFeeds: List<BackupFeed> = emptyList(),
+    @ProtoNumber(628) var backupAnimeSeries: List<BackupAnimeSeries> = emptyList(),
 ) {
     fun toBackup(): Backup {
         return Backup(
@@ -63,6 +65,7 @@ data class LegacyBackup(
             backupStats = backupStats,
             backupMangaSeries = backupMangaSeries,
             backupNovelSeries = backupNovelSeries,
+            backupAnimeSeries = backupAnimeSeries,
         )
     }
 }
@@ -96,6 +99,7 @@ data class Backup(
     // Activity log & stats
     @ProtoNumber(602) var backupActivityLog: List<BackupDayActivity> = emptyList(),
     @ProtoNumber(603) var backupStats: BackupStats? = null,
+    // 604 was upstream's Crystal Memorial; it is not part of mugen. Never reuse 604.
     @ProtoNumber(620) var backupMangaSeries: List<BackupMangaSeries> = emptyList(),
     @ProtoNumber(621) var backupNovelSeries: List<BackupNovelSeries> = emptyList(),
     // Feed
@@ -107,6 +111,10 @@ data class Backup(
     @ProtoNumber(625) var backupDiscoveryBlacklistTags: List<BackupDiscoveryTag> = emptyList(),
     // Taste Learning Engine: сигнал-лог вкусов (переживает переустановку вместе с остальным discovery).
     @ProtoNumber(627) var backupDiscoverySignals: List<BackupDiscoverySignal> = emptyList(),
+    @ProtoNumber(628) var backupAnimeSeries: List<BackupAnimeSeries> = emptyList(),
+    @ProtoNumber(629) var backupTranslationConfiguration: BackupTranslationConfiguration? = null,
+    @ProtoNumber(630) var backupDiscoveryTitleMemory: List<BackupDiscoveryTitleMemory> = emptyList(),
+    @ProtoNumber(631) var backupDiscoveryTasteResetEpochs: List<BackupDiscoveryTasteResetEpoch> = emptyList(),
 )
 
 /**
@@ -133,5 +141,6 @@ internal fun Backup.mergeLegacyPayloadIfPresent(legacy: LegacyBackup): Backup {
         backupMangaSeries = backupMangaSeries.ifEmpty { legacy.backupMangaSeries },
         backupNovelSeries = backupNovelSeries.ifEmpty { legacy.backupNovelSeries },
         backupFeeds = backupFeeds.ifEmpty { legacy.backupFeeds },
+        backupAnimeSeries = backupAnimeSeries.ifEmpty { legacy.backupAnimeSeries },
     )
 }

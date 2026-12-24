@@ -50,40 +50,6 @@ fun processReaderImage(
     split = ImageUtil::splitInHalf,
 )
 
-/**
- * [processReaderImage] for holders that show the result in a [ReaderPageImageView]: rotated and
- * split pages come back as a decoded bitmap, skipping the lossy JPEG q=100 re-encode and the second
- * decode of the stream variant. Falls back to the stream variant when the bitmap decode fails
- * (`peek()` leaves the source unconsumed for that).
- */
-internal fun processReaderImageForDisplay(
-    config: ReaderImageProcessingConfig,
-    page: ReaderPage,
-    imageSource: BufferedSource,
-    isL2R: Boolean,
-    onWideDetected: () -> Unit,
-    onRequestSplit: () -> Unit,
-): ProcessedPageImage = runReaderImagePipeline(
-    config = config,
-    page = page,
-    imageSource = imageSource,
-    isL2R = isL2R,
-    onWideDetected = onWideDetected,
-    onRequestSplit = onRequestSplit,
-    unchanged = { ProcessedPageImage.Encoded(it) },
-    rotate = { source, rotation ->
-        ImageUtil.rotateImageBitmap(source.peek(), rotation)
-            ?.let { ProcessedPageImage.Decoded(it) }
-            ?: ProcessedPageImage.Encoded(ImageUtil.rotateImage(source, rotation))
-    },
-    split = { source, side ->
-        // Region-decode only the kept half.
-        ImageUtil.splitInHalfBitmap(source.peek(), side)
-            ?.let { ProcessedPageImage.Decoded(it) }
-            ?: ProcessedPageImage.Encoded(ImageUtil.splitInHalf(source, side))
-    },
-)
-
 private inline fun <T> runReaderImagePipeline(
     config: ReaderImageProcessingConfig,
     page: ReaderPage,

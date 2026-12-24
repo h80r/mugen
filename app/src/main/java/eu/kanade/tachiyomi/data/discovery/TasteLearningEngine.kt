@@ -28,7 +28,7 @@ internal fun foldLearnedTasteProfile(
     val genreTitleCount = mutableMapOf<String, Int>()
     val sourceAffinity = mutableMapOf<String, Double>()
 
-    val vetoKeys = vetoGenres.mapNotNull { it.trim().lowercase().takeIf(String::isNotEmpty) }.toSet()
+    val vetoKeys = vetoGenres.mapNotNull { GenreMatcher.identityKey(it).takeIf(String::isNotEmpty) }.toSet()
 
     signals.forEach { signal ->
         // Дрейф вкуса: вклад затухает по возрасту сигнала.
@@ -36,7 +36,7 @@ internal fun foldLearnedTasteProfile(
         val signalWeight = signal.signalType.weight
 
         signal.genres
-            .map { it.trim().lowercase() }
+            .map(GenreMatcher::identityKey)
             .filter { it.isNotEmpty() && it !in vetoKeys }
             .toSet()
             .forEach { genre ->
@@ -56,9 +56,9 @@ internal fun foldLearnedTasteProfile(
             // Пересечение: жанр из k разных тайтлов усиливается.
             val k = genreTitleCount[genre] ?: 1
             val boosted = weight * (1.0 + OVERLAP_MULTIPLIER * (k - 1))
-            genre to boosted.coerceAtMost(maxGenreWeight)
+            genre to boosted.coerceIn(-maxGenreWeight, maxGenreWeight)
         }
-        .filter { it.second > 0.0 }
+        .filter { it.second != 0.0 }
         .sortedByDescending { it.second }
 
     return LearnedTasteProfile(
@@ -83,23 +83,36 @@ internal fun mergeTasteProfiles(
     learned: LearnedTasteProfile,
     rampUpSignals: Int = 20,
 ): List<Pair<String, Double>> {
-    if (learned.genres.isEmpty()) return libraryProfile
     val blend = (learned.signalCount.toDouble() / rampUpSignals).coerceAtMost(1.0)
 
     val merged = linkedMapOf<String, Double>()
+    val displayNames = linkedMapOf<String, String>()
     libraryProfile.forEach { (genre, weight) ->
-        merged[genre.trim().lowercase()] = weight
+        val key = GenreMatcher.identityKey(genre)
+        if (key.isNotEmpty()) {
+            merged[key] = maxOf(merged[key] ?: 0.0, weight)
+            if (key !in GenreOntology.displayNames) {
+                displayNames.putIfAbsent(key, genre.trim())
+            }
+        }
     }
     learned.genres.forEach { (genre, learnedWeight) ->
-        val key = genre.trim().lowercase()
+        val key = GenreMatcher.identityKey(genre)
+        if (key.isEmpty()) return@forEach
+        if (key !in GenreOntology.displayNames) {
+            displayNames.putIfAbsent(key, genre.trim())
+        }
         val scaled = learnedWeight * blend
-        // max: положительный выученный жанр поднимает, но не складывается с библиотечным.
-        merged[key] = maxOf(merged[key] ?: 0.0, scaled)
+        if (learnedWeight >= 0.0) {
+            merged[key] = maxOf(merged[key] ?: 0.0, scaled)
+        } else {
+            merged[key] = ((merged[key] ?: 0.0) + scaled).coerceAtLeast(0.0)
+        }
     }
     return merged.entries
         .filter { it.value > 0.0 }
         .sortedByDescending { it.value }
-        .map { it.key to it.value }
+        .map { (displayNames[it.key] ?: it.key) to it.value }
 }
 
 /**
@@ -112,9 +125,15 @@ internal fun applySourceAffinity(
     affinity: Double,
     affinityScale: Double = 4.0,
     boostCap: Double = 0.6,
+    isManualMode: Boolean = false,
 ): Double {
+    if (isManualMode) {
+        val positiveAffinity = affinity.coerceAtLeast(0.0)
+        return 1.0 + 3.5 * kotlin.math.tanh(positiveAffinity / affinityScale)
+    }
     val boost = 1.0 + boostCap * kotlin.math.tanh(affinity / affinityScale)
-    return libraryWeight * boost.coerceIn(0.4, 2.0)
+    val effectiveBase = libraryWeight.coerceAtLeast(1)
+    return effectiveBase * boost.coerceIn(0.4, 2.0)
 }
 
 /** Выученный профиль: жанры с весами, аффинити источников, счётчик сигналов. */
@@ -144,26 +163,20 @@ internal fun synthesizeImplicitNegatives(
     explicitSignals: List<DiscoverySignal>,
     currentSuggestions: List<tachiyomi.domain.discovery.model.DiscoverySuggestion>,
     mediaType: DiscoveryMediaType,
+    profileGenres: List<String> = emptyList(),
 ): List<DiscoverySignal> {
     val explicitTitles = explicitSignals.mapTo(HashSet()) { it.cleanTitle }
-    // cleanTitle → жанры из reason-CSV текущего кэша (TASTE-ряд; прочие — без жанров).
+    // cleanTitle → достоверные жанры текущего кэша (только известные genres).
     val genresByTitle = currentSuggestions
-        .filter { it.rowType == tachiyomi.domain.discovery.model.DiscoveryRowType.TASTE }
-        .associate { item ->
-            item.cleanTitle to (
-                item.reason
-                    ?.splitToSequence(",")
-                    ?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }
-                    ?.toList()
-                    .orEmpty()
-                )
-        }
+        .filter { it.genres.isNotEmpty() }
+        .associate { item -> item.cleanTitle to item.genres }
     return shownWithCount
         .filter { (cleanTitle, _, count) ->
             count >= SHOWN_IGNORED_MIN_SHOWS && cleanTitle !in explicitTitles
         }
         .mapNotNull { (cleanTitle, _, _) ->
             val genres = genresByTitle[cleanTitle].orEmpty()
+                .filterNot { g -> profileGenres.any { p -> GenreMatcher.matches(p, g) } }
             if (genres.isEmpty()) return@mapNotNull null
             DiscoverySignal(
                 mediaType = mediaType,

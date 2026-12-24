@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,10 +30,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -78,7 +81,10 @@ import eu.kanade.tachiyomi.ui.browse.novel.source.browse.BrowseNovelSourceScreen
 import eu.kanade.tachiyomi.ui.browse.novel.source.globalsearch.GlobalNovelSearchScreen
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryDirectOpenResolver
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryFeedScreen
+import eu.kanade.tachiyomi.ui.discovery.DiscoveryHeroCollageSkeleton
+import eu.kanade.tachiyomi.ui.discovery.DiscoveryHeroStageSkeleton
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryPreviewSheet
+import eu.kanade.tachiyomi.ui.discovery.HybridDiscoveryStripSkeleton
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.entries.novel.NovelScreen
@@ -88,7 +94,9 @@ import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderScreen
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tachiyomi.domain.discovery.model.DiscoveryMediaType
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -97,6 +105,36 @@ import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import tachiyomi.core.common.i18n.stringResource as contextStringResource
+
+/**
+ * Показывает разовые уведомления Home Hub: модели эмитят типизированные эффекты
+ * ([BaseHomeHubScreenModel.effects]) вместо прямого Toast, потому что пайплайны подборки
+ * работают на Dispatchers.IO, а Toast требует Looper на вызывающем потоке.
+ */
+@Composable
+private fun HomeHubEffects(screenModel: BaseHomeHubScreenModel) {
+    val context = LocalContext.current
+    val poolLimitedMessage = stringResource(AYMR.strings.for_you_limited_pool)
+    val refreshFailedMessage = stringResource(AYMR.strings.for_you_refresh_failed)
+    LaunchedEffect(screenModel) {
+        screenModel.effects.collect { effect ->
+            when (effect) {
+                HomeHubEffect.DiscoveryPoolLimited -> context.toast(poolLimitedMessage)
+            }
+        }
+    }
+    LaunchedEffect(screenModel) {
+        val discoveryPreferences = Injekt.get<eu.kanade.domain.discovery.service.DiscoveryPreferences>()
+        screenModel.discoveryRefreshFailures.collect { pending ->
+            pending.forEach { (mediaType, requestId) ->
+                if (discoveryPreferences.claimManualRefreshFailure(mediaType, requestId)) {
+                    context.toast(refreshFailedMessage)
+                }
+                screenModel.acknowledgeDiscoveryRefreshFailure(mediaType, requestId)
+            }
+        }
+    }
+}
 
 @Composable
 internal fun AnimeHomeHub(
@@ -109,12 +147,14 @@ internal fun AnimeHomeHub(
     onUndoHidden: () -> Unit = {},
     onDiscoveryLongClick: ((HomeHubDiscoveryItem) -> Unit)? = null,
     onDiscoveryBlacklistTag: ((HomeHubDiscoveryItem, String, Int) -> Unit)? = null,
+    onDiscoveryItemFocused: ((HomeHubDiscoveryItem) -> Unit)? = null,
     activeSection: HomeHubSection,
     scrollResetToken: Int,
     onScrollSignal: (HomeHubSection, Float, Boolean) -> Unit,
     providedScreenModel: HomeHubScreenModel? = null,
 ) {
     val screenModel = providedScreenModel ?: HomeHubTab.rememberScreenModel { HomeHubScreenModel() }
+    HomeHubEffects(screenModel)
     val state by screenModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.currentOrThrow
     val context = LocalContext.current
@@ -128,13 +168,13 @@ internal fun AnimeHomeHub(
         }
     }
 
+    val isAnimeActive = activeSection == HomeHubSection.Anime
+    val currentIsAnimeActive by rememberUpdatedState(isAnimeActive)
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, activeSection) {
+    DisposableEffect(lifecycleOwner, screenModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (activeSection == HomeHubSection.Anime) {
-                    screenModel.onScreenReentry()
-                }
+            if (event == Lifecycle.Event.ON_RESUME && currentIsAnimeActive) {
+                screenModel.onScreenReentry()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -143,32 +183,24 @@ internal fun AnimeHomeHub(
         }
     }
 
-    var isFirstComposition by remember { mutableStateOf(true) }
-    LaunchedEffect(activeSection, tabNavigator.current) {
-        if (activeSection == HomeHubSection.Anime && tabNavigator.current is HomeHubTab) {
-            if (isFirstComposition) {
-                isFirstComposition = false
-            } else {
-                screenModel.onScreenReentry()
-            }
-        }
+    var lastSourceId by remember(screenModel) {
+        mutableLongStateOf(screenModel.getLastUsedAnimeSourceId())
     }
-
-    var lastSourceId by remember(activeSection) {
-        mutableLongStateOf(
-            if (activeSection == HomeHubSection.Anime) screenModel.getLastUsedAnimeSourceId() else -1L,
-        )
+    var lastSourceName by remember(screenModel) {
+        mutableStateOf<String?>(null)
     }
-    var lastSourceName by remember(activeSection) {
-        mutableStateOf<String?>(
-            if (activeSection ==
-                HomeHubSection.Anime
-            ) {
-                screenModel.getLastUsedAnimeSourceName()
+    LaunchedEffect(isAnimeActive, screenModel, state.availableSources) {
+        if (isAnimeActive) {
+            val latestId = withContext(Dispatchers.IO) { screenModel.getLastUsedAnimeSourceId() }
+            val fromAvailable = state.availableSources.firstOrNull { it.id == latestId }?.name
+            val latestName = fromAvailable ?: if (latestId != -1L) {
+                withContext(Dispatchers.IO) { screenModel.getLastUsedAnimeSourceName() }
             } else {
                 null
-            },
-        )
+            }
+            if (lastSourceId != latestId) lastSourceId = latestId
+            if (lastSourceName != latestName) lastSourceName = latestName
+        }
     }
     val availableSources = state.availableSources
 
@@ -225,6 +257,9 @@ internal fun AnimeHomeHub(
         onLibraryClick = { tabNavigator.current = AnimeLibraryTab },
         onForYouMoreClick = { navigator.push(DiscoveryFeedScreen(DiscoveryMediaType.ANIME.key)) },
         onDiscoveryRefreshClick = { screenModel.rotateOrRefreshDiscovery() },
+        onDiscoveryItemFocused = onDiscoveryItemFocused ?: { screenModel.markDiscoveryItemShown(it) },
+        onDiscoveryLikeClick = { screenModel.likeDiscoveryItem(it) },
+        onDiscoveryMarkConsumed = { screenModel.markDiscoveryItemConsumed(it) },
         onDiscoveryItemClick = { item ->
             scope.launch {
                 val suggestionItem = item.toSuggestionItem()
@@ -245,12 +280,14 @@ internal fun MangaHomeHub(
     onUndoHidden: () -> Unit = {},
     onDiscoveryLongClick: ((HomeHubDiscoveryItem) -> Unit)? = null,
     onDiscoveryBlacklistTag: ((HomeHubDiscoveryItem, String, Int) -> Unit)? = null,
+    onDiscoveryItemFocused: ((HomeHubDiscoveryItem) -> Unit)? = null,
     activeSection: HomeHubSection,
     scrollResetToken: Int,
     onScrollSignal: (HomeHubSection, Float, Boolean) -> Unit,
     providedScreenModel: MangaHomeHubScreenModel? = null,
 ) {
     val screenModel = providedScreenModel ?: HomeHubTab.rememberScreenModel { MangaHomeHubScreenModel() }
+    HomeHubEffects(screenModel)
     val state by screenModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.currentOrThrow
     val context = LocalContext.current
@@ -264,13 +301,13 @@ internal fun MangaHomeHub(
         }
     }
 
+    val isMangaActive = activeSection == HomeHubSection.Manga
+    val currentIsMangaActive by rememberUpdatedState(isMangaActive)
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, activeSection) {
+    DisposableEffect(lifecycleOwner, screenModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (activeSection == HomeHubSection.Manga) {
-                    screenModel.onScreenReentry()
-                }
+            if (event == Lifecycle.Event.ON_RESUME && currentIsMangaActive) {
+                screenModel.onScreenReentry()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -280,8 +317,8 @@ internal fun MangaHomeHub(
     }
 
     var isFirstComposition by remember { mutableStateOf(true) }
-    LaunchedEffect(activeSection, tabNavigator.current) {
-        if (activeSection == HomeHubSection.Manga && tabNavigator.current is HomeHubTab) {
+    LaunchedEffect(isMangaActive, tabNavigator.current) {
+        if (isMangaActive && tabNavigator.current is HomeHubTab) {
             if (isFirstComposition) {
                 isFirstComposition = false
             } else {
@@ -290,21 +327,24 @@ internal fun MangaHomeHub(
         }
     }
 
-    var lastSourceId by remember(activeSection) {
-        mutableLongStateOf(
-            if (activeSection == HomeHubSection.Manga) screenModel.getLastUsedMangaSourceId() else -1L,
-        )
+    var lastSourceId by remember(screenModel) {
+        mutableLongStateOf(screenModel.getLastUsedMangaSourceId())
     }
-    var lastSourceName by remember(activeSection) {
-        mutableStateOf<String?>(
-            if (activeSection ==
-                HomeHubSection.Manga
-            ) {
-                screenModel.getLastUsedMangaSourceName()
+    var lastSourceName by remember(screenModel) {
+        mutableStateOf<String?>(null)
+    }
+    LaunchedEffect(isMangaActive, screenModel, state.availableSources) {
+        if (isMangaActive) {
+            val latestId = withContext(Dispatchers.IO) { screenModel.getLastUsedMangaSourceId() }
+            val fromAvailable = state.availableSources.firstOrNull { it.id == latestId }?.name
+            val latestName = fromAvailable ?: if (latestId != -1L) {
+                withContext(Dispatchers.IO) { screenModel.getLastUsedMangaSourceName() }
             } else {
                 null
-            },
-        )
+            }
+            if (lastSourceId != latestId) lastSourceId = latestId
+            if (lastSourceName != latestName) lastSourceName = latestName
+        }
     }
     val availableSources = state.availableSources
 
@@ -364,6 +404,9 @@ internal fun MangaHomeHub(
         },
         onForYouMoreClick = { navigator.push(DiscoveryFeedScreen(DiscoveryMediaType.MANGA.key)) },
         onDiscoveryRefreshClick = { screenModel.rotateOrRefreshDiscovery() },
+        onDiscoveryItemFocused = onDiscoveryItemFocused ?: { screenModel.markDiscoveryItemShown(it) },
+        onDiscoveryLikeClick = { screenModel.likeDiscoveryItem(it) },
+        onDiscoveryMarkConsumed = { screenModel.markDiscoveryItemConsumed(it) },
         onDiscoveryItemClick = { item ->
             scope.launch {
                 val suggestionItem = item.toSuggestionItem()
@@ -384,12 +427,14 @@ internal fun NovelHomeHub(
     onUndoHidden: () -> Unit = {},
     onDiscoveryLongClick: ((HomeHubDiscoveryItem) -> Unit)? = null,
     onDiscoveryBlacklistTag: ((HomeHubDiscoveryItem, String, Int) -> Unit)? = null,
+    onDiscoveryItemFocused: ((HomeHubDiscoveryItem) -> Unit)? = null,
     activeSection: HomeHubSection,
     scrollResetToken: Int,
     onScrollSignal: (HomeHubSection, Float, Boolean) -> Unit,
     providedScreenModel: NovelHomeHubScreenModel? = null,
 ) {
     val screenModel = providedScreenModel ?: HomeHubTab.rememberScreenModel { NovelHomeHubScreenModel() }
+    HomeHubEffects(screenModel)
     val state by screenModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.currentOrThrow
     val tabNavigator = LocalTabNavigator.current
@@ -402,13 +447,13 @@ internal fun NovelHomeHub(
         }
     }
 
+    val isNovelActive = activeSection == HomeHubSection.Novel
+    val currentIsNovelActive by rememberUpdatedState(isNovelActive)
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, activeSection) {
+    DisposableEffect(lifecycleOwner, screenModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (activeSection == HomeHubSection.Novel) {
-                    screenModel.onScreenReentry()
-                }
+            if (event == Lifecycle.Event.ON_RESUME && currentIsNovelActive) {
+                screenModel.onScreenReentry()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -418,8 +463,8 @@ internal fun NovelHomeHub(
     }
 
     var isFirstComposition by remember { mutableStateOf(true) }
-    LaunchedEffect(activeSection, tabNavigator.current) {
-        if (activeSection == HomeHubSection.Novel && tabNavigator.current is HomeHubTab) {
+    LaunchedEffect(isNovelActive, tabNavigator.current) {
+        if (isNovelActive && tabNavigator.current is HomeHubTab) {
             if (isFirstComposition) {
                 isFirstComposition = false
             } else {
@@ -428,21 +473,24 @@ internal fun NovelHomeHub(
         }
     }
 
-    var lastSourceId by remember(activeSection) {
-        mutableLongStateOf(
-            if (activeSection == HomeHubSection.Novel) screenModel.getLastUsedNovelSourceId() else -1L,
-        )
+    var lastSourceId by remember(screenModel) {
+        mutableLongStateOf(screenModel.getLastUsedNovelSourceId())
     }
-    var lastSourceName by remember(activeSection) {
-        mutableStateOf<String?>(
-            if (activeSection ==
-                HomeHubSection.Novel
-            ) {
-                screenModel.getLastUsedNovelSourceName()
+    var lastSourceName by remember(screenModel) {
+        mutableStateOf<String?>(null)
+    }
+    LaunchedEffect(isNovelActive, screenModel, state.availableSources) {
+        if (isNovelActive) {
+            val latestId = withContext(Dispatchers.IO) { screenModel.getLastUsedNovelSourceId() }
+            val fromAvailable = state.availableSources.firstOrNull { it.id == latestId }?.name
+            val latestName = fromAvailable ?: if (latestId != -1L) {
+                withContext(Dispatchers.IO) { screenModel.getLastUsedNovelSourceName() }
             } else {
                 null
-            },
-        )
+            }
+            if (lastSourceId != latestId) lastSourceId = latestId
+            if (lastSourceName != latestName) lastSourceName = latestName
+        }
     }
     val availableSources = state.availableSources
 
@@ -506,6 +554,9 @@ internal fun NovelHomeHub(
         },
         onForYouMoreClick = { navigator.push(DiscoveryFeedScreen(DiscoveryMediaType.NOVEL.key)) },
         onDiscoveryRefreshClick = { screenModel.rotateOrRefreshDiscovery() },
+        onDiscoveryItemFocused = onDiscoveryItemFocused ?: { screenModel.markDiscoveryItemShown(it) },
+        onDiscoveryLikeClick = { screenModel.likeDiscoveryItem(it) },
+        onDiscoveryMarkConsumed = { screenModel.markDiscoveryItemConsumed(it) },
         onDiscoveryItemClick = { item ->
             scope.launch {
                 val suggestionItem = item.toSuggestionItem()
@@ -545,6 +596,9 @@ private fun HomeHubScreen(
     onLibraryClick: () -> Unit,
     onForYouMoreClick: () -> Unit,
     onDiscoveryRefreshClick: (() -> Unit)? = null,
+    onDiscoveryItemFocused: (HomeHubDiscoveryItem) -> Unit = {},
+    onDiscoveryLikeClick: ((HomeHubDiscoveryItem) -> Unit)? = null,
+    onDiscoveryMarkConsumed: ((HomeHubDiscoveryItem) -> Unit)? = null,
     onDiscoveryItemClick: (HomeHubDiscoveryItem) -> Unit,
     // Direct open тизера: пушит экран тайтла своего медиатипа (fromSource = true).
     openDirectEntry: ((Long) -> Unit)? = null,
@@ -571,9 +625,21 @@ private fun HomeHubScreen(
 
     // Home hub should open from the top after app relaunch; avoid saveable scroll restoration.
     val listState = remember(section) { LazyListState() }
+    var lastHandledResetToken by remember(section) { mutableIntStateOf(scrollResetToken) }
     LaunchedEffect(section, activeSection, scrollResetToken) {
-        if (section == activeSection) {
+        if (
+            shouldResetHomeHubListPosition(
+                scrollResetToken = scrollResetToken,
+                lastHandledToken = lastHandledResetToken,
+                isSectionActive = section == activeSection,
+                firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
+            )
+        ) {
             listState.scrollToItem(0)
+        }
+        if (section == activeSection && scrollResetToken > lastHandledResetToken) {
+            lastHandledResetToken = scrollResetToken
         }
     }
     val nestedScrollConnection = remember(section, activeSection, listState) {
@@ -608,6 +674,30 @@ private fun HomeHubScreen(
     var openingTeaser by remember { mutableStateOf<HomeHubDiscoveryItem?>(null) }
     val trendingSource = remember { CompositeTrendingSource() }
     val directOpenResolver = remember { DiscoveryDirectOpenResolver() }
+
+    val isSectionActive = section == activeSection
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    val exposureTracker = remember(section) {
+        HomeDiscoveryExposureTracker(scope = scope, onExposure = onDiscoveryItemFocused)
+    }
+    LaunchedEffect(isSectionActive, isResumed) {
+        if (!isSectionActive || !isResumed) {
+            exposureTracker.onPauseOrInactive()
+        }
+    }
 
     // Direct open для Home-тизеров: plugin-bound карточка открывает экран тайтла
     // напрямую (materialize по sourceId/sourceUrl); неполная привязка, неустановленный
@@ -672,6 +762,17 @@ private fun HomeHubScreen(
         discoveryEnabled = state.discoveryEnabled,
         discoveryCount = heroFeedItems.size,
     )
+    // Auto keeps the discovery slot only after discovery produced content once:
+    // on a cold start the Continue hero must stay. Explicit discovery modes keep
+    // their slot regardless of the current count.
+    val hasPreviousDiscoveryContent = state.discoveryLastUpdated != null ||
+        filteredContent.discoveryPool.isNotEmpty()
+    val keepDiscoveryHeroSlot = shouldKeepDiscoveryHeroSlot(
+        preferredMode = heroMode,
+        discoveryEnabled = state.discoveryEnabled,
+        isFiltering = isFiltering,
+        hasPreviousDiscoveryContent = hasPreviousDiscoveryContent,
+    )
     // Коллаж и гибрид уже отображают «Для тебя» в слоте героя; для них нижний дублирующий ряд не нужен.
     val forYouItems = resolveForYouItems(
         heroPresentation = heroPresentation,
@@ -681,8 +782,13 @@ private fun HomeHubScreen(
     // В Collage/Stage hero-слот занят «Для тебя»: возвращаем последний прочитанный
     // тайтл первым элементом ряда «Недавно просмотренные» (без визуального выделения —
     // пользователь и так знает, что читал последним).
-    val historyItems = remember(history, hero, heroPresentation, section) {
-        prependLastReadHero(hero, history, heroPresentation, section)
+    val historyItems = remember(history, hero, heroPresentation, section, keepDiscoveryHeroSlot) {
+        val historyPresentation = if (keepDiscoveryHeroSlot && heroPresentation == HomeHeroMode.Continue) {
+            HomeHeroMode.Stage
+        } else {
+            heroPresentation
+        }
+        prependLastReadHero(hero, history, historyPresentation, section)
     }
     // Считается после historyItems: scroll-эвристика обязана видеть ряд вместе
     // с возвращённым последним прочитанным (иначе расхождение с рендером).
@@ -691,6 +797,7 @@ private fun HomeHubScreen(
         historyCount = historyItems.size,
         recommendationCount = recommendations.size,
         discoveryCount = heroFeedItems.size,
+        discoveryEnabled = state.discoveryEnabled,
     )
 
     Box(Modifier.fillMaxSize()) {
@@ -707,7 +814,7 @@ private fun HomeHubScreen(
                     WelcomeSection(onBrowseClick = onBrowseClick, onExtensionClick = onExtensionClick)
                 }
                 // Онбординг не должен лишать discovery: тизер под приветственным блоком.
-                if (discovery.isNotEmpty()) {
+                if (shouldShowForYouSection(state.discoveryEnabled)) {
                     item(key = "for_you_welcome", contentType = "home_hub_for_you") {
                         ForYouSection(
                             items = discovery,
@@ -715,12 +822,27 @@ private fun HomeHubScreen(
                             onMoreClick = onForYouMoreClick,
                             onItemClick = { openTeaser(it) },
                             onLongClick = { longPressItem = it },
+                            isRefreshing = state.isDiscoveryRefreshing,
+                            onRefreshClick = onDiscoveryRefreshClick,
+                            tracker = exposureTracker,
+                            isSectionActive = isSectionActive,
+                            isResumed = isResumed,
+                            poolSize = state.discoveryPool.size,
+                            failedSourceCount = state.discoveryFailedSourceCount,
+                            emptyState = resolveForYouEmptyState(
+                                discoveryEnabled = state.discoveryEnabled,
+                                isRefreshing = state.isDiscoveryRefreshing,
+                                hasItems = discovery.isNotEmpty(),
+                                lastUpdatedAt = state.discoveryLastUpdated,
+                                isFailed = state.isDiscoveryFailed,
+                                isLoading = state.isDiscoveryLoading,
+                            ),
                         )
                     }
                 }
             } else {
                 if (
-                    shouldRenderHomeHubHeroSlot(
+                    keepDiscoveryHeroSlot || shouldRenderHomeHubHeroSlot(
                         heroPresentation = heroPresentation,
                         hasHero = hero != null,
                         reserveHeroSlot = reserveHeroSlot,
@@ -729,6 +851,79 @@ private fun HomeHubScreen(
                 ) {
                     item(key = "hero", contentType = "home_hub_hero") {
                         when {
+                            keepDiscoveryHeroSlot && heroPresentation == HomeHeroMode.Continue -> {
+                                val heroEmptyState = resolveForYouEmptyState(
+                                    discoveryEnabled = state.discoveryEnabled,
+                                    isRefreshing = state.isDiscoveryRefreshing,
+                                    hasItems = heroFeedItems.isNotEmpty(),
+                                    lastUpdatedAt = state.discoveryLastUpdated,
+                                    isFailed = state.isDiscoveryFailed,
+                                    isLoading = state.isDiscoveryLoading,
+                                )
+                                val skeletonStyle = if (
+                                    heroFeedItems.isEmpty() && heroEmptyState == ForYouEmptyState.REFRESHING
+                                ) {
+                                    resolveDiscoveryHeroSkeletonStyle(
+                                        preferredMode = heroMode,
+                                        discoveryEnabled = state.discoveryEnabled,
+                                        isFiltering = isFiltering,
+                                        keepDiscoveryHeroSlot = keepDiscoveryHeroSlot,
+                                    )
+                                } else {
+                                    null
+                                }
+                                when (skeletonStyle) {
+                                    DiscoveryHeroSkeletonStyle.STAGE -> DiscoveryHeroStageSkeleton(
+                                        onMoreClick = onForYouMoreClick,
+                                    )
+                                    DiscoveryHeroSkeletonStyle.COLLAGE -> DiscoveryHeroCollageSkeleton(
+                                        onMoreClick = onForYouMoreClick,
+                                    )
+                                    DiscoveryHeroSkeletonStyle.HYBRID -> if (hero != null) {
+                                        Column {
+                                            HeroSection(
+                                                hero = hero,
+                                                section = section,
+                                                ctaMode = heroCtaMode,
+                                                compact = true,
+                                                onPlayClick = onPlayHero,
+                                                onEntryClick = { onEntryClick(hero.entryId) },
+                                            )
+                                            HybridDiscoveryStripSkeleton(
+                                                onMoreClick = onForYouMoreClick,
+                                                isRefreshing = state.isDiscoveryRefreshing,
+                                                onRefreshClick = onDiscoveryRefreshClick,
+                                            )
+                                        }
+                                    } else {
+                                        HybridDiscoveryStripSkeleton(
+                                            onMoreClick = onForYouMoreClick,
+                                            isRefreshing = state.isDiscoveryRefreshing,
+                                            onRefreshClick = onDiscoveryRefreshClick,
+                                        )
+                                    }
+                                    DiscoveryHeroSkeletonStyle.TEASER_ROW, null -> Box(
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        ForYouSection(
+                                            items = heroFeedItems,
+                                            coverMediaType = section.toDiscoveryMediaType(),
+                                            onMoreClick = onForYouMoreClick,
+                                            onItemClick = { openTeaser(it) },
+                                            onLongClick = { longPressItem = it },
+                                            isRefreshing = state.isDiscoveryRefreshing,
+                                            onRefreshClick = onDiscoveryRefreshClick,
+                                            tracker = exposureTracker,
+                                            isSectionActive = isSectionActive,
+                                            isResumed = isResumed,
+                                            poolSize = state.discoveryPool.size,
+                                            failedSourceCount = state.discoveryFailedSourceCount,
+                                            emptyState = heroEmptyState,
+                                        )
+                                    }
+                                }
+                            }
                             // Ветка stage идёт первой: при наличии hero она обязана перебивать HeroSection,
                             // иначе режим не отрисуется никогда.
                             heroPresentation == HomeHeroMode.Stage -> DiscoveryHeroStage(
@@ -737,6 +932,10 @@ private fun HomeHubScreen(
                                 onMoreClick = onForYouMoreClick,
                                 onItemClick = { openTeaser(it) },
                                 onLongClick = { longPressItem = it },
+                                isSectionActive = isSectionActive,
+                                onItemFocused = { item ->
+                                    exposureTracker.recordStageFocus(item, isSectionActive, isResumed)
+                                },
                             )
                             heroPresentation == HomeHeroMode.Collage -> DiscoveryHeroCollage(
                                 items = heroFeedItems,
@@ -744,6 +943,9 @@ private fun HomeHubScreen(
                                 onMoreClick = onForYouMoreClick,
                                 onItemClick = { openTeaser(it) },
                                 onLongClick = { longPressItem = it },
+                                onItemFocused = { item ->
+                                    exposureTracker.recordStageFocus(item, isSectionActive, isResumed)
+                                },
                             )
                             heroPresentation == HomeHeroMode.Hybrid && hero != null -> Column {
                                 HeroSection(
@@ -762,8 +964,23 @@ private fun HomeHubScreen(
                                     onLongClick = { longPressItem = it },
                                     isRefreshing = state.isDiscoveryRefreshing,
                                     onRefreshClick = onDiscoveryRefreshClick,
+                                    tracker = exposureTracker,
+                                    isSectionActive = isSectionActive,
+                                    isResumed = isResumed,
                                 )
                             }
+                            heroPresentation == HomeHeroMode.Hybrid && hero == null -> HybridDiscoveryStrip(
+                                items = discovery,
+                                coverMediaType = section.toDiscoveryMediaType(),
+                                onMoreClick = onForYouMoreClick,
+                                onItemClick = { openTeaser(it) },
+                                onLongClick = { longPressItem = it },
+                                isRefreshing = state.isDiscoveryRefreshing,
+                                onRefreshClick = onDiscoveryRefreshClick,
+                                tracker = exposureTracker,
+                                isSectionActive = isSectionActive,
+                                isResumed = isResumed,
+                            )
                             hero != null -> HeroSection(
                                 hero = hero,
                                 section = section,
@@ -801,7 +1018,7 @@ private fun HomeHubScreen(
                 }
 
                 if (
-                    shouldShowForYouSection(state.discoveryEnabled) &&
+                    shouldShowForYouSection(state.discoveryEnabled) && !keepDiscoveryHeroSlot &&
                     heroPresentation != HomeHeroMode.Collage &&
                     heroPresentation != HomeHeroMode.Stage &&
                     (forYouItems.isNotEmpty() || discovery.isEmpty())
@@ -815,6 +1032,19 @@ private fun HomeHubScreen(
                             onLongClick = { longPressItem = it },
                             isRefreshing = state.isDiscoveryRefreshing,
                             onRefreshClick = onDiscoveryRefreshClick,
+                            tracker = exposureTracker,
+                            isSectionActive = isSectionActive,
+                            isResumed = isResumed,
+                            poolSize = state.discoveryPool.size,
+                            failedSourceCount = state.discoveryFailedSourceCount,
+                            emptyState = resolveForYouEmptyState(
+                                discoveryEnabled = state.discoveryEnabled,
+                                isRefreshing = state.isDiscoveryRefreshing,
+                                hasItems = forYouItems.isNotEmpty(),
+                                lastUpdatedAt = state.discoveryLastUpdated,
+                                isFailed = state.isDiscoveryFailed,
+                                isLoading = state.isDiscoveryLoading,
+                            ),
                         )
                     }
                 }
@@ -874,7 +1104,7 @@ private fun HomeHubScreen(
                     previewItem = null
                     scope.launch {
                         val adder = DiscoveryLibraryAdder()
-                        val added = adder.addFromProvider(item.mediaType, item.title, item.provider)
+                        val added = adder.add(item.toDiscoverySuggestion())
                         if (added) {
                             context.toast(
                                 context.contextStringResource(AYMR.strings.for_you_added_snackbar, item.title),
@@ -901,7 +1131,7 @@ private fun HomeHubScreen(
         longPressItem?.let { lpItem ->
             DiscoveryHideOptionsSheet(
                 itemTitle = lpItem.title,
-                tag = firstBlacklistTag(lpItem.rowType, lpItem.reasonPayload),
+                tag = firstBlacklistTag(lpItem.genres, lpItem.rowType, lpItem.reasonPayload),
                 onHide = {
                     longPressItem = null
                     onDiscoveryLongClick?.invoke(lpItem)
@@ -913,13 +1143,17 @@ private fun HomeHubScreen(
                 onDismiss = { longPressItem = null },
                 onMoreLikeThis = {
                     longPressItem = null
-                    // Taste Engine: явный лайк — сильный позитивный сигнал.
-                    scope.launch {
-                        eu.kanade.tachiyomi.data.discovery.TasteSignalRecorder.record(
-                            tasteRepository,
-                            lpItem.toDiscoverySuggestion(),
-                            tachiyomi.domain.discovery.model.DiscoverySignalType.LIKE,
-                        )
+                    // Taste Engine: явный лайк — сильный позитивный сигнал + локальная замена карточки в тизере.
+                    if (onDiscoveryLikeClick != null) {
+                        onDiscoveryLikeClick.invoke(lpItem)
+                    } else {
+                        scope.launch {
+                            eu.kanade.tachiyomi.data.discovery.TasteSignalRecorder.record(
+                                tasteRepository,
+                                lpItem.toDiscoverySuggestion(),
+                                tachiyomi.domain.discovery.model.DiscoverySignalType.LIKE,
+                            )
+                        }
                     }
                     context.toast(
                         context.contextStringResource(AYMR.strings.for_you_more_like_this_toast),
@@ -927,13 +1161,18 @@ private fun HomeHubScreen(
                 },
                 onMarkConsumed = {
                     longPressItem = null
-                    // Taste Engine: «просмотрено» — нейтральное исключение (вкус не трогает).
-                    scope.launch {
-                        eu.kanade.tachiyomi.data.discovery.TasteSignalRecorder.record(
-                            tasteRepository,
-                            lpItem.toDiscoverySuggestion(),
-                            tachiyomi.domain.discovery.model.DiscoverySignalType.CONSUMED,
-                        )
+                    // Taste Engine: «просмотрено» — мгновенное удаление карточки + фоновое исключение.
+                    if (onDiscoveryMarkConsumed != null) {
+                        onDiscoveryMarkConsumed.invoke(lpItem)
+                    } else {
+                        scope.launch {
+                            eu.kanade.tachiyomi.data.discovery.TasteSignalRecorder.record(
+                                tasteRepository,
+                                lpItem.toDiscoverySuggestion(),
+                                tachiyomi.domain.discovery.model.DiscoverySignalType.CONSUMED,
+                                altKeyEnrichmentScope = scope,
+                            )
+                        }
                     }
                     context.toast(
                         context.contextStringResource(AYMR.strings.for_you_mark_consumed_toast),
@@ -1075,7 +1314,12 @@ internal fun shouldRenderHomeHubHeroSlot(
     reserveHeroSlot: Boolean,
     hasDiscovery: Boolean,
 ): Boolean {
-    if ((heroPresentation == HomeHeroMode.Collage || heroPresentation == HomeHeroMode.Stage) && hasDiscovery) {
+    if ((
+            heroPresentation == HomeHeroMode.Collage || heroPresentation == HomeHeroMode.Stage ||
+                heroPresentation == HomeHeroMode.Hybrid
+            ) &&
+        hasDiscovery
+    ) {
         return true
     }
     return hasHero || reserveHeroSlot
@@ -1099,10 +1343,11 @@ internal fun shouldEnableHomeHubScroll(
     historyCount: Int,
     recommendationCount: Int,
     discoveryCount: Int = 0,
+    discoveryEnabled: Boolean = false,
 ): Boolean {
-    // Под Welcome-блоком скролл нужен, если есть discovery-контент (тизер под онбордингом).
-    if (showWelcome) return discoveryCount > 0
-    return historyCount > 0 || recommendationCount > 0 || discoveryCount > 0
+    // Под Welcome-блоком скролл нужен, если есть discovery-контент (тизер или empty card с действием).
+    if (showWelcome) return discoveryCount > 0 || discoveryEnabled
+    return historyCount > 0 || recommendationCount > 0 || discoveryCount > 0 || discoveryEnabled
 }
 
 internal fun resolveForYouItems(

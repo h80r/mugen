@@ -272,7 +272,8 @@ class BrowseAnimeSourceScreenModel(
     // BRM-8: was subscribing to the WHOLE library and filtering in memory (manga etalon) -
     // source-scoped interactor instead.
     val favoriteAnimeUrls = getAnimeFavorites.subscribe(sourceId)
-        .map { favorites -> favorites.map { it.url }.toSet() }
+        .map { favorites -> favorites.mapTo(HashSet(favorites.size)) { it.url } }
+        .distinctUntilChanged()
         .stateIn(screenModelScope, SharingStarted.Lazily, emptySet())
 
     /**
@@ -281,7 +282,13 @@ class BrowseAnimeSourceScreenModel(
     val animePagerFlowFlow = state.map { it.listing }
         .distinctUntilChanged()
         .map { listing ->
-            Pager(PagingConfig(pageSize = 25)) {
+            Pager(
+                PagingConfig(
+                    pageSize = 25,
+                    initialLoadSize = 25,
+                    prefetchDistance = 6,
+                ),
+            ) {
                 getRemoteAnime.subscribe(sourceId, listing.query ?: "", listing.filters)
             }.flow
                 .cachedIn(ioCoroutineScope)
@@ -299,8 +306,11 @@ class BrowseAnimeSourceScreenModel(
                     // BRA-4 (РЕШ-10 port): the pref was snapshotted once in the constructor -
                     // toggling the setting did not affect the open browse screen. Read it live
                     // per emission (manga etalon).
-                    val hideLibraryItems = sourcePreferences.hideInAnimeLibraryItems().get()
-                    pagingData.filter { !hideLibraryItems || !it.favorite }
+                    if (sourcePreferences.hideInAnimeLibraryItems().get()) {
+                        pagingData.filter { !it.favorite }
+                    } else {
+                        pagingData
+                    }
                 }
                 .cachedIn(ioCoroutineScope)
         }
@@ -372,6 +382,16 @@ class BrowseAnimeSourceScreenModel(
                 toolbarQuery = query ?: input.query,
             )
         }
+    }
+
+    private var initialGenreSearchPerformed = false
+
+    fun initGenreSearch(genre: String?, genres: List<String>?) {
+        if (initialGenreSearchPerformed) return
+        if (genre == null && genres.isNullOrEmpty()) return
+        initialGenreSearchPerformed = true
+        genre?.let { searchGenre(it) }
+        genres?.let { searchGenres(it) }
     }
 
     fun searchGenre(genreName: String) {

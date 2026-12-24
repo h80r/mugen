@@ -53,6 +53,7 @@ import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.toMangaUpdate
 import tachiyomi.domain.items.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.series.manga.interactor.RemoveMangaFromSeries
 import tachiyomi.domain.source.interactor.DeleteSavedSearchById
 import tachiyomi.domain.source.interactor.GetSavedSearchById
 import tachiyomi.domain.source.interactor.GetSavedSearchBySourceId
@@ -91,6 +92,7 @@ class BrowseMangaSourceScreenModel(
     private val deleteSavedSearchById: DeleteSavedSearchById = Injekt.get(),
     private val filterSerializer: FilterSerializer = Injekt.get(),
     private val getMangaFavorites: GetMangaFavorites = Injekt.get(),
+    private val removeMangaFromSeries: RemoveMangaFromSeries = Injekt.get(),
 ) : StateScreenModel<BrowseMangaSourceScreenModel.State>(State(Listing.valueOf(listingQuery))) {
 
     var displayMode by sourcePreferences.sourceDisplayMode().asState(screenModelScope)
@@ -302,7 +304,8 @@ class BrowseMangaSourceScreenModel(
     // change anywhere (any source, read/unread, tracking) re-emitted into the open browse
     // screen. Source-scoped interactor instead (novel etalon :360-365).
     val favoriteMangaUrls = getMangaFavorites.subscribe(sourceId)
-        .map { favorites -> favorites.map { it.url }.toSet() }
+        .map { favorites -> favorites.mapTo(HashSet(favorites.size)) { it.url } }
+        .distinctUntilChanged()
         .stateIn(screenModelScope, SharingStarted.Lazily, emptySet())
 
     /**
@@ -311,7 +314,13 @@ class BrowseMangaSourceScreenModel(
     val mangaPagerFlowFlow = state.map { it.listing }
         .distinctUntilChanged()
         .map { listing ->
-            Pager(PagingConfig(pageSize = 25)) {
+            Pager(
+                PagingConfig(
+                    pageSize = 25,
+                    initialLoadSize = 25,
+                    prefetchDistance = 6,
+                ),
+            ) {
                 getRemoteManga.subscribe(sourceId, listing.query ?: "", listing.filters)
             }.flow
                 .cachedIn(ioCoroutineScope)
@@ -329,8 +338,11 @@ class BrowseMangaSourceScreenModel(
                     // РЕШ-10: the pref was snapshotted once in the constructor - toggling the
                     // setting did not affect the open browse screen until it was recreated.
                     // Read it live per emission (in-memory SharedPreferences read).
-                    val hideLibraryItems = sourcePreferences.hideInMangaLibraryItems().get()
-                    pagingData.filter { !hideLibraryItems || !it.favorite }
+                    if (sourcePreferences.hideInMangaLibraryItems().get()) {
+                        pagingData.filter { !it.favorite }
+                    } else {
+                        pagingData
+                    }
                 }
                 .cachedIn(ioCoroutineScope)
         }
@@ -415,6 +427,16 @@ class BrowseMangaSourceScreenModel(
                 toolbarQuery = query ?: input.query,
             )
         }
+    }
+
+    private var initialGenreSearchPerformed = false
+
+    fun initGenreSearch(genre: String?, genres: List<String>?) {
+        if (initialGenreSearchPerformed) return
+        if (genre == null && genres.isNullOrEmpty()) return
+        initialGenreSearchPerformed = true
+        genre?.let { searchGenre(it) }
+        genres?.let { searchGenres(it) }
     }
 
     fun searchGenre(genreName: String) {
@@ -530,6 +552,7 @@ class BrowseMangaSourceScreenModel(
 
             if (!new.favorite) {
                 new = new.removeCovers(coverCache)
+                removeMangaFromSeries.await(new.id)
             } else {
                 setMangaDefaultChapterFlags.await(manga)
                 addTracks.bindEnhancedTrackers(manga, source)

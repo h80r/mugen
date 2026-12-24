@@ -1,20 +1,54 @@
 package eu.kanade.tachiyomi.data.discovery
 
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.doubles.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import org.junit.Test
+import tachiyomi.domain.discovery.model.DiscoveryMediaType
 import tachiyomi.domain.discovery.model.DiscoveryRowType
+import tachiyomi.domain.discovery.model.DiscoverySuggestion
 
 class DiscoveryMixTest {
+    @Test
+    fun `seed fusion replaces the whole unknown binding and preserves overlap evidence`() {
+        val unknown = DiscoveryRowItem("Shared", "shared", "unknown.jpg", null, "A", "Native A", 1.0, 7L, "/unknown")
+        val known = unknown.copy(
+            coverUrl = "known.jpg",
+            provider = "Native B",
+            sourceId = 8L,
+            sourceUrl = "/known",
+            genres = listOf("Romance"),
+            seedTitle = "B",
+            score = 0.7,
+        )
+        val result = mergeSeedResults(listOf(listOf(unknown), listOf(known))).single()
+        result.sourceId shouldBe 8L
+        result.sourceUrl shouldBe "/known"
+        result.coverUrl shouldBe "known.jpg"
+        result.genres shouldBe listOf("Romance")
+        result.score shouldBe 1.5
+        result.seedTitle shouldBe "A, B"
+    }
+
+    @Test
+    fun `per seed fusion quota counts distinct titles rather than duplicate raw occurrences`() {
+        val shared = DiscoveryRowItem("Shared", "shared", null, null, "A", "AniList", 1.0, genres = listOf("Action"))
+        val tail = shared.copy(title = "Tail", cleanTitle = "tail")
+        mergeSeedResults(listOf(List(16) { shared } + tail)).map { it.title } shouldBe listOf("Shared", "Tail")
+    }
 
     private fun item(
         type: DiscoveryRowType,
         title: String,
         score: Double = 1.0,
         seed: String? = null,
-    ) = DiscoveryRowItem(title, title.lowercase(), null, null, seed, "p", score)
+        reason: String? = null,
+        genres: List<String> = emptyList(),
+    ) = DiscoveryRowItem(title, title.lowercase(), null, reason, seed, "p", score, genres = genres)
 
     @Test
     fun `interleave respects quotas round-robin`() {
@@ -32,13 +66,13 @@ class DiscoveryMixTest {
     }
 
     @Test
-    fun `default quotas sum to 30 items`() {
+    fun `default quotas sum to 60 items`() {
         val quotas = DiscoveryMixQuotas()
-        quotas.total shouldBe 30
-        quotas.similar shouldBe 10
-        quotas.taste shouldBe 8
-        quotas.fresh shouldBe 6
-        quotas.source shouldBe 6
+        quotas.total shouldBe 60
+        quotas.similar shouldBe 20
+        quotas.taste shouldBe 16
+        quotas.fresh shouldBe 12
+        quotas.source shouldBe 12
     }
 
     @Test
@@ -230,6 +264,49 @@ class DiscoveryMixTest {
     }
 
     @Test
+    fun `synonymous item genres contribute once to the taste score`() {
+        val profile = listOf("Экшен" to 2.0)
+
+        tasteScore(listOf("Action", "Экшен"), profile) shouldBe 2.0
+        matchedGenres(listOf("Action", "Экшен"), profile) shouldBe listOf("Экшен")
+    }
+
+    @Test
+    fun `known multilingual aliases score against the canonical taste profile`() {
+        val profile = listOf("Adventure" to 2.0)
+
+        tasteScore(listOf("Avventura"), profile) shouldBe 2.0
+        matchedGenres(listOf("Avventura"), profile) shouldBe listOf("Adventure")
+    }
+
+    @Test
+    fun `bilingual raw tags retain their taste score without synonym double counting`() {
+        tasteScore(listOf("Milf", "милфы"), listOf("Милфы" to 2.0)) shouldBe 2.0
+        tasteScore(listOf("Custom Tag"), listOf("Custom Tag" to 1.0)) shouldBe 1.0
+        tasteScore(listOf("Game System"), listOf("Game System" to 1.0)) shouldBe 1.0
+    }
+
+    @Test
+    fun `library metadata aliases share one weight and keep the original display spelling`() {
+        val now = 1_800_000_000_000L
+        val profile = buildTasteProfile(
+            listOf(
+                DiscoverySeedInput(
+                    entryId = 1L,
+                    title = "Action novel",
+                    genres = listOf("Экшен", "Action"),
+                    dateAdded = now,
+                ),
+            ),
+            nowMs = now,
+        )
+
+        profile.size shouldBe 1
+        tasteScore(listOf("Action"), profile) shouldBe 1.0
+        matchedGenres(listOf("Action"), profile) shouldBe listOf("Экшен")
+    }
+
+    @Test
     fun `taste matching works across russian profile and english item genres`() {
         val profile = listOf("Фэнтези" to 3.0, "Экшен" to 2.0)
         tasteScore(listOf("Fantasy", "Action", "Comedy"), profile) shouldBe 5.0
@@ -252,6 +329,35 @@ class DiscoveryMixTest {
             DiscoveryRowType.LIKE to "Solo Leveling",
             DiscoveryRowType.LIKE to "Unique Like",
         )
+    }
+
+    @Test
+    fun `dedupeCrossRow deduplicates items sharing same identityKey despite different cleanTitle`() {
+        val items = listOf(
+            dbSuggestion(DiscoveryRowType.LIKE, "Solo Leveling", identityKey = "anilist:105398"),
+            dbSuggestion(DiscoveryRowType.TREND, "Поднятие уровня в одиночку", identityKey = "anilist:105398"),
+        )
+        val out = dedupeCrossRow(items)
+        out.size shouldBe 1
+        out.first().title shouldBe "Solo Leveling"
+    }
+
+    @Test
+    fun `dedupeCrossRow deduplicates items matching trustedAliases`() {
+        val items = listOf(
+            dbSuggestion(
+                DiscoveryRowType.LIKE,
+                "Frieren",
+                trustedAliases = setOf("sousou no frieren", "frieren beyond journey s end"),
+            ),
+            dbSuggestion(
+                DiscoveryRowType.TASTE,
+                "Sousou no Frieren",
+            ),
+        )
+        val out = dedupeCrossRow(items)
+        out.size shouldBe 1
+        out.first().title shouldBe "Frieren"
     }
 
     @Test
@@ -287,11 +393,12 @@ class DiscoveryMixTest {
         val trend = (1..8).map { item(DiscoveryRowType.TREND, "T$it", 0.0) }
         val rows = mapOf(DiscoveryRowType.LIKE to like, DiscoveryRowType.TREND to trend)
 
+        val quotas = DiscoveryMixQuotas(similar = 10, taste = 8, fresh = 6, source = 6)
         // без rrf — прежнее поведение по сырым скорам (LIKE 100/99 топится выше TREND 0.0)
-        interleaveMix(rows, total = 30).takeLast(4).map { it.title } shouldBe
+        interleaveMix(rows, quotas = quotas, total = 30).takeLast(4).map { it.title } shouldBe
             listOf("L11", "L12", "T7", "T8")
         // с rrf — ранг важнее шкалы: T7 (rank 6) опережает L11 (rank 10)
-        interleaveMix(rows, total = 30, rrf = rrfScores(rows)).takeLast(4).map { it.title } shouldBe
+        interleaveMix(rows, quotas = quotas, total = 30, rrf = rrfScores(rows)).takeLast(4).map { it.title } shouldBe
             listOf("T7", "T8", "L11", "L12")
     }
 
@@ -317,9 +424,11 @@ class DiscoveryMixTest {
         row: DiscoveryRowType,
         title: String,
         position: Long = 0,
+        identityKey: String? = null,
+        trustedAliases: Set<String> = emptySet(),
     ) = tachiyomi.domain.discovery.model.DiscoverySuggestion(
         id = position,
-        mediaType = tachiyomi.domain.discovery.model.DiscoveryMediaType.ANIME,
+        mediaType = DiscoveryMediaType.ANIME,
         rowType = row,
         title = title,
         cleanTitle = title.lowercase(),
@@ -330,5 +439,184 @@ class DiscoveryMixTest {
         score = 0.0,
         position = position,
         createdAt = 0L,
+        identityKey = identityKey,
+        trustedAliases = trustedAliases,
     )
+
+    private fun itemWithGenres(title: String, genres: List<String>) =
+        DiscoveryTrendingItem(title, title.lowercase(), null, 0L, null, genres)
+
+    @Test
+    fun `required genres filter is strict and may return empty`() {
+        val items = listOf(itemWithGenres("a", listOf("harem")), itemWithGenres("b", listOf("drama")))
+        applyRequiredGenres(items, setOf("romance")) { it.genres }.shouldBeEmpty()
+    }
+
+    @Test
+    fun `blacklist checks genres column for any row type`() {
+        val item = DiscoverySuggestion(
+            id = 1L,
+            mediaType = DiscoveryMediaType.MANGA,
+            rowType = DiscoveryRowType.TREND,
+            title = "t",
+            cleanTitle = "t",
+            coverUrl = null,
+            reason = "next",
+            seedTitle = null,
+            provider = "anilist", score = 0.0, position = 0L, createdAt = 0L,
+            genres = listOf("harem"),
+        )
+        isBlacklisted(item, expandGenreSet(listOf("гарем"))).shouldBeTrue()
+    }
+
+    @Test
+    fun `blacklist falls back to taste reason for legacy rows without genres`() {
+        val legacy = DiscoverySuggestion(
+            id = 1L,
+            mediaType = DiscoveryMediaType.MANGA,
+            rowType = DiscoveryRowType.TASTE,
+            title = "t",
+            cleanTitle = "t",
+            coverUrl = null,
+            reason = "harem, drama",
+            seedTitle = null,
+            provider = "anilist", score = 0.0, position = 0L, createdAt = 0L,
+        )
+        isBlacklisted(legacy, expandGenreSet(listOf("harem"))).shouldBeTrue()
+    }
+
+    @Test
+    fun `allocateSourceSlots equal 3 weights 10 slots gives 4 3 3 in input order`() {
+        val slots = allocateSourceSlots(
+            sourceIds = listOf(1L, 2L, 3L),
+            effectiveWeights = mapOf(1L to 2.0, 2L to 2.0, 3L to 2.0),
+            totalSlots = 10,
+        )
+        slots shouldBe mapOf(1L to 4, 2L to 3, 3L to 3)
+    }
+
+    @Test
+    fun `allocateSourceSlots weights 6 2 1 with 11 slots respects ranking and minimums`() {
+        val slots = allocateSourceSlots(
+            sourceIds = listOf(1L, 2L, 3L),
+            effectiveWeights = mapOf(1L to 6.0, 2L to 2.0, 3L to 1.0),
+            totalSlots = 11,
+        )
+        slots.values.all { it >= 1 }.shouldBeTrue()
+        slots[1L]!! shouldBeGreaterThan slots[2L]!!
+        slots[2L]!! shouldBeGreaterThan slots[3L]!!
+        slots shouldBe mapOf(1L to 6, 2L to 3, 3L to 2)
+    }
+
+    @Test
+    fun `allocateSourceSlots handles empty or zero totalSlots`() {
+        allocateSourceSlots(emptyList(), emptyMap(), 10) shouldBe emptyMap()
+        allocateSourceSlots(listOf(1L, 2L), mapOf(1L to 1.0), 0) shouldBe emptyMap()
+        allocateSourceSlots(listOf(1L, 2L), mapOf(1L to 1.0), -3) shouldBe emptyMap()
+    }
+
+    @Test
+    fun `allocateSourceSlots normalizes super positive and non numeric weights deterministically`() {
+        val slots = allocateSourceSlots(
+            sourceIds = listOf(1L, 2L, 3L),
+            effectiveWeights = mapOf(1L to Double.POSITIVE_INFINITY, 2L to Double.NaN, 3L to -5.0),
+            totalSlots = 10,
+        )
+        slots.values.sum() shouldBe 10
+        slots.values.all { it >= 1 }.shouldBeTrue()
+        slots[1L]!! shouldBeGreaterThan slots[2L]!!
+        slots[1L]!! shouldBeGreaterThan slots[3L]!!
+    }
+
+    @Test
+    fun `allocateSourceSlots enforces 30 percent dominance cap when source count is at least 4`() {
+        val sources = (1L..15L).toList()
+        // Source 1L has huge weight, others have weight 1.0
+        val weights = sources.associateWith { if (it == 1L) 1000.0 else 1.0 }
+        val slots = allocateSourceSlots(
+            sourceIds = sources,
+            effectiveWeights = weights,
+            totalSlots = 50,
+            maxDominantShare = 0.30,
+        )
+        slots.values.sum() shouldBe 50
+        // Dominant source 1L should not exceed 30% of 50 = 15 slots
+        slots[1L]!! shouldBe 15
+        // Other sources all get at least 1 slot
+        sources.drop(1).forEach { id ->
+            (slots[id]!! >= 1).shouldBeTrue()
+        }
+    }
+
+    @Test
+    fun `balancePluginDiversity enforces 30 percent dominance cap when 4 or more sources present`() {
+        data class TestItem(val title: String, val provider: String)
+        val dominantItems = (1..30).map { TestItem("Dominant $it", "src1") }
+        val other1 = (1..5).map { TestItem("Other1 $it", "src2") }
+        val other2 = (1..5).map { TestItem("Other2 $it", "src3") }
+        val other3 = (1..5).map { TestItem("Other3 $it", "src4") }
+        val allItems = dominantItems + other1 + other2 + other3
+
+        val balanced = balancePluginDiversity(
+            items = allItems,
+            limit = 20,
+            sourceKeyExtractor = { it.provider },
+            maxDominantShare = 0.30,
+        )
+        balanced.size shouldBe 20
+        // Dominant source src1 should not exceed 30% of 20 = 6 items
+        balanced.count { it.provider == "src1" } shouldBe 6
+    }
+
+    @Test
+    fun `filterGenreClustering inspects item genres when reason is absent`() {
+        val items = (1..6).map {
+            item(DiscoveryRowType.TASTE, "Action $it", score = 10.0 - it, genres = listOf("Action"))
+        } + (1..2).map {
+            item(DiscoveryRowType.TASTE, "Comedy $it", score = 4.0 - it, genres = listOf("Comedy"))
+        }
+        val clustered = filterGenreClustering(items, maxPerGenre = 3)
+        val front = clustered.take(5)
+        front.count { it.genres.firstOrNull() == "Action" } shouldBe 3
+        front.count { it.genres.firstOrNull() == "Comedy" } shouldBe 2
+    }
+
+    @Test
+    fun `interleaveMix prevents long consecutive runs of the same primary genre`() {
+        val rows = mapOf(
+            DiscoveryRowType.LIKE to (1..5).map {
+                item(DiscoveryRowType.LIKE, "Action L$it", score = 10.0 - it, genres = listOf("Action"))
+            },
+            DiscoveryRowType.TASTE to (1..5).map {
+                item(DiscoveryRowType.TASTE, "Action T$it", score = 10.0 - it, genres = listOf("Action"))
+            } + (1..5).map {
+                item(DiscoveryRowType.TASTE, "Comedy T$it", score = 8.0 - it, genres = listOf("Comedy"))
+            },
+        )
+        val mix = interleaveMix(rows, total = 10)
+        var maxConsecutiveAction = 0
+        var currentConsecutiveAction = 0
+        for (it in mix) {
+            if (it.genres.firstOrNull() == "Action") {
+                currentConsecutiveAction++
+                maxConsecutiveAction = maxOf(maxConsecutiveAction, currentConsecutiveAction)
+            } else {
+                currentConsecutiveAction = 0
+            }
+        }
+        (maxConsecutiveAction <= 2).shouldBeTrue()
+    }
+
+    @Test
+    fun `interleaveMix applies saturation dampening to overrepresented genres when diverse alternatives exist`() {
+        val rows = mapOf(
+            DiscoveryRowType.TASTE to (1..15).map {
+                item(DiscoveryRowType.TASTE, "Isekai $it", score = 20.0 - it, genres = listOf("Isekai"))
+            } + (1..5).map {
+                item(DiscoveryRowType.TASTE, "Romance $it", score = 10.0 - it, genres = listOf("Romance"))
+            },
+        )
+        val mix = interleaveMix(rows, total = 8)
+        mix.any { it.genres.contains("Romance") }.shouldBeTrue()
+    }
 }

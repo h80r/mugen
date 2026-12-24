@@ -11,9 +11,9 @@ checks:
   - ./gradlew spotlessCheck
   - ./gradlew assembleDebug   # AGENTS.md: bump versionCode antes de build debug
 last_sync:
-  upstream_commit: 92658a1dc7a31a6bddb2fa3ae7162da7b2a00ee2   # etapa 2/3
+  upstream_commit: b62d33a47f9a3865450bf44dc52c58aeeba78791   # etapa 3/3
   date: 2026-12-24
-  log: log/2026-12-24-92658a1dc.md
+  log: log/2026-12-24-b62d33a47.md
 
 decisions:
   - id: achievements
@@ -60,6 +60,8 @@ decisions:
     decided: 2026-12-24
     history:
       - "2026-12-24 ca339e821: mantido removido (inclusive QuoteRule/Inkwell); heatmap de 365 dias portado para Estatísticas; correções de conclusão/trackers/estatísticas entram pelo merge normal"
+      - "2026-12-24 92658a1dc: manter removido"
+      - "2026-12-24 b62d33a47: manter removido"
 
   - id: easter-eggs
     title: Easter eggs Aurora Heart, Lattice Resonance e Void Broadcast
@@ -85,6 +87,8 @@ decisions:
     decided: 2026-12-24
     history:
       - "2026-12-24 ca339e821: mantido removido; 19 arquivos novos do upstream descartados"
+      - "2026-12-24 92658a1dc: manter removido"
+      - "2026-12-24 b62d33a47: manter removido"
 
   - id: treasury
     title: Tela do Tesouro
@@ -157,6 +161,8 @@ decisions:
     decided: 2026-12-24
     history:
       - "2026-12-24 ca339e821: não trazer"
+      - "2026-12-24 92658a1dc: manter removido"
+      - "2026-12-24 b62d33a47: manter removido"
 
   - id: discord-rpc
     title: Discord Rich Presence
@@ -169,6 +175,7 @@ decisions:
     decided: 2026-12-24
     history:
       - "2026-12-24 ca339e821: não trazer"
+      - "2026-12-24 92658a1dc: manter removido"
 
   - id: novel-quotes
     title: Citações e destaques do leitor de novels
@@ -188,10 +195,6 @@ decisions:
     decided: 2026-12-24
     history:
       - "2026-12-24 ca339e821: adotar o upstream + portar o pulo para o trecho"
-      - "2026-12-24 92658a1dc: manter removido"
-      - "2026-12-24 92658a1dc: manter removido"
-      - "2026-12-24 92658a1dc: manter removido"
-      - "2026-12-24 92658a1dc: manter removido"
 
   - id: more-customize
     title: Menu personalizável do Mais (ocultar/reordenar entradas)
@@ -205,3 +208,25 @@ decisions:
     decided: 2026-12-24
     history:
       - "2026-12-24 92658a1dc: não trazer"
+
+  - id: crystal-memorial
+    title: Crystal Memorial (homenagem do autor do upstream, campanha com XP e cosméticos)
+    paths:
+      - "app/src/*/java/eu/kanade/presentation/easteregg/crystal/**"
+      - "app/src/*/java/eu/kanade/domain/easteregg/crystal/**"
+      - "app/src/main/assets/easteregg/**"
+      - "app/src/main/res/drawable-nodpi/crystal_*"
+      - "app/src/main/res/drawable/ic_badge_crystal_memorial.xml"
+      - "app/src/main/res/font/crystal_*"
+      - "app/src/main/res/raw/crystal_*"
+      - "app/src/*/java/eu/kanade/tachiyomi/data/backup/**/*Crystal*"
+      - "data/src/*/java/tachiyomi/data/easteregg/**"
+      - "data/src/main/sqldelight*/**/crystal_*.sq"
+      - "domain/src/*/java/tachiyomi/domain/easteregg/**"
+    policy: keep-removed
+    reason: Homenagem pessoal do autor do upstream; depende de conquistas, perfil e Tesouro (removidos) e só liga na versão 221 do upstream.
+    notes: Os crystal_progress.sq só têm consultas (sem tabela). ProtoNumber 604 do backup reservado (nunca reutilizar). Tirar à mão os ganchos em Navigator, bibliotecas, Mais, Home e MainActivity.
+    since: null
+    decided: 2026-12-24
+    history:
+      - "2026-12-24 b62d33a47: não trazer"

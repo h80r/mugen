@@ -117,6 +117,12 @@ internal fun readingSettingsNavigationItems(): List<SettingsNavigationItem> = li
         screen = SettingsNovelReaderScreen,
     ),
     SettingsNavigationItem(
+        key = "ai_translator",
+        titleRes = AYMR.strings.ai_translation_title,
+        icon = Icons.Outlined.AutoAwesome,
+        screen = eu.kanade.presentation.more.settings.translation.AiTranslationSettingsScreen(),
+    ),
+    SettingsNavigationItem(
         key = "reading_video",
         titleRes = AYMR.strings.label_video_reading,
         subtitleRes = AYMR.strings.pref_player_settings_summary,

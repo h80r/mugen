@@ -24,6 +24,7 @@ import eu.kanade.tachiyomi.ui.reader.novel.tts.NovelTtsPlaybackStartRequest
 data class NovelReaderScreenActions(
     val onBack: () -> Unit,
     val onReadingProgress: (
+        chapterId: Long,
         currentIndex: Int,
         totalItems: Int,
         persistedProgress: Long?,
@@ -35,6 +36,8 @@ data class NovelReaderScreenActions(
     val onSaveQuote: (eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextSelection) -> Unit = {},
     val onConsumePendingSeekQuoteText: (chapterId: Long) -> String? = { null },
     val onStartGeminiTranslation: () -> Unit = {},
+    val onStartGeminiTranslationForProfile: (profileId: String?, forceRetranslate: Boolean) -> Unit = { _, _ -> },
+    val onClearSuppressedGeminiCompletion: () -> Unit = {},
     val onStopGeminiTranslation: () -> Unit = {},
     val onToggleGeminiTranslationVisibility: () -> Unit = {},
     val onClearGeminiTranslation: () -> Unit = {},
@@ -151,5 +154,5 @@ data class NovelReaderScreenActions(
      * 50-100 chapter book instant instead of running Jsoup over a 200k character window on
      * every append.
      */
-    val nativeBookBlocksForSection: (sectionIndex: Int) -> List<NovelRichContentBlock>? = { null },
+    val nativeBookBlocksForSection: suspend (sectionIndex: Int) -> List<NovelRichContentBlock>? = { null },
 )

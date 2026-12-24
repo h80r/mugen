@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.discovery
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import tachiyomi.domain.discovery.model.DiscoveryExternalProvider
 import tachiyomi.domain.discovery.model.DiscoveryMediaType
 import tachiyomi.domain.discovery.model.DiscoveryRowType
 import java.io.IOException
@@ -47,7 +48,9 @@ class DiscoveryTrendRowBuilderTest {
             sourceId: Long,
             page: Int,
             releaseStatuses: Set<tachiyomi.domain.discovery.model.DiscoveryReleaseStatus>,
-        ): List<DiscoveryRowItem> = latestItems
+        ): List<DiscoveryRowItem> = latestItems.map {
+            it.copy(sourceId = sourceId, sourceUrl = it.sourceUrl ?: "/fixture/" + it.cleanTitle)
+        }
     }
 
     private val testContext = DiscoveryBuildContext(
@@ -57,6 +60,11 @@ class DiscoveryTrendRowBuilderTest {
         historyCleanTitles = emptySet(),
         hiddenCleanTitles = emptySet(),
         sourceId = 42L,
+        sourcePolicy = discoveryQueryPolicyFixture(
+            DiscoveryMediaType.NOVEL,
+            listOf(42L),
+            mapOf(DiscoveryRowType.TREND to setOf(DiscoveryExternalProvider.ANILIST)),
+        ),
     )
 
     @Test
@@ -140,7 +148,15 @@ class DiscoveryTrendRowBuilderTest {
             sortProvider = { TrendSort.POPULARITY },
         )
         val result = builder.build(
-            testContext.copy(mediaType = DiscoveryMediaType.ANIME, blacklistedTags = setOf("фэнтези")),
+            testContext.copy(
+                mediaType = DiscoveryMediaType.ANIME,
+                sourcePolicy = discoveryQueryPolicyFixture(
+                    DiscoveryMediaType.ANIME,
+                    listOf(42L),
+                    mapOf(DiscoveryRowType.TREND to setOf(DiscoveryExternalProvider.ANILIST)),
+                ),
+                blacklistedTags = setOf("фэнтези"),
+            ),
         )
         result.map { it.title } shouldBe listOf("Action Anime")
     }
@@ -172,5 +188,43 @@ class DiscoveryTrendRowBuilderTest {
         result.size shouldBe 1
         result.first().title shouldBe "Another Fresh Novel"
         result.first().reason shouldBe "source"
+    }
+
+    @Test
+    fun `globally ignored genre filtered from fallback source in trend builder`() = runTest {
+        val trending = FakeTrending(shouldFail = true)
+        val catalog = FakeCatalog(
+            latestItems = listOf(
+                DiscoveryRowItem(
+                    "Clean Novel",
+                    "clean novel",
+                    null,
+                    null,
+                    null,
+                    "InkStory",
+                    0.0,
+                    genres = listOf("Fantasy"),
+                ),
+                DiscoveryRowItem(
+                    "Ignored Novel",
+                    "ignored novel",
+                    null,
+                    null,
+                    null,
+                    "InkStory",
+                    0.0,
+                    genres = listOf("Ecchi"),
+                ),
+            ),
+        )
+        val builder = DiscoveryTrendRowBuilder(
+            trending = trending,
+            catalog = catalog,
+            seasonProvider = { TrendSeason.CURRENT },
+            sortProvider = { TrendSort.TRENDING },
+        )
+
+        val result = builder.build(testContext.copy(ignoredGenres = setOf("Ecchi")))
+        result.map { it.title } shouldBe listOf("Clean Novel")
     }
 }

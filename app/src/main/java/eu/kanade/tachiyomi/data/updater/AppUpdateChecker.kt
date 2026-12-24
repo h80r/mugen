@@ -100,6 +100,10 @@ internal fun resolveUpdatedChangelogPrompt(
     )
 }
 
+internal fun shouldCommitUpdatedChangelogImmediately(
+    decision: UpdatedChangelogPromptDecision,
+): Boolean = !decision.shouldPrompt
+
 val GITHUB_REPO = "h80r/mugen"
 
 val RELEASE_TAG: String by lazy {

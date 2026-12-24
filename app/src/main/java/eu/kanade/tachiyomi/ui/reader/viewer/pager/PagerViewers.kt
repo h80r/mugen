@@ -21,6 +21,8 @@ class R2LPagerViewer(activity: ReaderActivity) : PagerViewer(activity) {
 
     override val isRtl: Boolean = true
 
+    override val isRtlReading: Boolean = true
+
     /**
      * Creates a new right to left pager.
      */

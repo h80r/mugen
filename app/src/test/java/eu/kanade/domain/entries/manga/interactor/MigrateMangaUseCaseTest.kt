@@ -60,6 +60,8 @@ class MigrateMangaUseCaseTest {
         val coverCache = mockk<MangaCoverCache>(relaxed = true)
         val trackerManager = mockk<TrackerManager>()
         val source = mockk<MangaSource>()
+        // getMangaUpdateLocked keys its per-entry lock on the source id.
+        every { source.id } returns 1L
         val oldManga = manga(1L, 10L, viewerFlags = 77L, chapterFlags = 55L)
         val newManga = manga(2L, 20L, viewerFlags = 7L, chapterFlags = 9L)
         val updateSlot = slot<MangaUpdate>()
@@ -129,6 +131,8 @@ class MigrateMangaUseCaseTest {
         val coverCache = mockk<MangaCoverCache>(relaxed = true)
         val trackerManager = mockk<TrackerManager>()
         val source = mockk<MangaSource>()
+        // getMangaUpdateLocked keys its per-entry lock on the source id.
+        every { source.id } returns 1L
         val oldManga = manga(1L, 10L, viewerFlags = 77L, chapterFlags = 55L)
         val newManga = manga(2L, 20L, viewerFlags = 7L, chapterFlags = 9L)
         val updateSlot = slot<MangaUpdate>()
@@ -205,6 +209,8 @@ class MigrateMangaUseCaseTest {
         val getHistory = mockk<GetMangaHistory>()
         val upsertHistory = mockk<UpsertMangaHistory>(relaxed = true)
         val source = mockk<MangaSource>()
+        // getMangaUpdateLocked keys its per-entry lock on the source id.
+        every { source.id } returns 1L
         val oldManga = manga(1L, 10L)
         val newManga = manga(2L, 20L)
         val chapterUpdates = slot<List<ChapterUpdate>>()
@@ -280,6 +286,8 @@ class MigrateMangaUseCaseTest {
         val coverCache = mockk<MangaCoverCache>(relaxed = true)
         val trackerManager = mockk<TrackerManager>()
         val source = mockk<MangaSource>()
+        // getMangaUpdateLocked keys its per-entry lock on the source id.
+        every { source.id } returns 1L
         val oldManga = manga(1L, 10L).copy(notes = "Keep this")
         val newManga = manga(2L, 20L)
         val updateSlot = slot<MangaUpdate>()
@@ -332,6 +340,8 @@ class MigrateMangaUseCaseTest {
         val coverCache = mockk<MangaCoverCache>(relaxed = true)
         val trackerManager = mockk<TrackerManager>()
         val source = mockk<MangaSource>()
+        // getMangaUpdateLocked keys its per-entry lock on the source id.
+        every { source.id } returns 1L
         val oldManga = manga(1L, 10L)
         val newManga = manga(2L, 20L)
 
@@ -396,6 +406,8 @@ class MigrateMangaUseCaseTest {
         val coverCache = mockk<MangaCoverCache>(relaxed = true)
         val trackerManager = mockk<TrackerManager>()
         val source = mockk<MangaSource>()
+        // getMangaUpdateLocked keys its per-entry lock on the source id.
+        every { source.id } returns 1L
         val oldManga = manga(1L, 10L)
         val networkNewManga = manga(0L, 20L).copy(favorite = false, url = "/target")
         val localNewManga = networkNewManga.copy(id = 2L)
@@ -453,6 +465,8 @@ class MigrateMangaUseCaseTest {
         val coverCache = mockk<MangaCoverCache>(relaxed = true)
         val trackerManager = mockk<TrackerManager>()
         val source = mockk<MangaSource>()
+        // getMangaUpdateLocked keys its per-entry lock on the source id.
+        every { source.id } returns 1L
         val oldManga = manga(1L, 10L)
         val newManga = manga(2L, 20L)
 
@@ -510,6 +524,8 @@ class MigrateMangaUseCaseTest {
         val coverCache = mockk<MangaCoverCache>(relaxed = true)
         val trackerManager = mockk<TrackerManager>()
         val source = mockk<MangaSource>()
+        // getMangaUpdateLocked keys its per-entry lock on the source id.
+        every { source.id } returns 1L
         val oldManga = manga(1L, 10L).copy(favorite = false)
         val newManga = manga(2L, 20L).copy(favorite = false)
         val updateSlot = slot<MangaUpdate>()
@@ -566,6 +582,8 @@ class MigrateMangaUseCaseTest {
         val getExcludedScanlators = mockk<GetExcludedScanlators>()
         val setExcludedScanlators = mockk<SetExcludedScanlators>(relaxed = true)
         val source = mockk<MangaSource>()
+        // getMangaUpdateLocked keys its per-entry lock on the source id.
+        every { source.id } returns 1L
         val oldManga = manga(1L, 10L)
         val newManga = manga(2L, 20L)
 

@@ -482,6 +482,10 @@ class AnimeScreenModel(
                             }
                         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                             throw e
+                        } catch (e: OutOfMemoryError) {
+                            logcat(LogPriority.WARN) {
+                                "[AnimeScreenModel] External suggestions aborted (out of memory): ${e.message}"
+                            }
                         } catch (e: LinkageError) {
                             logcat {
                                 "[AnimeScreenModel] External suggestions failed (incompatible extension): ${e.message}"
@@ -519,6 +523,10 @@ class AnimeScreenModel(
                                 }
                             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                                 throw e
+                            } catch (e: OutOfMemoryError) {
+                                logcat(LogPriority.WARN) {
+                                    "[AnimeScreenModel] Native search fallback aborted (out of memory): ${e.message}"
+                                }
                             } catch (e: LinkageError) {
                                 logcat {
                                     "[AnimeScreenModel] Native search fallback failed (incompatible extension): ${e.message}"
@@ -557,6 +565,13 @@ class AnimeScreenModel(
                 }
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 throw e
+            } catch (e: OutOfMemoryError) {
+                // Suggestions are decorative: never let a source that exhausted the heap
+                // take the whole process down while the user is merely reading an entry.
+                logcat(LogPriority.WARN) {
+                    "[AnimeScreenModel] Suggestions aborted (out of memory): ${e.message}"
+                }
+                updateSuccessState { it.copy(suggestions = SuggestionState.Empty()) }
             } catch (e: LinkageError) {
                 logcat { "AnimeScreenModel suggestions fetch failed (incompatible extension): ${e.message}" }
                 updateSuccessState {
@@ -752,7 +767,7 @@ class AnimeScreenModel(
             if (anime.fetchType != FetchType.Seasons) {
                 screenModelScope.launchIO {
                     val hasDownloads = downloadManager.getDownloadCount(anime) > 0 ||
-                        downloadManager.getQueuedDownloadOrNull(anime.id) != null
+                        downloadManager.queueState.value.any { it.anime.id == anime.id }
                     if (hasDownloads) {
                         val hydrated = rawEpisodes.toEpisodeListItems(anime)
                         updateSuccessState { current ->
@@ -765,6 +780,7 @@ class AnimeScreenModel(
                             }
                         }
                     }
+                    maybeOfferDownloadsCleanup()
                 }
             }
 
@@ -775,8 +791,11 @@ class AnimeScreenModel(
                     }
             }
 
-            // Fetch suggestions asynchronously
-            if (!willLoadMetadata || hasCachedMetadata) {
+            // Defer below-the-fold suggestions until source refresh completes when opening an
+            // uninitialized/from-source title so primary info & episodes don't fight for sockets
+            // and suggestions get populated genres/metadata on the first attempt.
+            val deferSuggestionsUntilSourceRefresh = needRefreshInfo || needRefreshEpisode || needRefreshSeason
+            if (!deferSuggestionsUntilSourceRefresh && (!willLoadMetadata || hasCachedMetadata)) {
                 loadSuggestions(
                     buildSuggestionSeed(anime, cachedMetadata),
                     anime = anime,
@@ -797,6 +816,16 @@ class AnimeScreenModel(
                     async { if (needRefreshEpisode || needRefreshSeason) fetchEpisodesAndSeasonsFromSource() },
                 )
                 fetchFromSourceTasks.awaitAll()
+            }
+
+            if (deferSuggestionsUntilSourceRefresh && (!willLoadMetadata || hasCachedMetadata)) {
+                val refreshedAnime = successState?.anime ?: anime
+                val latestMetadata = successState?.animeMetadata ?: cachedMetadata
+                loadSuggestions(
+                    buildSuggestionSeed(refreshedAnime, latestMetadata),
+                    anime = refreshedAnime,
+                    source = refreshedAnime.toCatalogueSource(),
+                )
             }
 
             if (successState?.sourceRating == null) {
@@ -1316,8 +1345,9 @@ class AnimeScreenModel(
 
         // Display-only preview: the list becomes visible right after parse (before full sync cost).
         // Real episodes (with persisted ids) come via the DB flow later.
-        // Only for this screen's anime, never for season sub-fetches.
-        if (anime.id == animeId) {
+        // Only for this screen's anime and only while the DB episode list is still empty
+        // (mirrors MangaScreenModel DECISION-10 so manual refreshes do not overwrite seen/download states).
+        if (anime.id == animeId && successState?.episodes.isNullOrEmpty()) {
             val previewItems = episodes.mapIndexed { idx, sEp ->
                 val dummy = Episode(
                     id = -(1000000000L + idx),
@@ -1347,7 +1377,7 @@ class AnimeScreenModel(
                 )
             }
             updateSuccessState { current ->
-                if (current.anime.id == animeId) {
+                if (current.anime.id == animeId && current.episodes.isEmpty()) {
                     current.copy(episodeSourcePreview = previewItems)
                 } else {
                     current
@@ -1678,6 +1708,7 @@ class AnimeScreenModel(
 
             if (seen) {
                 updateNewEpisodeIds(clearedIds = episodes.map { it.id })
+                maybeOfferDownloadsCleanup()
             }
 
             if (!seen || successState?.hasLoggedInTrackers == false || autoTrackState == AutoTrackState.NEVER) {
@@ -1787,15 +1818,73 @@ class AnimeScreenModel(
         screenModelScope.launchNonCancellable {
             try {
                 successState?.let { state ->
-                    downloadManager.deleteEpisodes(
-                        episodes,
-                        state.anime,
-                        state.source,
-                    )
+                    updateSuccessState {
+                        it.copy(deletionProgress = State.Success.EpisodeDeletionProgress(0, episodes.size))
+                    }
+                    val deleted = downloadManager.deleteEpisodes(episodes, state.anime, state.source) { done, total ->
+                        updateSuccessState {
+                            it.copy(deletionProgress = State.Success.EpisodeDeletionProgress(done, total))
+                        }
+                    }
+                    updateSuccessState { it.copy(deletionProgress = null) }
+                    runCatching {
+                        snackbarHostState.showSnackbar(
+                            message = context.stringResource(AYMR.strings.anime_delete_downloaded_done, deleted),
+                        )
+                    }
                 }
             } catch (e: Throwable) {
+                updateSuccessState { it.copy(deletionProgress = null) }
                 logcat(LogPriority.ERROR, e)
             }
+        }
+    }
+
+    fun deleteAllDownloadedEpisodes() {
+        val episodes = successState?.episodes
+            ?.filter { it.isDownloaded }
+            ?.map { it.episode }
+            ?: return
+        if (episodes.isNotEmpty()) showDeleteEpisodeDialog(episodes)
+    }
+
+    fun deleteWatchedDownloadedEpisodes() {
+        val episodes = successState?.episodes
+            ?.filter { it.isDownloaded && it.episode.seen }
+            ?.map { it.episode }
+            ?: return
+        if (episodes.isNotEmpty()) showDeleteEpisodeDialog(episodes)
+    }
+
+    fun hideDeletionProgress() {
+        updateSuccessState { it.copy(deletionProgress = null) }
+    }
+
+    private var downloadsCleanupOfferShown = false
+
+    /**
+     * One-shot, non-intrusive offer per screen instance: when the anime just became fully watched
+     * (or already is, on open) and still has downloads, suggest cleaning them up via the existing
+     * confirm dialog. Skipped when removeAfterMarkedAsRead is on — the auto-cleanup handles that.
+     */
+    private suspend fun maybeOfferDownloadsCleanup() {
+        if (downloadsCleanupOfferShown) return
+        if (downloadPreferences.removeAfterMarkedAsRead().get()) return
+        val state = successState ?: return
+        val downloadedEpisodes = state.episodes.filter { it.isDownloaded }
+        if (downloadedEpisodes.isEmpty()) return
+        if (!state.episodes.all { it.episode.seen }) return
+        downloadsCleanupOfferShown = true
+        val result = runCatching {
+            snackbarHostState.showSnackbar(
+                message = context.stringResource(AYMR.strings.anime_delete_downloaded_offer, downloadedEpisodes.size),
+                actionLabel = context.stringResource(MR.strings.action_delete),
+                duration = SnackbarDuration.Long,
+                withDismissAction = true,
+            )
+        }.getOrNull() ?: return
+        if (result == SnackbarResult.ActionPerformed) {
+            showDeleteEpisodeDialog(downloadedEpisodes.map { it.episode })
         }
     }
 
@@ -2385,6 +2474,14 @@ class AnimeScreenModel(
                 anime = currentState.anime,
                 source = currentState.anime.toCatalogueSource(),
             )
+        } catch (e: OutOfMemoryError) {
+            // Metadata payloads can be large enough to fail on an already tight heap. Stop the
+            // spinner and keep source-provided data instead of crashing or offering a retry that
+            // would immediately hit the same exhaustion.
+            logcat(LogPriority.WARN) { "Out of memory while loading anime metadata for anime $animeId" }
+            updateSuccessState {
+                it.copy(isMetadataLoading = false)
+            }
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to load anime metadata for anime $animeId" }
 
@@ -2527,12 +2624,15 @@ class AnimeScreenModel(
             val scrollIndex: Int = 0,
             val scrollOffset: Int = 0,
             val suggestions: SuggestionState = SuggestionState.Idle,
+            val deletionProgress: EpisodeDeletionProgress? = null,
             /**
              * Display-only preview from source list (after getEpisodeList, before full sync).
              * Real persisted episodes come via the DB flow.
              */
             val episodeSourcePreview: List<EpisodeList.Item>? = null,
         ) : State {
+            @Immutable
+            data class EpisodeDeletionProgress(val deleted: Int, val total: Int)
 
             val processedSeasons by lazy {
                 seasons.applySeasonFilters(anime).toList()
@@ -2685,6 +2785,7 @@ class AnimeScreenModel(
 
     companion object {
         private const val FAST_CACHE_MAX_ITEMS = 24
+        private const val CACHE_WRITE_THROTTLE_MS = 2_000L
         private val stateCache = object : java.util.LinkedHashMap<Long, State.Success>(
             FAST_CACHE_MAX_ITEMS + 1,
             1f,
@@ -2694,6 +2795,7 @@ class AnimeScreenModel(
                 return size > FAST_CACHE_MAX_ITEMS
             }
         }
+        private val lastCacheWriteMs = HashMap<Long, Long>()
 
         @Synchronized
         private fun restoreStateFromCache(animeId: Long): State.Success? {
@@ -2703,6 +2805,10 @@ class AnimeScreenModel(
         @Synchronized
         private fun cacheState(state: State.Success?) {
             if (state == null) return
+            if (state.episodeSourcePreview != null) return
+            val now = System.currentTimeMillis()
+            if (now - (lastCacheWriteMs[state.anime.id] ?: 0L) < CACHE_WRITE_THROTTLE_MS) return
+            lastCacheWriteMs[state.anime.id] = now
             val unselectedEpisodes = if (state.episodes.any { it.selected }) {
                 state.episodes.map { if (it.selected) it.copy(selected = false) else it }
             } else {
@@ -2716,8 +2822,16 @@ class AnimeScreenModel(
         }
 
         @Synchronized
+        fun clearMemoryCaches() {
+            stateCache.clear()
+            lastCacheWriteMs.clear()
+            AnimeSuggestionsSessionCache.clear()
+        }
+
+        @Synchronized
         internal fun clearStateCacheForTest() {
             stateCache.clear()
+            lastCacheWriteMs.clear()
         }
 
         @Synchronized
@@ -2897,6 +3011,7 @@ internal fun shouldApplyDefaultSeasonFlags(anime: Anime): Boolean {
  */
 private object AnimeSuggestionsSessionCache {
     private const val TTL_MS = 12 * 60 * 60 * 1000L
+    private const val MAX_ENTRIES = 48
 
     private data class Entry(
         val seed: SuggestionSeed,
@@ -2904,8 +3019,13 @@ private object AnimeSuggestionsSessionCache {
         val cachedAt: Long,
     )
 
-    private val entries = java.util.concurrent.ConcurrentHashMap<Long, Entry>()
+    private val entries = object : java.util.LinkedHashMap<Long, Entry>(MAX_ENTRIES + 1, 1f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Entry>?): Boolean {
+            return size > MAX_ENTRIES
+        }
+    }
 
+    @Synchronized
     fun get(animeId: Long, seed: SuggestionSeed? = null): SuggestionState.Success? {
         val entry = entries[animeId] ?: return null
         if (System.currentTimeMillis() - entry.cachedAt > TTL_MS) {
@@ -2916,7 +3036,13 @@ private object AnimeSuggestionsSessionCache {
         return entry.state
     }
 
+    @Synchronized
     fun put(animeId: Long, seed: SuggestionSeed, state: SuggestionState.Success) {
         entries[animeId] = Entry(seed, state, System.currentTimeMillis())
+    }
+
+    @Synchronized
+    fun clear() {
+        entries.clear()
     }
 }

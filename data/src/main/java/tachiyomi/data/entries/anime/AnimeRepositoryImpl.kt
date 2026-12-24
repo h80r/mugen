@@ -4,10 +4,9 @@ import aniyomi.domain.anime.SeasonAnime
 import kotlinx.coroutines.flow.Flow
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.data.AnimeUpdateStrategyColumnAdapter
-import tachiyomi.data.FetchTypeColumnAdapter
-import tachiyomi.data.StringListColumnAdapter
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
+import tachiyomi.domain.discovery.model.DiscoveryMediaType
+import tachiyomi.domain.discovery.service.DiscoveryMutationFence
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
@@ -112,7 +111,11 @@ class AnimeRepositoryImpl(
         }
     }
 
-    override suspend fun insertNetworkAnimes(animes: List<Anime>, autoFavorite: Boolean): List<Anime> {
+    override suspend fun insertNetworkAnimes(animes: List<Anime>, autoFavorite: Boolean): List<Anime> = fenced {
+        insertNetworkAnimesDirect(animes, autoFavorite)
+    }
+
+    private suspend fun insertNetworkAnimesDirect(animes: List<Anime>, autoFavorite: Boolean): List<Anime> {
         if (animes.isEmpty()) return emptyList()
         return handler.await(inTransaction = true) { db ->
             animes.map { anime ->
@@ -165,45 +168,49 @@ class AnimeRepositoryImpl(
                     } else {
                         local.thumbnailUrl
                     }
-                    val updated = local.copy(
-                        title = anime.title,
-                        thumbnailUrl = thumbnailUrl,
-                    )
-                    db.animesQueries.update(
-                        source = updated.source,
-                        url = updated.url,
-                        artist = updated.artist,
-                        author = updated.author,
-                        description = updated.description,
-                        notes = updated.notes,
-                        genre = updated.genre?.let(StringListColumnAdapter::encode),
-                        title = updated.title,
-                        status = updated.status,
-                        thumbnailUrl = updated.thumbnailUrl,
-                        backgroundUrl = updated.backgroundUrl,
-                        favorite = updated.favorite,
-                        pinned = updated.pinned,
-                        lastUpdate = updated.lastUpdate,
-                        nextUpdate = updated.nextUpdate,
-                        calculateInterval = updated.fetchInterval.toLong(),
-                        initialized = updated.initialized,
-                        viewer = updated.viewerFlags,
-                        episodeFlags = updated.episodeFlags,
-                        coverLastModified = updated.coverLastModified,
-                        backgroundLastModified = updated.backgroundLastModified,
-                        dateAdded = updated.dateAdded,
-                        animeId = updated.id,
-                        updateStrategy = AnimeUpdateStrategyColumnAdapter.encode(updated.updateStrategy),
-                        version = updated.version,
-                        isSyncing = 0,
-                        fetchType = FetchTypeColumnAdapter.encode(updated.fetchType),
-                        parentId = updated.parentId,
-                        seasonFlags = updated.seasonFlags,
-                        seasonNumber = updated.seasonNumber,
-                        seasonSourceOrder = updated.seasonSourceOrder,
-                        completedAt = updated.completedAt,
-                    )
-                    updated
+                    if (local.title == anime.title && local.thumbnailUrl == thumbnailUrl) {
+                        local
+                    } else {
+                        val updated = local.copy(
+                            title = anime.title,
+                            thumbnailUrl = thumbnailUrl,
+                        )
+                        db.animesQueries.update(
+                            source = updated.source,
+                            url = updated.url,
+                            artist = updated.artist,
+                            author = updated.author,
+                            description = updated.description,
+                            notes = updated.notes,
+                            genre = updated.genre,
+                            title = updated.title,
+                            status = updated.status,
+                            thumbnailUrl = updated.thumbnailUrl,
+                            backgroundUrl = updated.backgroundUrl,
+                            favorite = updated.favorite,
+                            pinned = updated.pinned,
+                            lastUpdate = updated.lastUpdate,
+                            nextUpdate = updated.nextUpdate,
+                            calculateInterval = updated.fetchInterval.toLong(),
+                            initialized = updated.initialized,
+                            viewer = updated.viewerFlags,
+                            episodeFlags = updated.episodeFlags,
+                            coverLastModified = updated.coverLastModified,
+                            backgroundLastModified = updated.backgroundLastModified,
+                            dateAdded = updated.dateAdded,
+                            animeId = updated.id,
+                            updateStrategy = updated.updateStrategy,
+                            version = updated.version,
+                            isSyncing = 0,
+                            fetchType = updated.fetchType,
+                            parentId = updated.parentId,
+                            seasonFlags = updated.seasonFlags,
+                            seasonNumber = updated.seasonNumber,
+                            seasonSourceOrder = updated.seasonSourceOrder,
+                            completedAt = updated.completedAt,
+                        )
+                        updated
+                    }
                 } else if (autoFavorite && !local.favorite) {
                     val updated = local.copy(favorite = true, dateAdded = System.currentTimeMillis())
                     db.animesQueries.update(
@@ -213,7 +220,7 @@ class AnimeRepositoryImpl(
                         author = updated.author,
                         description = updated.description,
                         notes = updated.notes,
-                        genre = updated.genre?.let(StringListColumnAdapter::encode),
+                        genre = updated.genre,
                         title = updated.title,
                         status = updated.status,
                         thumbnailUrl = updated.thumbnailUrl,
@@ -230,10 +237,10 @@ class AnimeRepositoryImpl(
                         backgroundLastModified = updated.backgroundLastModified,
                         dateAdded = updated.dateAdded,
                         animeId = updated.id,
-                        updateStrategy = AnimeUpdateStrategyColumnAdapter.encode(updated.updateStrategy),
+                        updateStrategy = updated.updateStrategy,
                         version = updated.version,
                         isSyncing = 0,
-                        fetchType = FetchTypeColumnAdapter.encode(updated.fetchType),
+                        fetchType = updated.fetchType,
                         parentId = updated.parentId,
                         seasonFlags = updated.seasonFlags,
                         seasonNumber = updated.seasonNumber,
@@ -256,7 +263,7 @@ class AnimeRepositoryImpl(
                             author = updated.author,
                             description = updated.description,
                             notes = updated.notes,
-                            genre = updated.genre?.let(StringListColumnAdapter::encode),
+                            genre = updated.genre,
                             title = updated.title,
                             status = updated.status,
                             thumbnailUrl = updated.thumbnailUrl,
@@ -273,10 +280,10 @@ class AnimeRepositoryImpl(
                             backgroundLastModified = updated.backgroundLastModified,
                             dateAdded = updated.dateAdded,
                             animeId = updated.id,
-                            updateStrategy = AnimeUpdateStrategyColumnAdapter.encode(updated.updateStrategy),
+                            updateStrategy = updated.updateStrategy,
                             version = updated.version,
                             isSyncing = 0,
-                            fetchType = FetchTypeColumnAdapter.encode(updated.fetchType),
+                            fetchType = updated.fetchType,
                             parentId = updated.parentId,
                             seasonFlags = updated.seasonFlags,
                             seasonNumber = updated.seasonNumber,
@@ -292,8 +299,16 @@ class AnimeRepositoryImpl(
         }
     }
 
-    override suspend fun insertAnime(anime: Anime): Long? {
-        return handler.awaitOneOrNullExecutable(inTransaction = true) { db ->
+    override suspend fun insertAnime(anime: Anime): Long? = fenced { insertAnimeDirect(anime) }
+
+    private suspend fun insertAnimeDirect(anime: Anime): Long? {
+        return handler.await(inTransaction = true) { db ->
+            val existing = db.animesQueries
+                .getAnimeByUrlAndSource(anime.url, anime.source, AnimeMapper::mapAnime)
+                .executeAsOneOrNull()
+            if (existing != null) {
+                return@await existing.id
+            }
             db.animesQueries.insert(
                 source = anime.source,
                 url = anime.url,
@@ -326,7 +341,7 @@ class AnimeRepositoryImpl(
                 seasonNumber = anime.seasonNumber,
                 seasonSourceOrder = anime.seasonSourceOrder,
             )
-            db.animesQueries.selectLastInsertedRowId()
+            db.animesQueries.selectLastInsertedRowId().executeAsOneOrNull()
         }
     }
 
@@ -388,6 +403,26 @@ class AnimeRepositoryImpl(
         customDescription: String?,
         customGenre: List<String>?,
         customStatus: Long?,
+    ): Boolean = fenced {
+        updateAnimeMetadataDirect(
+            animeId,
+            customTitle,
+            customArtist,
+            customAuthor,
+            customDescription,
+            customGenre,
+            customStatus,
+        )
+    }
+
+    private suspend fun updateAnimeMetadataDirect(
+        animeId: Long,
+        customTitle: String?,
+        customArtist: String?,
+        customAuthor: String?,
+        customDescription: String?,
+        customGenre: List<String>?,
+        customStatus: Long?,
     ): Boolean {
         return try {
             handler.await { db ->
@@ -408,7 +443,11 @@ class AnimeRepositoryImpl(
         }
     }
 
-    private suspend fun partialUpdateAnime(vararg animeUpdates: AnimeUpdate) {
+    private suspend fun partialUpdateAnime(vararg animeUpdates: AnimeUpdate) = fenced {
+        partialUpdateAnimeDirect(*animeUpdates)
+    }
+
+    private suspend fun partialUpdateAnimeDirect(vararg animeUpdates: AnimeUpdate) {
         handler.await(inTransaction = true) { db ->
             animeUpdates.forEach { value ->
                 db.animesQueries.update(
@@ -418,7 +457,7 @@ class AnimeRepositoryImpl(
                     author = value.author,
                     description = value.description,
                     notes = value.notes,
-                    genre = value.genre?.let(StringListColumnAdapter::encode),
+                    genre = value.genre,
                     title = value.title,
                     status = value.status,
                     thumbnailUrl = value.thumbnailUrl,
@@ -435,10 +474,10 @@ class AnimeRepositoryImpl(
                     backgroundLastModified = value.backgroundLastModified,
                     dateAdded = value.dateAdded,
                     animeId = value.id,
-                    updateStrategy = value.updateStrategy?.let(AnimeUpdateStrategyColumnAdapter::encode),
+                    updateStrategy = value.updateStrategy,
                     version = value.version,
                     isSyncing = 0,
-                    fetchType = value.fetchType?.let(FetchTypeColumnAdapter::encode),
+                    fetchType = value.fetchType,
                     parentId = value.parentId,
                     seasonFlags = value.seasonFlags,
                     seasonNumber = value.seasonNumber,
@@ -448,4 +487,6 @@ class AnimeRepositoryImpl(
             }
         }
     }
+    private suspend fun <T> fenced(block: suspend () -> T): T =
+        DiscoveryMutationFence.withMutation(DiscoveryMediaType.ANIME, block)
 }

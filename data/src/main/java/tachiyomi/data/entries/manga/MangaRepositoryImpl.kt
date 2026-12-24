@@ -3,9 +3,9 @@ package tachiyomi.data.entries.manga
 import kotlinx.coroutines.flow.Flow
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.data.MangaUpdateStrategyColumnAdapter
-import tachiyomi.data.StringListColumnAdapter
 import tachiyomi.data.handlers.manga.MangaDatabaseHandler
+import tachiyomi.domain.discovery.model.DiscoveryMediaType
+import tachiyomi.domain.discovery.service.DiscoveryMutationFence
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
 import tachiyomi.domain.entries.manga.repository.MangaRepository
@@ -97,7 +97,11 @@ class MangaRepositoryImpl(
         }
     }
 
-    override suspend fun insertNetworkMangas(mangas: List<Manga>, autoFavorite: Boolean): List<Manga> {
+    override suspend fun insertNetworkMangas(mangas: List<Manga>, autoFavorite: Boolean): List<Manga> = fenced {
+        insertNetworkMangasDirect(mangas, autoFavorite)
+    }
+
+    private suspend fun insertNetworkMangasDirect(mangas: List<Manga>, autoFavorite: Boolean): List<Manga> {
         if (mangas.isEmpty()) return emptyList()
         return handler.await(inTransaction = true) { db ->
             mangas.map { manga ->
@@ -145,41 +149,45 @@ class MangaRepositoryImpl(
                     } else {
                         local.thumbnailUrl
                     }
-                    val updated = local.copy(
-                        title = manga.title,
-                        thumbnailUrl = thumbnailUrl,
-                    )
-                    db.mangasQueries.update(
-                        source = updated.source,
-                        url = updated.url,
-                        artist = updated.artist,
-                        author = updated.author,
-                        description = updated.description,
-                        notes = updated.notes,
-                        genre = updated.genre?.let(StringListColumnAdapter::encode),
-                        title = updated.title,
-                        status = updated.status,
-                        rating = updated.rating.toDouble(),
-                        thumbnailUrl = updated.thumbnailUrl,
-                        favorite = updated.favorite,
-                        pinned = updated.pinned,
-                        lastUpdate = updated.lastUpdate,
-                        nextUpdate = updated.nextUpdate,
-                        calculateInterval = updated.fetchInterval.toLong(),
-                        initialized = updated.initialized,
-                        viewer = updated.viewerFlags,
-                        chapterFlags = updated.chapterFlags,
-                        coverLastModified = updated.coverLastModified,
-                        dateAdded = updated.dateAdded,
-                        mangaId = updated.id,
-                        updateStrategy = MangaUpdateStrategyColumnAdapter.encode(updated.updateStrategy),
-                        version = updated.version,
-                        isSyncing = 0,
-                        completedAt = updated.completedAt,
-                    )
-                    // Separate statement: coalesce() drops the column adapter type.
-                    db.mangasQueries.updateMemo(memo = updated.memo, mangaId = updated.id)
-                    updated
+                    if (local.title == manga.title && local.thumbnailUrl == thumbnailUrl) {
+                        local
+                    } else {
+                        val updated = local.copy(
+                            title = manga.title,
+                            thumbnailUrl = thumbnailUrl,
+                        )
+                        db.mangasQueries.update(
+                            source = updated.source,
+                            url = updated.url,
+                            artist = updated.artist,
+                            author = updated.author,
+                            description = updated.description,
+                            notes = updated.notes,
+                            genre = updated.genre,
+                            title = updated.title,
+                            status = updated.status,
+                            rating = updated.rating.toDouble(),
+                            thumbnailUrl = updated.thumbnailUrl,
+                            favorite = updated.favorite,
+                            pinned = updated.pinned,
+                            lastUpdate = updated.lastUpdate,
+                            nextUpdate = updated.nextUpdate,
+                            calculateInterval = updated.fetchInterval.toLong(),
+                            initialized = updated.initialized,
+                            viewer = updated.viewerFlags,
+                            chapterFlags = updated.chapterFlags,
+                            coverLastModified = updated.coverLastModified,
+                            dateAdded = updated.dateAdded,
+                            mangaId = updated.id,
+                            updateStrategy = updated.updateStrategy,
+                            version = updated.version,
+                            isSyncing = 0,
+                            completedAt = updated.completedAt,
+                        )
+                        // Separate statement: coalesce() drops the column adapter type.
+                        db.mangasQueries.updateMemo(memo = updated.memo, mangaId = updated.id)
+                        updated
+                    }
                 } else if (autoFavorite && !local.favorite) {
                     val updated = local.copy(favorite = true, dateAdded = System.currentTimeMillis())
                     db.mangasQueries.update(
@@ -189,7 +197,7 @@ class MangaRepositoryImpl(
                         author = updated.author,
                         description = updated.description,
                         notes = updated.notes,
-                        genre = updated.genre?.let(StringListColumnAdapter::encode),
+                        genre = updated.genre,
                         title = updated.title,
                         status = updated.status,
                         rating = updated.rating.toDouble(),
@@ -205,7 +213,7 @@ class MangaRepositoryImpl(
                         coverLastModified = updated.coverLastModified,
                         dateAdded = updated.dateAdded,
                         mangaId = updated.id,
-                        updateStrategy = MangaUpdateStrategyColumnAdapter.encode(updated.updateStrategy),
+                        updateStrategy = updated.updateStrategy,
                         version = updated.version,
                         isSyncing = 0,
                         completedAt = updated.completedAt,
@@ -228,7 +236,7 @@ class MangaRepositoryImpl(
                             author = updated.author,
                             description = updated.description,
                             notes = updated.notes,
-                            genre = updated.genre?.let(StringListColumnAdapter::encode),
+                            genre = updated.genre,
                             title = updated.title,
                             status = updated.status,
                             rating = updated.rating.toDouble(),
@@ -244,7 +252,7 @@ class MangaRepositoryImpl(
                             coverLastModified = updated.coverLastModified,
                             dateAdded = updated.dateAdded,
                             mangaId = updated.id,
-                            updateStrategy = MangaUpdateStrategyColumnAdapter.encode(updated.updateStrategy),
+                            updateStrategy = updated.updateStrategy,
                             version = updated.version,
                             isSyncing = 0,
                             completedAt = updated.completedAt,
@@ -259,8 +267,16 @@ class MangaRepositoryImpl(
         }
     }
 
-    override suspend fun insertManga(manga: Manga): Long? {
-        return handler.awaitOneOrNullExecutable(inTransaction = true) { db ->
+    override suspend fun insertManga(manga: Manga): Long? = fenced { insertMangaDirect(manga) }
+
+    private suspend fun insertMangaDirect(manga: Manga): Long? {
+        return handler.await(inTransaction = true) { db ->
+            val existing = db.mangasQueries
+                .getMangaByUrlAndSource(manga.url, manga.source, MangaMapper::mapManga)
+                .executeAsOneOrNull()
+            if (existing != null) {
+                return@await existing.id
+            }
             db.mangasQueries.insert(
                 source = manga.source,
                 url = manga.url,
@@ -288,7 +304,7 @@ class MangaRepositoryImpl(
                 memo = manga.memo,
                 completedAt = manga.completedAt,
             )
-            db.mangasQueries.selectLastInsertedRowId()
+            db.mangasQueries.selectLastInsertedRowId().executeAsOneOrNull()
         }
     }
 
@@ -312,12 +328,11 @@ class MangaRepositoryImpl(
         }
     }
 
-    private suspend fun partialUpdateManga(vararg mangaUpdates: MangaUpdate) {
-        // E-M6: events were emitted unconditionally (whenever favorite != null, regardless of an
-        // actual flip - the comment claimed otherwise) and INSIDE the open transaction: the
-        // achievement handler on another dispatcher could re-read the DB before the commit (stale
-        // snapshot), and a rolled-back transaction left the events emitted. Read the previous
-        // flag inside the transaction, emit only real flips, after the commit.
+    private suspend fun partialUpdateManga(vararg mangaUpdates: MangaUpdate) = fenced {
+        partialUpdateMangaDirect(*mangaUpdates)
+    }
+
+    private suspend fun partialUpdateMangaDirect(vararg mangaUpdates: MangaUpdate) {
         handler.await(inTransaction = true) { db ->
             mangaUpdates.forEach { value ->
                 db.mangasQueries.update(
@@ -327,7 +342,7 @@ class MangaRepositoryImpl(
                     author = value.author,
                     description = value.description,
                     notes = value.notes,
-                    genre = value.genre?.let(StringListColumnAdapter::encode),
+                    genre = value.genre,
                     title = value.title,
                     status = value.status,
                     rating = value.rating?.toDouble(),
@@ -343,7 +358,7 @@ class MangaRepositoryImpl(
                     coverLastModified = value.coverLastModified,
                     dateAdded = value.dateAdded,
                     mangaId = value.id,
-                    updateStrategy = value.updateStrategy?.let(MangaUpdateStrategyColumnAdapter::encode),
+                    updateStrategy = value.updateStrategy,
                     version = value.version,
                     isSyncing = 0,
                     completedAt = value.completedAt,
@@ -356,6 +371,26 @@ class MangaRepositoryImpl(
     }
 
     override suspend fun updateMangaMetadata(
+        mangaId: Long,
+        customTitle: String?,
+        customArtist: String?,
+        customAuthor: String?,
+        customDescription: String?,
+        customGenre: List<String>?,
+        customStatus: Long?,
+    ): Boolean = fenced {
+        updateMangaMetadataDirect(
+            mangaId,
+            customTitle,
+            customArtist,
+            customAuthor,
+            customDescription,
+            customGenre,
+            customStatus,
+        )
+    }
+
+    private suspend fun updateMangaMetadataDirect(
         mangaId: Long,
         customTitle: String?,
         customArtist: String?,
@@ -382,4 +417,6 @@ class MangaRepositoryImpl(
             false
         }
     }
+    private suspend fun <T> fenced(block: suspend () -> T): T =
+        DiscoveryMutationFence.withMutation(DiscoveryMediaType.MANGA, block)
 }

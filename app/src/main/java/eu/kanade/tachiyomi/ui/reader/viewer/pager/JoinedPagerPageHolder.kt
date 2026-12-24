@@ -327,4 +327,9 @@ class JoinedPagerPageHolder(
         errorLayout?.root?.isVisible = false
         errorLayout = null
     }
+
+    fun setViewportVisible(visible: Boolean) {
+        progressIndicator?.setInViewport(visible)
+        setInViewport(visible)
+    }
 }

@@ -31,6 +31,7 @@ fun NovelScreen(
     onGenreClick: ((String) -> Unit)? = null,
     onGenreLongClick: ((String) -> Unit)? = null,
     onGenresSearch: ((List<String>) -> Unit)? = null,
+    onSourceClick: (() -> Unit)? = null,
     onPosterLongClicked: (() -> Unit)? = null,
     onToggleAllChaptersRead: () -> Unit,
     onShare: (() -> Unit)?,
@@ -71,6 +72,8 @@ fun NovelScreen(
     onMarkPreviousAsReadClicked: (NovelChapter) -> Unit,
     onMultiDownloadClicked: () -> Unit,
     onMultiDeleteClicked: () -> Unit,
+    onOpenDeleteDownloadsClicked: () -> Unit = {},
+    onOpenDeleteReadChaptersClicked: () -> Unit = {},
     onSaveScrollPosition: (Int, Int) -> Unit = { _, _ -> },
     onRetrySuggestions: () -> Unit = {},
     onOpenSuggestions: () -> Unit = {},
@@ -99,6 +102,9 @@ fun NovelScreen(
     val navigator = cafe.adriel.voyager.navigator.LocalNavigator.current
 
     NovelScreenAuroraImpl(
+        onSourceClick = onSourceClick,
+        onOpenDeleteDownloadsClicked = onOpenDeleteDownloadsClicked,
+        onOpenDeleteReadChaptersClicked = onOpenDeleteReadChaptersClicked,
         onToggleSort = onToggleSort,
         onToggleUnreadFilter = onToggleUnreadFilter,
         state = state,

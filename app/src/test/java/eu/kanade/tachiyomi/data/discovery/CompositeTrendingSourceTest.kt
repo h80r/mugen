@@ -1,4 +1,4 @@
-﻿package eu.kanade.tachiyomi.data.discovery
+package eu.kanade.tachiyomi.data.discovery
 
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
@@ -75,7 +75,7 @@ class CompositeTrendingSourceTest {
         result.first().title shouldBe "Frieren"
         result.first().provider shouldBe "shikimori_trend"
         shikimori.fetchCalled shouldBe true
-        jikan.fetchCalled shouldBe false
+        jikan.fetchCalled shouldBe true
         anilist.fetchCalled shouldBe false
     }
 
@@ -129,7 +129,7 @@ class CompositeTrendingSourceTest {
         result.first().title shouldBe "Chainsaw Man"
         result.first().provider shouldBe "mangadex_trend"
         mangadex.fetchCalled shouldBe true
-        shikimori.fetchCalled shouldBe false
+        shikimori.fetchCalled shouldBe true
         anilist.fetchCalled shouldBe false
     }
 
@@ -206,9 +206,10 @@ class CompositeTrendingSourceTest {
     }
 
     @Test
-    fun `novel fetchMeta skips shikimori even in russian locale`() = runTest {
+    fun `novel fetchMeta prefers shikimori in russian locale and falls back to anilist`() = runTest {
+        val shikiMeta = DiscoveryMeta("Описание ранобэ", listOf("Фэнтези"), "Re:Zero")
         val aniMeta = DiscoveryMeta("LN description", listOf("Fantasy"), null)
-        val shikimori = MockTrendingSource("shikimori", meta = DiscoveryMeta("wrong", emptyList(), null))
+        val shikimori = MockTrendingSource("shikimori", meta = shikiMeta)
         val anilist = MockTrendingSource("anilist", meta = aniMeta)
 
         val composite = CompositeTrendingSource(
@@ -220,9 +221,43 @@ class CompositeTrendingSourceTest {
         )
 
         val result = composite.fetchMeta("Re:Zero", DiscoveryMediaType.NOVEL)
-        result shouldBe aniMeta
-        shikimori.fetchMetaCalled shouldBe false
-        anilist.fetchMetaCalled shouldBe true
+        result shouldBe shikiMeta
+        shikimori.fetchMetaCalled shouldBe true
+        anilist.fetchMetaCalled shouldBe false
+
+        val compositeFallback = CompositeTrendingSource(
+            shikimori = MockTrendingSource("shikimori", meta = null),
+            mangadex = MockTrendingSource("mangadex"),
+            jikan = MockTrendingSource("jikan"),
+            anilist = anilist,
+            isRussianLocaleProvider = { true },
+        )
+        compositeFallback.fetchMeta("Fallback Novel", DiscoveryMediaType.NOVEL) shouldBe aniMeta
+    }
+
+    @Test
+    fun `fetch and fetchByGenres throw when all providers fail`() = runTest {
+        val composite = CompositeTrendingSource(
+            shikimori = MockTrendingSource("shikimori", shouldFail = true),
+            mangadex = MockTrendingSource("mangadex", shouldFail = true),
+            jikan = MockTrendingSource("jikan", shouldFail = true),
+            anilist = MockTrendingSource("anilist", shouldFail = true),
+        )
+        var fetchThrew = false
+        try {
+            composite.fetch(DiscoveryMediaType.NOVEL)
+        } catch (_: IOException) {
+            fetchThrew = true
+        }
+        fetchThrew shouldBe true
+
+        var genreThrew = false
+        try {
+            composite.fetchByGenres(DiscoveryMediaType.NOVEL, listOf("Fantasy"))
+        } catch (_: IOException) {
+            genreThrew = true
+        }
+        genreThrew shouldBe true
     }
 
     @Test
@@ -281,5 +316,26 @@ class CompositeTrendingSourceTest {
 
         val result = composite.fetchMeta("Solo Leveling RU", DiscoveryMediaType.MANGA)
         result?.description shouldBe "Отличная история об охотниках"
+    }
+
+    @Test
+    fun `trend fetch merges primary and secondary providers deduped`() = runTest {
+        val primary = MockTrendingSource(
+            "mangadex",
+            items = listOf(
+                DiscoveryTrendingItem("A", "a", null, 0L, null),
+                DiscoveryTrendingItem("B", "b", null, 0L, null),
+            ),
+        )
+        val secondary = MockTrendingSource(
+            "shikimori",
+            items = listOf(
+                DiscoveryTrendingItem("B", "b", null, 0L, null),
+                DiscoveryTrendingItem("C", "c", null, 0L, null),
+            ),
+        )
+        val composite = CompositeTrendingSource(shikimori = secondary, mangadex = primary)
+        composite.fetch(DiscoveryMediaType.MANGA, TrendSeason.CURRENT, TrendSort.POPULARITY, 1, emptySet())
+            .map { it.cleanTitle } shouldBe listOf("a", "b", "c")
     }
 }

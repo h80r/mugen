@@ -51,6 +51,7 @@ fun AnimeScreen(
     onGenreClick: ((String) -> Unit)? = null,
     onGenreLongClick: ((String) -> Unit)? = null,
     onGenresSearch: ((List<String>) -> Unit)? = null,
+    onSourceClick: (() -> Unit)? = null,
 
     onFilterButtonClicked: () -> Unit,
     onRefresh: () -> Unit,
@@ -102,6 +103,8 @@ fun AnimeScreen(
     onClickEditInfo: (() -> Unit)? = null,
     onRetrySuggestions: () -> Unit = {},
     onOpenSuggestions: () -> Unit = {},
+    onDeleteDownloadsClicked: () -> Unit = {},
+    onDeleteReadEpisodesClicked: () -> Unit = {},
 ) {
     val uiPreferences = Injekt.get<eu.kanade.domain.ui.UiPreferences>()
     val autoJumpToNextEnabled by uiPreferences.entryAutoJumpToNextAnime().collectAsState()
@@ -122,6 +125,9 @@ fun AnimeScreen(
     }.takeIf { state.source is ConfigurableAnimeSource }
 
     AnimeScreenAuroraImpl(
+        onSourceClick = onSourceClick,
+        onDeleteDownloadsClicked = onDeleteDownloadsClicked,
+        onDeleteReadEpisodesClicked = onDeleteReadEpisodesClicked,
         onToggleSort = onToggleSort,
         onToggleUnseenFilter = onToggleUnseenFilter,
         state = state,

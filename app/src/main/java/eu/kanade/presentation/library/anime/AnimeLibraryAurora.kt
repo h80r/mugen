@@ -22,6 +22,10 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AuroraCard
 import eu.kanade.presentation.library.AURORA_LARGE_GRID_PERFORMANCE_THRESHOLD
+import eu.kanade.presentation.library.anime.components.SeriesStackedCoverCard
+import eu.kanade.presentation.library.components.AuroraLibraryListBadgeData
+import eu.kanade.presentation.library.components.AuroraLibraryListRow
+import eu.kanade.presentation.library.components.AuroraLibraryListRowDivider
 import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.presentation.library.components.GlowContourLibraryGridItem
 import eu.kanade.presentation.library.components.LazyLibraryGrid
@@ -34,6 +38,7 @@ import eu.kanade.presentation.library.components.resolveGlowContourCornerIndicat
 import eu.kanade.presentation.library.components.resolveGlowContourLibraryTextSpec
 import eu.kanade.presentation.library.components.shouldShowContinueViewingAction
 import eu.kanade.presentation.library.resolveAnimeLibraryCardProgressPercent
+import eu.kanade.presentation.library.resolveAuroraLibraryListRowMetrics
 import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.theme.aurora.adaptive.auroraCenteredMaxWidth
 import eu.kanade.presentation.theme.aurora.adaptive.rememberAuroraAdaptiveSpec
@@ -42,8 +47,10 @@ import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
 import tachiyomi.domain.entries.anime.model.AnimeCover
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.library.model.AuroraLibraryCardStyle
+import tachiyomi.domain.library.model.AuroraLibraryListStyle
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.series.model.SeriesCoverMode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.Badge
@@ -56,20 +63,21 @@ import tachiyomi.presentation.core.util.plus
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.lazy.itemsIndexed as listItemsIndexed
 
 @Composable
 fun AnimeLibraryAuroraContent(
     items: List<AnimeLibraryItem>,
-    selection: List<LibraryAnime>,
+    selection: List<AnimeLibraryItem>,
     selectedIds: Set<Long> = selection.idsToHashSet { it.id },
     searchQuery: String?,
     hasActiveFilters: Boolean,
     displayMode: LibraryDisplayMode,
     columns: Int,
     onAnimeClicked: (Long) -> Unit,
-    onToggleSelection: (LibraryAnime) -> Unit,
-    onToggleRangeSelection: (LibraryAnime) -> Unit,
+    onSeriesClicked: (Long) -> Unit = {},
+    onToggleSelection: (AnimeLibraryItem) -> Unit,
+    onToggleRangeSelection: (AnimeLibraryItem) -> Unit,
     onTogglePinned: (AnimeLibraryItem) -> Unit,
     onContinueWatchingClicked: ((LibraryAnime) -> Unit)?,
     onGlobalSearchClicked: () -> Unit,
@@ -80,7 +88,10 @@ fun AnimeLibraryAuroraContent(
     gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val auroraAdaptiveSpec = rememberAuroraAdaptiveSpec()
-    val auroraCardStyle by libraryPreferences.auroraLibraryCardStyle().collectAsState()
+    val auroraCardStyle by remember(libraryPreferences) { libraryPreferences.auroraLibraryCardStyle() }.collectAsState()
+    val auroraListStyle by remember(libraryPreferences) { libraryPreferences.auroraLibraryListStyle() }.collectAsState()
+    val auroraListSize by remember(libraryPreferences) { libraryPreferences.auroraLibraryListSize() }.collectAsState()
+    val showUnreadBadge by remember(libraryPreferences) { libraryPreferences.unreadBadge() }.collectAsState()
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     val enabledAuras by uiPreferences.enabledAuras().collectAsState()
     val useGlowContourCards = auroraCardStyle == AuroraLibraryCardStyle.GlowContour
@@ -98,11 +109,14 @@ fun AnimeLibraryAuroraContent(
 
     val safeColumns = columns.coerceAtLeast(0)
     val isSelectionMode = selection.isNotEmpty()
-    val onClickAnime = { anime: LibraryAnime ->
+    val onClickAnime = { item: AnimeLibraryItem ->
         if (isSelectionMode) {
-            onToggleSelection(anime)
+            onToggleSelection(item)
         } else {
-            onAnimeClicked(anime.anime.id)
+            when (item) {
+                is AnimeLibraryItem.Single -> onAnimeClicked(item.libraryAnime.anime.id)
+                is AnimeLibraryItem.Series -> onSeriesClicked(item.librarySeries.id)
+            }
         }
     }
 
@@ -116,11 +130,15 @@ fun AnimeLibraryAuroraContent(
                 searchQuery = searchQuery,
                 onGlobalSearchClicked = onGlobalSearchClicked,
                 onClick = onClickAnime,
+                onSeriesClicked = onSeriesClicked,
                 onLongClick = onToggleRangeSelection,
                 onTogglePinned = onTogglePinned,
                 onClickContinueWatching = onContinueWatchingClicked,
                 listMaxWidthDp = auroraAdaptiveSpec.listMaxWidthDp,
                 horizontalPaddingDp = auroraAdaptiveSpec.contentHorizontalPaddingDp,
+                listStyle = auroraListStyle,
+                listSize = auroraListSize,
+                showUnreadBadge = showUnreadBadge,
                 state = listState,
             )
         }
@@ -138,6 +156,7 @@ fun AnimeLibraryAuroraContent(
                     onGlobalSearchClicked = onGlobalSearchClicked,
                     showMetadata = true,
                     onClick = onClickAnime,
+                    onSeriesClicked = onSeriesClicked,
                     onLongClick = onToggleRangeSelection,
                     onTogglePinned = onTogglePinned,
                     onClickContinueWatching = onContinueWatchingClicked,
@@ -158,6 +177,7 @@ fun AnimeLibraryAuroraContent(
                     selection = selection,
                     selectedIds = selectedIds,
                     onClick = onClickAnime,
+                    onSeriesClicked = onSeriesClicked,
                     onLongClick = onToggleRangeSelection,
                     onTogglePinned = onTogglePinned,
                     onClickContinueWatching = onContinueWatchingClicked,
@@ -179,6 +199,7 @@ fun AnimeLibraryAuroraContent(
                 onGlobalSearchClicked = onGlobalSearchClicked,
                 showMetadata = false,
                 onClick = onClickAnime,
+                onSeriesClicked = onSeriesClicked,
                 onLongClick = onToggleRangeSelection,
                 onTogglePinned = onTogglePinned,
                 onClickContinueWatching = onContinueWatchingClicked,
@@ -203,6 +224,7 @@ fun AnimeLibraryAuroraContent(
                 onGlobalSearchClicked = onGlobalSearchClicked,
                 showMetadata = true,
                 onClick = onClickAnime,
+                onSeriesClicked = onSeriesClicked,
                 onLongClick = onToggleRangeSelection,
                 onTogglePinned = onTogglePinned,
                 onClickContinueWatching = onContinueWatchingClicked,
@@ -222,33 +244,48 @@ fun AnimeLibraryAuroraContent(
 private fun AnimeLibraryAuroraList(
     items: List<AnimeLibraryItem>,
     contentPadding: PaddingValues,
-    selection: List<LibraryAnime>,
+    selection: List<AnimeLibraryItem>,
     selectedIds: Set<Long>,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
-    onClick: (LibraryAnime) -> Unit,
-    onLongClick: (LibraryAnime) -> Unit,
+    onClick: (AnimeLibraryItem) -> Unit,
+    onSeriesClicked: (Long) -> Unit,
+    onLongClick: (AnimeLibraryItem) -> Unit,
     onTogglePinned: (AnimeLibraryItem) -> Unit,
     onClickContinueWatching: ((LibraryAnime) -> Unit)?,
     listMaxWidthDp: Int?,
     horizontalPaddingDp: Int,
+    listStyle: AuroraLibraryListStyle,
+    listSize: Int,
+    showUnreadBadge: Boolean,
     state: LazyListState,
 ) {
     val colors = AuroraTheme.colors
     val showPinnedSection = remember(items) { items.containsAtLeastMatches(requiredCount = 2) { it.pinned } }
+    val isBanner = listStyle == AuroraLibraryListStyle.Banner
+    val rowMetrics = remember(listStyle, listSize) {
+        resolveAuroraLibraryListRowMetrics(style = listStyle, sizeSetting = listSize)
+    }
 
     FastScrollLazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = contentPadding + PaddingValues(horizontal = horizontalPaddingDp.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = if (isBanner) {
+            contentPadding + PaddingValues(horizontal = horizontalPaddingDp.dp, vertical = 12.dp)
+        } else {
+            contentPadding + PaddingValues(vertical = 8.dp)
+        },
+        verticalArrangement = if (isBanner) Arrangement.spacedBy(12.dp) else Arrangement.Top,
     ) {
         item {
             if (!searchQuery.isNullOrEmpty()) {
                 GlobalSearchItem(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .auroraCenteredMaxWidth(listMaxWidthDp),
+                        .auroraCenteredMaxWidth(listMaxWidthDp)
+                        .then(
+                            if (isBanner) Modifier else Modifier.padding(horizontal = horizontalPaddingDp.dp),
+                        ),
                     searchQuery = searchQuery,
                     onClick = onGlobalSearchClicked,
                 )
@@ -260,27 +297,49 @@ private fun AnimeLibraryAuroraList(
                 PinnedSectionHeader(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .auroraCenteredMaxWidth(listMaxWidthDp),
+                        .auroraCenteredMaxWidth(listMaxWidthDp)
+                        .then(
+                            if (isBanner) Modifier else Modifier.padding(horizontal = horizontalPaddingDp.dp),
+                        ),
                 )
             }
         }
 
-        listItems(
+        listItemsIndexed(
             items = items,
-            key = { it.libraryAnime.id },
-            contentType = { "anime_library_aurora_list_item" },
-        ) { libraryItem ->
+            key = { _, item -> item.id },
+            contentType = { _, _ -> "anime_library_aurora_list_${listStyle.name}" },
+        ) { index, libraryItem ->
+            val isSeries = libraryItem is AnimeLibraryItem.Series
             val libraryAnime = libraryItem.libraryAnime
-            val anime = libraryAnime.anime
-            val subtitle = if (libraryAnime.totalCount > 0) {
-                "${libraryAnime.seenCount}/${libraryAnime.totalCount} ${stringResource(AYMR.strings.episodes)}"
+            val targetAnime = if (isSeries) {
+                libraryItem.librarySeries.entries.firstOrNull {
+                    it.anime.id == libraryItem.librarySeries.activeAnime?.id
+                } ?: libraryAnime
+            } else {
+                libraryAnime
+            }
+            val anime = libraryItem.coverAnime ?: targetAnime.anime
+            val title = if (isSeries) libraryItem.title else anime.displayTitle
+            val subtitle = if (libraryItem.totalEpisodes > 0) {
+                stringResource(
+                    AYMR.strings.anime_series_episodes_progress,
+                    libraryItem.seenCount,
+                    libraryItem.totalEpisodes,
+                )
             } else {
                 null
             }
+            val visibleUnseenCount = libraryItem.unseenCount.takeIf { showUnreadBadge && it > 0 }
             val hasBadge = libraryItem.downloadCount > 0 ||
-                libraryItem.unseenCount > 0 ||
+                visibleUnseenCount != null ||
                 libraryItem.isLocal ||
                 libraryItem.sourceLanguage.isNotBlank()
+            val seriesHeaderText = if (isSeries) {
+                stringResource(AYMR.strings.anime_series_caption_label)
+            } else {
+                null
+            }
 
             val coverData = remember(anime) {
                 AnimeCover(
@@ -291,76 +350,134 @@ private fun AnimeLibraryAuroraList(
                     lastModified = anime.coverLastModified,
                 )
             }
-            AuroraCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .auroraCenteredMaxWidth(listMaxWidthDp)
-                    .aspectRatio(2.2f),
-                title = anime.displayTitle,
-                coverData = coverData,
-                subtitle = subtitle,
-                badge = if (hasBadge) {
-                    {
-                        BadgeGroup {
-                            if (libraryItem.downloadCount > 0) {
-                                Badge(
-                                    text = libraryItem.downloadCount.toString(),
-                                    color = colors.accent,
-                                    textColor = colors.textOnAccent,
-                                    shape = RoundedCornerShape(4.dp),
-                                )
-                            }
-                            if (libraryItem.unseenCount > 0) {
-                                Badge(
-                                    text = libraryItem.unseenCount.toString(),
-                                    color = colors.accent,
-                                    textColor = colors.textOnAccent,
-                                    shape = RoundedCornerShape(4.dp),
-                                )
-                            }
-                            if (libraryItem.isLocal) {
-                                Badge(
-                                    text = stringResource(AYMR.strings.aurora_local),
-                                    color = colors.accent,
-                                    textColor = colors.textOnAccent,
-                                    shape = RoundedCornerShape(4.dp),
-                                )
-                            } else if (libraryItem.sourceLanguage.isNotBlank()) {
-                                Badge(
-                                    // H12: locale-sensitive uppercase() mangled ISO language codes.
-                                    text = libraryItem.sourceLanguage.uppercase(java.util.Locale.ROOT),
-                                    color = colors.accent,
-                                    textColor = colors.textOnAccent,
-                                    shape = RoundedCornerShape(4.dp),
-                                )
+            val onItemClick = {
+                if (isSeries && selection.isEmpty()) {
+                    onSeriesClicked(libraryItem.librarySeries.id)
+                } else {
+                    onClick(libraryItem)
+                }
+            }
+            val continueAction: (() -> Unit)? = if (
+                shouldShowContinueViewingAction(
+                    hasContinueAction = onClickContinueWatching != null,
+                    remainingCount = libraryItem.unseenCount,
+                )
+            ) {
+                { onClickContinueWatching?.invoke(targetAnime) }
+            } else {
+                null
+            }
+
+            if (isBanner) {
+                AuroraCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .auroraCenteredMaxWidth(listMaxWidthDp)
+                        .aspectRatio(2.2f),
+                    title = title,
+                    coverData = coverData,
+                    subtitle = subtitle,
+                    seriesHeaderText = seriesHeaderText,
+                    customCover = if (isSeries && libraryItem.librarySeries.series.coverMode == SeriesCoverMode.AUTO) {
+                        {
+                            SeriesStackedCoverCard(
+                                covers = libraryItem.covers,
+                                isSelected = selectedIds.contains(libraryItem.id),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    badge = if (hasBadge) {
+                        {
+                            BadgeGroup {
+                                if (libraryItem.downloadCount > 0) {
+                                    Badge(
+                                        text = libraryItem.downloadCount.toString(),
+                                        color = colors.accent,
+                                        textColor = colors.textOnAccent,
+                                        shape = RoundedCornerShape(4.dp),
+                                    )
+                                }
+                                if (visibleUnseenCount != null) {
+                                    Badge(
+                                        text = visibleUnseenCount.toString(),
+                                        color = colors.accent,
+                                        textColor = colors.textOnAccent,
+                                        shape = RoundedCornerShape(4.dp),
+                                    )
+                                }
+                                if (libraryItem.isLocal) {
+                                    Badge(
+                                        text = stringResource(AYMR.strings.aurora_local),
+                                        color = colors.accent,
+                                        textColor = colors.textOnAccent,
+                                        shape = RoundedCornerShape(4.dp),
+                                    )
+                                } else if (libraryItem.sourceLanguage.isNotBlank()) {
+                                    Badge(
+                                        // H12: locale-sensitive uppercase() mangled ISO language codes.
+                                        text = libraryItem.sourceLanguage.uppercase(java.util.Locale.ROOT),
+                                        color = colors.accent,
+                                        textColor = colors.textOnAccent,
+                                        shape = RoundedCornerShape(4.dp),
+                                    )
+                                }
                             }
                         }
-                    }
-                } else {
-                    null
-                },
-                topEndBadge = if (libraryItem.pinned) {
-                    { PinnedBadge() }
-                } else {
-                    null
-                },
-                menuContent = null,
-                onClick = { onClick(libraryAnime) },
-                onLongClick = { onLongClick(libraryAnime) },
-                onClickContinueViewing = if (
-                    shouldShowContinueViewingAction(
-                        hasContinueAction = onClickContinueWatching != null,
-                        remainingCount = libraryItem.libraryAnime.unseenCount,
-                    )
+                    } else {
+                        null
+                    },
+                    topEndBadge = if (libraryItem.pinned) {
+                        { PinnedBadge() }
+                    } else {
+                        null
+                    },
+                    menuContent = null,
+                    onClick = onItemClick,
+                    onLongClick = { onLongClick(libraryItem) },
+                    onClickContinueViewing = continueAction,
+                    isSelected = selectedIds.contains(libraryItem.id),
+                    coverHeightFraction = 0.62f,
+                    titleMaxLines = 1,
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .auroraCenteredMaxWidth(listMaxWidthDp),
                 ) {
-                    { onClickContinueWatching?.invoke(libraryAnime) }
-                } else {
-                    null
-                },
-                isSelected = selectedIds.contains(libraryAnime.id),
-                coverHeightFraction = 0.62f,
-                titleMaxLines = 1,
-            )
+                    if (index > 0) {
+                        AuroraLibraryListRowDivider()
+                    }
+                    AuroraLibraryListRow(
+                        title = title,
+                        coverData = coverData,
+                        metrics = rowMetrics,
+                        seriesHeaderText = seriesHeaderText,
+                        subtitle = subtitle,
+                        progressPercent = if (rowMetrics.showProgressBar) {
+                            resolveAnimeLibraryCardProgressPercent(
+                                seenCount = libraryItem.seenCount,
+                                totalCount = libraryItem.totalEpisodes,
+                            )
+                        } else {
+                            null
+                        },
+                        badgeData = AuroraLibraryListBadgeData(
+                            downloadLabel = libraryItem.downloadCount.takeIf { it > 0 }?.toString(),
+                            unreadCount = visibleUnseenCount,
+                            isLocal = libraryItem.isLocal,
+                            language = libraryItem.sourceLanguage.takeIf { !libraryItem.isLocal && it.isNotBlank() },
+                        ),
+                        isPinned = libraryItem.pinned,
+                        isSelected = selectedIds.contains(libraryItem.id),
+                        onClick = onItemClick,
+                        onLongClick = { onLongClick(libraryItem) },
+                        onClickContinueViewing = continueAction,
+                    )
+                }
+            }
         }
     }
 }
@@ -370,13 +487,14 @@ private fun AnimeLibraryAuroraCardGrid(
     items: List<AnimeLibraryItem>,
     columns: Int,
     contentPadding: PaddingValues,
-    selection: List<LibraryAnime>,
+    selection: List<AnimeLibraryItem>,
     selectedIds: Set<Long>,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
     showMetadata: Boolean,
-    onClick: (LibraryAnime) -> Unit,
-    onLongClick: (LibraryAnime) -> Unit,
+    onClick: (AnimeLibraryItem) -> Unit,
+    onSeriesClicked: (Long) -> Unit,
+    onLongClick: (AnimeLibraryItem) -> Unit,
     onTogglePinned: (AnimeLibraryItem) -> Unit,
     onClickContinueWatching: ((LibraryAnime) -> Unit)?,
     listMaxWidthDp: Int?,
@@ -414,7 +532,7 @@ private fun AnimeLibraryAuroraCardGrid(
 
         gridItems(
             items = items,
-            key = { it.libraryAnime.id },
+            key = { it.id },
             contentType = {
                 if (showMetadata) {
                     "anime_library_aurora_comfortable_grid_item"
@@ -423,10 +541,28 @@ private fun AnimeLibraryAuroraCardGrid(
                 }
             },
         ) { libraryItem ->
+            val isSeries = libraryItem is AnimeLibraryItem.Series
             val libraryAnime = libraryItem.libraryAnime
-            val anime = libraryAnime.anime
-            val subtitle = if (showMetadata && libraryAnime.totalCount > 0) {
-                "${libraryAnime.seenCount}/${libraryAnime.totalCount} ${stringResource(AYMR.strings.episodes)}"
+            val targetAnime = if (isSeries) {
+                libraryItem.librarySeries.entries.firstOrNull {
+                    it.anime.id == libraryItem.librarySeries.activeAnime?.id
+                } ?: libraryAnime
+            } else {
+                libraryAnime
+            }
+            val anime = libraryItem.coverAnime ?: targetAnime.anime
+            val title = if (isSeries) libraryItem.title else anime.displayTitle
+            val subtitle = if (showMetadata && libraryItem.totalEpisodes > 0) {
+                stringResource(
+                    AYMR.strings.anime_series_episodes_progress,
+                    libraryItem.seenCount,
+                    libraryItem.totalEpisodes,
+                )
+            } else {
+                null
+            }
+            val seriesHeaderText = if (isSeries) {
+                stringResource(AYMR.strings.anime_series_caption_label)
             } else {
                 null
             }
@@ -435,12 +571,12 @@ private fun AnimeLibraryAuroraCardGrid(
                 libraryItem.isLocal ||
                 libraryItem.sourceLanguage.isNotBlank()
             val progressPercent = resolveAnimeLibraryCardProgressPercent(
-                seenCount = libraryAnime.seenCount,
-                totalCount = libraryAnime.totalCount,
+                seenCount = libraryItem.seenCount,
+                totalCount = libraryItem.totalEpisodes,
             )
             val cornerIndicatorState = resolveGlowContourCornerIndicatorState(
                 hasContinueAction = onClickContinueWatching != null,
-                remainingCount = libraryItem.libraryAnime.unseenCount,
+                remainingCount = libraryItem.unseenCount,
                 isFinished = anime.status == SAnime.COMPLETED.toLong() ||
                     anime.status == SAnime.PUBLISHING_FINISHED.toLong() ||
                     anime.status == SAnime.CANCELLED.toLong(),
@@ -459,15 +595,26 @@ private fun AnimeLibraryAuroraCardGrid(
             if (useGlowContourCards) {
                 GlowContourLibraryGridItem(
                     modifier = Modifier,
-                    title = anime.displayTitle,
+                    title = title,
                     subtitle = subtitle,
                     coverData = coverData,
                     progressPercent = progressPercent,
                     cardAspectRatio = 0.76f,
                     cornerIndicatorState = cornerIndicatorState,
-                    textSpec = textSpec,
+                    seriesHeaderText = seriesHeaderText,
                     enabledAuras = enabledAuras,
                     performanceMode = performanceMode,
+                    customCover = if (isSeries && libraryItem.librarySeries.series.coverMode == SeriesCoverMode.AUTO) {
+                        {
+                            SeriesStackedCoverCard(
+                                covers = libraryItem.covers,
+                                isSelected = selectedIds.contains(libraryItem.id),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    textSpec = textSpec,
                     badge = if (hasBadge) {
                         {
                             AnimeAuroraBadgeGroup(
@@ -484,29 +631,44 @@ private fun AnimeLibraryAuroraCardGrid(
                         null
                     },
                     menuContent = null,
-                    onClick = { onClick(libraryAnime) },
-                    onLongClick = { onLongClick(libraryAnime) },
+                    onClick = {
+                        if (isSeries && selection.isEmpty()) {
+                            onSeriesClicked(libraryItem.librarySeries.id)
+                        } else {
+                            onClick(libraryItem)
+                        }
+                    },
+                    onLongClick = { onLongClick(libraryItem) },
                     onClickContinueViewing = if (
                         shouldShowContinueViewingAction(
                             hasContinueAction = onClickContinueWatching != null,
-                            remainingCount = libraryItem.libraryAnime.unseenCount,
+                            remainingCount = libraryItem.unseenCount,
                         )
                     ) {
-                        { onClickContinueWatching?.invoke(libraryAnime) }
+                        { onClickContinueWatching?.invoke(targetAnime) }
                     } else {
                         null
                     },
-                    isSelected = selectedIds.contains(libraryAnime.id),
-
+                    isSelected = selectedIds.contains(libraryItem.id),
                     gridColumns = columns,
                 )
             } else {
                 AuroraCard(
                     modifier = Modifier.aspectRatio(if (showMetadata) 0.66f else 0.6f),
-                    title = anime.displayTitle,
+                    title = title,
                     coverData = coverData,
-
                     subtitle = subtitle,
+                    seriesHeaderText = seriesHeaderText,
+                    customCover = if (isSeries && libraryItem.librarySeries.series.coverMode == SeriesCoverMode.AUTO) {
+                        {
+                            SeriesStackedCoverCard(
+                                covers = libraryItem.covers,
+                                isSelected = selectedIds.contains(libraryItem.id),
+                            )
+                        }
+                    } else {
+                        null
+                    },
                     badge = if (hasBadge) {
                         {
                             AnimeAuroraBadgeGroup(
@@ -517,20 +679,25 @@ private fun AnimeLibraryAuroraCardGrid(
                     } else {
                         null
                     },
-                    onClick = { onClick(libraryAnime) },
-                    onLongClick = { onLongClick(libraryAnime) },
+                    onClick = {
+                        if (isSeries && selection.isEmpty()) {
+                            onSeriesClicked(libraryItem.librarySeries.id)
+                        } else {
+                            onClick(libraryItem)
+                        }
+                    },
+                    onLongClick = { onLongClick(libraryItem) },
                     onClickContinueViewing = if (
                         shouldShowContinueViewingAction(
                             hasContinueAction = onClickContinueWatching != null,
-                            remainingCount = libraryItem.libraryAnime.unseenCount,
+                            remainingCount = libraryItem.unseenCount,
                         )
                     ) {
-                        { onClickContinueWatching?.invoke(libraryAnime) }
+                        { onClickContinueWatching?.invoke(targetAnime) }
                     } else {
                         null
                     },
-                    isSelected = selectedIds.contains(libraryAnime.id),
-
+                    isSelected = selectedIds.contains(libraryItem.id),
                     coverHeightFraction = if (showMetadata) 0.68f else 1f,
                     titleMaxLines = if (showMetadata) 1 else 2,
                     gridColumns = columns,
@@ -618,7 +785,7 @@ private fun AnimeLibraryAuroraEmptyScreen(
             .fillMaxSize(),
     ) {
         if (!searchQuery.isNullOrEmpty()) {
-            eu.kanade.presentation.library.components.GlobalSearchItem(
+            GlobalSearchItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.CenterHorizontally),

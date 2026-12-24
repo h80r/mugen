@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.discovery
 
 import android.graphics.drawable.ColorDrawable
 import android.view.WindowManager
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,12 +53,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 import coil3.compose.AsyncImage
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import eu.kanade.presentation.components.AuroraCoverPlaceholderVariant
-import eu.kanade.presentation.components.buildAuroraCoverImageRequest
 import eu.kanade.presentation.components.rememberCoverReloadTick
 import eu.kanade.presentation.components.rememberThemeAwareCoverErrorPainter
 import eu.kanade.presentation.entries.components.aurora.rememberAuroraPosterColorFilter
@@ -96,17 +97,14 @@ internal fun DiscoveryPreviewSheet(
     val context = LocalContext.current
     val appHaptics = LocalAppHaptics.current
     val coverReloadTick = rememberCoverReloadTick()
-    val coverRequest = remember(context, item.coverUrl, item.provider, coverReloadTick) {
-        buildAuroraCoverImageRequest(
-            context,
-            discoveryCoverData(
-                coverMediaType,
-                item.provider,
-                item.coverUrl,
-                DiscoveryCoverRecovery.get(coverMediaType, item.cleanTitle),
-            ),
-        )
+    val coverResolution = rememberDiscoveryCoverResolution(
+        item,
+        DiscoveryCoverRecovery.get(coverMediaType, item.cleanTitle),
+    )
+    val coverRequest = remember(context, coverResolution, coverReloadTick) {
+        buildDiscoveryCoverImageRequest(context, coverResolution)
     }
+    val isCoverPending = coverResolution is DiscoveryCoverResolution.PendingCacheOnly
     val fallbackPainter = rememberThemeAwareCoverErrorPainter(variant = AuroraCoverPlaceholderVariant.Portrait)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var isDescriptionExpanded by remember { mutableStateOf(false) }
@@ -172,20 +170,24 @@ internal fun DiscoveryPreviewSheet(
                 .clip(sheetShape)
                 .then(
                     if (hazeState != null && !colors.isEInk) {
-                        Modifier.hazeEffect(
-                            state = hazeState,
-                            style = HazeStyle(
-                                backgroundColor = colors.background,
-                                tint = HazeTint(
-                                    if (isDark) {
-                                        Color(0xFF141824).copy(alpha = 0.76f)
-                                    } else {
-                                        Color.White.copy(alpha = 0.82f)
-                                    },
-                                ),
-                                blurRadius = 28.dp,
-                                noiseFactor = 0.10f,
-                            ),
+                        Modifier.hazeBlur(
+                            input = HazeInput.Sources(hazeState),
+                            style = HazeBlurStyle {
+                                backgroundColor(colors.background)
+                                colorEffects(
+                                    listOf(
+                                        HazeColorEffect.tint(
+                                            if (isDark) {
+                                                Color(0xFF141824).copy(alpha = 0.76f)
+                                            } else {
+                                                Color.White.copy(alpha = 0.82f)
+                                            },
+                                        ),
+                                    ),
+                                )
+                                blurRadius(28.dp)
+                                noiseFactor(0.10f)
+                            },
                         )
                     } else {
                         Modifier.background(
@@ -251,15 +253,30 @@ internal fun DiscoveryPreviewSheet(
                                 RoundedCornerShape(18.dp),
                             ),
                     ) {
-                        AsyncImage(
-                            model = coverRequest,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            colorFilter = rememberAuroraPosterColorFilter(),
-                            modifier = Modifier.matchParentSize(),
-                            error = fallbackPainter,
-                            fallback = fallbackPainter,
-                        )
+                        val coverColorFilter = rememberAuroraPosterColorFilter()
+                        if (coverRequest != null) {
+                            val coverTransform = rememberDiscoveryCoverTransform(
+                                coverRequest = coverRequest,
+                                isCoverPending = isCoverPending,
+                                fallbackPainter = fallbackPainter,
+                            )
+                            AsyncImage(
+                                model = coverRequest,
+                                transform = coverTransform,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                colorFilter = coverColorFilter,
+                                modifier = Modifier.matchParentSize(),
+                            )
+                        } else {
+                            Image(
+                                painter = fallbackPainter,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                colorFilter = coverColorFilter,
+                                modifier = Modifier.matchParentSize(),
+                            )
+                        }
                     }
                 }
 

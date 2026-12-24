@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.data.discovery
 
+import eu.kanade.domain.discovery.service.DiscoveryPreferences
+import tachiyomi.domain.discovery.model.DiscoveryMediaType
+
 /**
  * Результат резолва участия плагинов в подборках «Для тебя»:
  * упорядоченный пул для ряда SOURCE и первичный источник для TASTE/TREND.
@@ -8,6 +11,90 @@ data class SourceParticipation(
     val sourceIds: List<Long>,
     val primarySourceId: Long,
 )
+
+/** Результат сверки установленных плагинов с известным снимком [knownKeys]. */
+internal data class PluginKnownReconciliation(
+    val excludedKeys: Set<String>,
+    val knownKeys: Set<String>,
+    val changedExcluded: Boolean,
+    val changedKnown: Boolean,
+)
+
+/**
+ * Защищает ручной список источников от автодобавления вновь установленных плагинов:
+ * - Если [installedKeys] пуст или [mode] != "manual" — состояние не меняется.
+ * - При первом входе в ручной режим ([knownKeys] пуст) фиксирует текущие установленные плагины
+ *   как базовый снимок без их исключения.
+ * - Далее любой новый ключ (`key !in knownKeys`) автоматически добавляется в [excludedKeys] и [knownKeys].
+ */
+internal fun reconcileKnownPlugins(
+    mode: String,
+    installedKeys: Collection<String>,
+    excludedKeys: Set<String>,
+    knownKeys: Set<String>,
+): PluginKnownReconciliation {
+    val installedSet = installedKeys.asSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .toSet()
+    if (installedSet.isEmpty() || mode != "manual") {
+        return PluginKnownReconciliation(
+            excludedKeys = excludedKeys,
+            knownKeys = knownKeys,
+            changedExcluded = false,
+            changedKnown = false,
+        )
+    }
+    if (knownKeys.isEmpty()) {
+        return PluginKnownReconciliation(
+            excludedKeys = excludedKeys,
+            knownKeys = installedSet,
+            changedExcluded = false,
+            changedKnown = true,
+        )
+    }
+    val newKeys = installedSet - knownKeys
+    if (newKeys.isEmpty()) {
+        return PluginKnownReconciliation(
+            excludedKeys = excludedKeys,
+            knownKeys = knownKeys,
+            changedExcluded = false,
+            changedKnown = false,
+        )
+    }
+    val nextExcluded = excludedKeys + newKeys
+    val nextKnown = knownKeys + installedSet
+    return PluginKnownReconciliation(
+        excludedKeys = nextExcluded,
+        knownKeys = nextKnown,
+        changedExcluded = nextExcluded != excludedKeys,
+        changedKnown = nextKnown != knownKeys,
+    )
+}
+
+/** Применяет [reconcileKnownPlugins] к prefs для [mediaType] и персистит изменения. */
+internal fun reconcileDiscoverySourcePreferences(
+    preferences: DiscoveryPreferences,
+    mediaType: DiscoveryMediaType,
+    installedKeys: Collection<String>,
+): PluginKnownReconciliation = preferences.withSourcePreferencesLock(mediaType) {
+    val mode = preferences.discoverySourceMode(mediaType).get()
+    val excludedPref = preferences.discoverySourceExcluded(mediaType)
+    val knownPref = preferences.discoverySourceKnown(mediaType)
+    val result = reconcileKnownPlugins(
+        mode = mode,
+        installedKeys = installedKeys,
+        excludedKeys = parseKeyCsv(excludedPref.get()),
+        knownKeys = parseKeyCsv(knownPref.get()),
+    )
+    if (result.changedExcluded) {
+        excludedPref.set(formatKeyCsv(result.excludedKeys))
+    }
+    if (result.changedKnown) {
+        knownPref.set(formatKeyCsv(result.knownKeys))
+    }
+    result
+}
 
 /**
  * CSV ключей плагинов (pkgName расширений / id novel-плагинов) → множество.
@@ -41,7 +128,7 @@ internal fun groupSourcesByPlugin(
  * @param weightOrder установленные источники медиатипа: вес библиотеки desc, id asc,
  *   хвост нулевого веса — id asc.
  * allowed = weightOrder − excludedIds;
- * auto берёт top [autoTop], manual — top [manualCap] (soft-cap ручного режима).
+ * auto берёт top [autoTop], manual — все разрешённые (allowed).
  * primary = lastUsed (если задан и не исключён) → первый из sourceIds → fallback (если не исключён) → -1.
  */
 internal fun resolveSourceParticipation(
@@ -51,10 +138,9 @@ internal fun resolveSourceParticipation(
     lastUsedId: Long,
     fallbackId: Long,
     autoTop: Int = 3,
-    manualCap: Int = 8,
 ): SourceParticipation {
     val allowed = weightOrder.filterNot { it in excludedIds }
-    val sourceIds = if (mode == "manual") allowed.take(manualCap) else allowed.take(autoTop)
+    val sourceIds = if (mode == "manual") allowed else allowed.take(autoTop)
     val primary = when {
         lastUsedId > 0 && lastUsedId !in excludedIds -> lastUsedId
         sourceIds.isNotEmpty() -> sourceIds.first()

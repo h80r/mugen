@@ -2,6 +2,12 @@ package eu.kanade.tachiyomi.ui.reader.novel.setting
 
 import androidx.appcompat.app.AppCompatDelegate
 import eu.kanade.tachiyomi.data.download.novel.NovelTranslatedDownloadFormat
+import eu.kanade.tachiyomi.data.translation.profile.LegacyCredentialReferences
+import eu.kanade.tachiyomi.data.translation.profile.LegacyPreferenceAccess
+import eu.kanade.tachiyomi.data.translation.profile.LegacyPreferenceValues
+import eu.kanade.tachiyomi.data.translation.profile.LegacyProvider
+import eu.kanade.tachiyomi.data.translation.profile.LegacyRemovalResult
+import eu.kanade.tachiyomi.data.translation.profile.VerifiedLegacyCredential
 import eu.kanade.tachiyomi.ui.reader.novel.NovelQuoteCardStyle
 import eu.kanade.tachiyomi.ui.reader.novel.replace.ReplaceRule
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +63,7 @@ data class NovelReaderSettings(
     val pageEdgeShadow: Boolean,
     val pageEdgeShadowAlpha: Float,
     val typographyPreset: NovelReaderTypographyPreset = NovelReaderTypographyPreset.CUSTOM,
+    val hyphenationEnabled: Boolean = false,
 
     // Theme
     val theme: NovelReaderTheme,
@@ -108,6 +115,7 @@ data class NovelReaderSettings(
     val fullScreenMode: Boolean,
     val keepScreenOn: Boolean,
     val showScrollPercentage: Boolean,
+    val showPageFooter: Boolean = true,
     val showBatteryAndTime: Boolean,
     val showKindleInfoBlock: Boolean,
     val showTimeToEnd: Boolean,
@@ -129,8 +137,17 @@ data class NovelReaderSettings(
     val novelDictionaryEnabled: Boolean = true,
     val novelDictionaryTargetLanguage: String = "ru",
 
+    // Dispatch resolves credentials on IO; live state carries only a scope hint and public profiles.
+    val translationSourceId: Long? = null,
+    val translationCredentialProviders: Set<NovelTranslationProvider> = emptySet(),
+    val systemPromptSnapshot: String? = null,
+    val geminiRequestShape: eu.kanade.tachiyomi.data.translation.profile.GeminiProfileRequestShape? = null,
+    val connectionProfile: tachiyomi.domain.translation.profile.ConnectionProfile? = null,
+    val translationProfile: tachiyomi.domain.translation.profile.TranslationProfile? = null,
+
     // Gemini Translation
     val geminiEnabled: Boolean = false,
+    val aiTranslationProfileNeedsConfiguration: Boolean = false,
     val geminiApiKey: String = "",
     val geminiModel: String = "gemini-3.1-flash-lite-preview",
     val geminiBatchSize: Int = 40,
@@ -139,6 +156,9 @@ data class NovelReaderSettings(
     val geminiRelaxedMode: Boolean = true,
     val geminiReasoningEffort: String = "minimal",
     val geminiBudgetTokens: Int = 8192,
+    /** Execution snapshots only; never persisted as a global/source user preference. */
+    val geminiFrozenGenerationConfig: kotlinx.serialization.json.JsonObject? = null,
+    val geminiFrozenInputTokenLimit: Int? = null,
     val geminiTemperature: Float = 0.7f,
     val geminiTopP: Float = 0.95f,
     val geminiTopK: Int = 40,
@@ -342,6 +362,7 @@ data class NovelReaderOverride(
     val pageEdgeShadow: Boolean? = null,
     val pageEdgeShadowAlpha: Float? = null,
     val typographyPreset: NovelReaderTypographyPreset? = null,
+    val hyphenationEnabled: Boolean? = null,
 
     // Theme
     val theme: NovelReaderTheme? = null,
@@ -392,6 +413,7 @@ data class NovelReaderOverride(
     val fullScreenMode: Boolean? = null,
     val keepScreenOn: Boolean? = null,
     val showScrollPercentage: Boolean? = null,
+    val showPageFooter: Boolean? = null,
     val showBatteryAndTime: Boolean? = null,
     val showKindleInfoBlock: Boolean? = null,
     val showTimeToEnd: Boolean? = null,
@@ -470,6 +492,63 @@ class NovelReaderPreferences(
     private val preferenceStore: PreferenceStore,
     private val json: Json = Injekt.get(),
 ) {
+    private val legacyTranslationLock = Any()
+
+    internal fun legacyTranslationPreferenceValues(): LegacyPreferenceValues = synchronized(legacyTranslationLock) {
+        LegacyPreferenceValues(preferenceStore.getAll().toMap())
+    }
+
+    internal fun compareAndRemoveLegacyCredentials(values: List<VerifiedLegacyCredential>): LegacyRemovalResult =
+        synchronized(legacyTranslationLock) { LegacyPreferenceAccess.remove(preferenceStore, values) }
+
+    internal fun configuredLegacyProviders(sourceId: Long?): Set<NovelTranslationProvider> =
+        synchronized(legacyTranslationLock) {
+            val override = sourceId?.let(::getSourceOverride)
+            LegacyProvider.entries.filter { provider ->
+                if (sourceId != null && LegacyCredentialReferences.contains(
+                        provider,
+                        tachiyomi.domain.translation.profile.LegacyCredentialScope.SOURCE,
+                        sourceId,
+                    )
+                ) {
+                    true
+                } else {
+                    val owned = when (provider) {
+                        LegacyProvider.GEMINI, LegacyProvider.GEMINI_PRIVATE -> override?.geminiApiKey
+                        LegacyProvider.OPENROUTER -> override?.openRouterApiKey
+                        LegacyProvider.DEEPSEEK -> override?.deepSeekApiKey
+                        LegacyProvider.MISTRAL -> override?.mistralApiKey
+                        LegacyProvider.NVIDIA -> override?.nvidiaApiKey
+                        LegacyProvider.OLLAMA_CLOUD -> override?.ollamaCloudApiKey
+                    }
+                    if (!owned.isNullOrBlank()) {
+                        true
+                    } else {
+                        LegacyCredentialReferences.contains(
+                            provider,
+                            tachiyomi.domain.translation.profile.LegacyCredentialScope.GLOBAL,
+                            0,
+                        ) || when (provider) {
+                            LegacyProvider.GEMINI, LegacyProvider.GEMINI_PRIVATE -> geminiApiKey().get()
+                            LegacyProvider.OPENROUTER -> openRouterApiKey().get()
+                            LegacyProvider.DEEPSEEK -> deepSeekApiKey().get()
+                            LegacyProvider.MISTRAL -> mistralApiKey().get()
+                            LegacyProvider.NVIDIA -> nvidiaApiKey().get()
+                            LegacyProvider.OLLAMA_CLOUD -> ollamaCloudApiKey().get()
+                        }.isNotBlank()
+                    }
+                }
+            }.map { NovelTranslationProvider.valueOf(it.name) }.toSet()
+        }
+
+    private fun <T> Preference<T>.serializedLegacyWrites(): Preference<T> {
+        val preference = this
+        return object : Preference<T> by preference {
+            override fun set(value: T) = synchronized(legacyTranslationLock) { preference.set(value) }
+            override fun delete() = synchronized(legacyTranslationLock) { preference.delete() }
+        }
+    }
+
     init {
         migrateLegacyParagraphSpacingIfNeeded()
         migrateLegacyOverrideParagraphSpacingIfNeeded()
@@ -492,6 +571,8 @@ class NovelReaderPreferences(
     fun margin() = preferenceStore.getInt("novel_reader_margins", DEFAULT_MARGIN)
 
     fun textAlign() = preferenceStore.getEnum("novel_reader_text_align", TextAlign.SOURCE)
+
+    fun hyphenationEnabled() = preferenceStore.getBoolean("novel_reader_hyphenation_enabled", true)
 
     fun paragraphSpacing() =
         preferenceStore.getInt("novel_reader_paragraph_spacing_dp", DEFAULT_PARAGRAPH_SPACING_DP)
@@ -724,6 +805,11 @@ class NovelReaderPreferences(
         true,
     )
 
+    fun showPageFooter() = preferenceStore.getBoolean(
+        "novel_reader_show_page_footer",
+        true,
+    )
+
     fun showBatteryAndTime() = preferenceStore.getBoolean("novel_reader_show_battery_time", false)
 
     fun showKindleInfoBlock() = preferenceStore.getBoolean("novel_reader_show_kindle_info_block", true)
@@ -816,9 +902,12 @@ class NovelReaderPreferences(
     // Gemini Translation
     fun geminiEnabled() = preferenceStore.getBoolean("novel_reader_gemini_enabled", false)
 
-    fun geminiApiKey() = preferenceStore.getString("novel_reader_gemini_api_key", "")
+    fun geminiApiKey() = preferenceStore.getString("novel_reader_gemini_api_key", "").serializedLegacyWrites()
 
     fun geminiModel() = preferenceStore.getString("novel_reader_gemini_model", "gemini-3.1-flash-lite-preview")
+
+    /** Public intrinsic limits only, not credentials or per-key model availability. Excluded from backups. */
+    fun geminiModelDescriptors() = preferenceStore.getString("__APP_STATE_novel_reader_gemini_model_descriptors", "")
 
     fun geminiBatchSize() = preferenceStore.getInt("novel_reader_gemini_batch_size", 40)
 
@@ -896,19 +985,19 @@ class NovelReaderPreferences(
         "https://openrouter.ai/api/v1",
     )
 
-    fun openRouterApiKey() = preferenceStore.getString("novel_reader_openrouter_api_key", "")
+    fun openRouterApiKey() = preferenceStore.getString("novel_reader_openrouter_api_key", "").serializedLegacyWrites()
 
     fun openRouterModel() = preferenceStore.getString("novel_reader_openrouter_model", "")
 
     fun deepSeekBaseUrl() = preferenceStore.getString("novel_reader_deepseek_base_url", "https://api.deepseek.com")
 
-    fun deepSeekApiKey() = preferenceStore.getString("novel_reader_deepseek_api_key", "")
+    fun deepSeekApiKey() = preferenceStore.getString("novel_reader_deepseek_api_key", "").serializedLegacyWrites()
 
     fun deepSeekModel() = preferenceStore.getString("novel_reader_deepseek_model", "deepseek-chat")
 
     fun mistralBaseUrl() = preferenceStore.getString("novel_reader_mistral_base_url", "https://api.mistral.ai/v1")
 
-    fun mistralApiKey() = preferenceStore.getString("novel_reader_mistral_api_key", "")
+    fun mistralApiKey() = preferenceStore.getString("novel_reader_mistral_api_key", "").serializedLegacyWrites()
 
     fun mistralModel() = preferenceStore.getString("novel_reader_mistral_model", "mistral-large-latest")
 
@@ -917,7 +1006,7 @@ class NovelReaderPreferences(
         "https://integrate.api.nvidia.com/v1",
     )
 
-    fun nvidiaApiKey() = preferenceStore.getString("novel_reader_nvidia_api_key", "")
+    fun nvidiaApiKey() = preferenceStore.getString("novel_reader_nvidia_api_key", "").serializedLegacyWrites()
 
     fun nvidiaModel() = preferenceStore.getString("novel_reader_nvidia_model", "")
 
@@ -926,7 +1015,10 @@ class NovelReaderPreferences(
         "https://ollama.com/api",
     )
 
-    fun ollamaCloudApiKey() = preferenceStore.getString("novel_reader_ollama_cloud_api_key", "")
+    fun ollamaCloudApiKey() = preferenceStore.getString(
+        "novel_reader_ollama_cloud_api_key",
+        "",
+    ).serializedLegacyWrites()
 
     fun ollamaCloudModel() = preferenceStore.getString("novel_reader_ollama_cloud_model", "gpt-oss:120b")
 
@@ -962,11 +1054,11 @@ class NovelReaderPreferences(
         emptyMap(),
         serializer = { json.encodeToString(overrideSerializer, it) },
         deserializer = { json.decodeFromString(overrideSerializer, it) },
-    )
+    ).serializedLegacyWrites()
 
     fun getSourceOverride(sourceId: Long): NovelReaderOverride? = sourceOverrides().get()[sourceId]
 
-    fun setSourceOverride(sourceId: Long, override: NovelReaderOverride?) {
+    fun setSourceOverride(sourceId: Long, override: NovelReaderOverride?) = synchronized(legacyTranslationLock) {
         val updated = sourceOverrides().get().toMutableMap()
         if (override == null) {
             updated.remove(sourceId)
@@ -1150,6 +1242,7 @@ class NovelReaderPreferences(
                 textShadowY = textShadowY().get(),
                 pageEdgeShadow = pageEdgeShadow().get(),
                 pageEdgeShadowAlpha = pageEdgeShadowAlpha().get(),
+                hyphenationEnabled = hyphenationEnabled().get(),
                 theme = theme().get(),
                 backgroundColor = backgroundColor().get(),
                 textColor = textColor().get(),
@@ -1193,6 +1286,7 @@ class NovelReaderPreferences(
                 fullScreenMode = fullScreenMode().get(),
                 keepScreenOn = keepScreenOn().get(),
                 showScrollPercentage = showScrollPercentage().get(),
+                showPageFooter = showPageFooter().get(),
                 showBatteryAndTime = showBatteryAndTime().get(),
                 showKindleInfoBlock = showKindleInfoBlock().get(),
                 showTimeToEnd = showTimeToEnd().get(),
@@ -1200,7 +1294,8 @@ class NovelReaderPreferences(
                 bionicReading = bionicReading().get(),
                 customCSS = customCSS().get(),
                 customJS = customJS().get(),
-                geminiApiKey = geminiApiKey().get(),
+                // A blank copy would shadow the global vault slot, so an absent key stays absent.
+                geminiApiKey = geminiApiKey().get().takeIf { it.isNotBlank() },
                 geminiModel = geminiModel().get(),
                 geminiBatchSize = geminiBatchSize().get(),
                 geminiConcurrency = geminiConcurrency().get(),
@@ -1223,19 +1318,19 @@ class NovelReaderPreferences(
                 geminiPrivatePythonLikeMode = geminiPrivatePythonLikeMode().get(),
                 translationProvider = translationProvider().get(),
                 openRouterBaseUrl = openRouterBaseUrl().get(),
-                openRouterApiKey = openRouterApiKey().get(),
+                openRouterApiKey = openRouterApiKey().get().takeIf { it.isNotBlank() },
                 openRouterModel = openRouterModel().get(),
                 deepSeekBaseUrl = deepSeekBaseUrl().get(),
-                deepSeekApiKey = deepSeekApiKey().get(),
+                deepSeekApiKey = deepSeekApiKey().get().takeIf { it.isNotBlank() },
                 deepSeekModel = deepSeekModel().get(),
                 mistralBaseUrl = mistralBaseUrl().get(),
-                mistralApiKey = mistralApiKey().get(),
+                mistralApiKey = mistralApiKey().get().takeIf { it.isNotBlank() },
                 mistralModel = mistralModel().get(),
                 nvidiaBaseUrl = nvidiaBaseUrl().get(),
-                nvidiaApiKey = nvidiaApiKey().get(),
+                nvidiaApiKey = nvidiaApiKey().get().takeIf { it.isNotBlank() },
                 nvidiaModel = nvidiaModel().get(),
                 ollamaCloudBaseUrl = ollamaCloudBaseUrl().get(),
-                ollamaCloudApiKey = ollamaCloudApiKey().get(),
+                ollamaCloudApiKey = ollamaCloudApiKey().get().takeIf { it.isNotBlank() },
                 ollamaCloudModel = ollamaCloudModel().get(),
                 googleTranslationEnabled = googleTranslationEnabled().get(),
                 googleTranslationSourceLang = googleTranslationSourceLang().get(),
@@ -1267,8 +1362,10 @@ class NovelReaderPreferences(
         setSourceOverride(sourceId, update(current))
     }
 
-    fun resolveSettings(sourceId: Long): NovelReaderSettings {
-        val override = getSourceOverride(sourceId)
+    fun resolveGlobalSettings(): NovelReaderSettings = resolveSettings(null)
+
+    fun resolveSettings(sourceId: Long?): NovelReaderSettings {
+        val override = sourceId?.let(::getSourceOverride)
         val rawFontSize = override?.fontSize ?: fontSize().get()
         val preset = override?.typographyPreset ?: typographyPreset().get()
 
@@ -1308,6 +1405,7 @@ class NovelReaderPreferences(
             textShadowY = override?.textShadowY ?: textShadowY().get(),
             pageEdgeShadow = override?.pageEdgeShadow ?: pageEdgeShadow().get(),
             pageEdgeShadowAlpha = override?.pageEdgeShadowAlpha ?: pageEdgeShadowAlpha().get(),
+            hyphenationEnabled = override?.hyphenationEnabled ?: hyphenationEnabled().get(),
             theme = override?.theme ?: theme().get(),
             backgroundColor = override?.backgroundColor ?: backgroundColor().get(),
             textColor = override?.textColor ?: textColor().get(),
@@ -1361,6 +1459,7 @@ class NovelReaderPreferences(
             fullScreenMode = override?.fullScreenMode ?: fullScreenMode().get(),
             keepScreenOn = override?.keepScreenOn ?: keepScreenOn().get(),
             showScrollPercentage = override?.showScrollPercentage ?: showScrollPercentage().get(),
+            showPageFooter = override?.showPageFooter ?: showPageFooter().get(),
             showBatteryAndTime = override?.showBatteryAndTime ?: showBatteryAndTime().get(),
             showKindleInfoBlock = override?.showKindleInfoBlock ?: showKindleInfoBlock().get(),
             showTimeToEnd = override?.showTimeToEnd ?: showTimeToEnd().get(),
@@ -1376,8 +1475,10 @@ class NovelReaderPreferences(
             selectedTextTranslationTargetLanguage().get(),
             novelDictionaryEnabled = novelDictionaryEnabled().get(),
             novelDictionaryTargetLanguage = novelDictionaryTargetLanguage().get(),
+            translationSourceId = sourceId,
+            translationCredentialProviders = configuredLegacyProviders(sourceId),
             geminiEnabled = geminiEnabled().get(),
-            geminiApiKey = override?.geminiApiKey ?: geminiApiKey().get(),
+            geminiApiKey = "",
             geminiModel = override?.geminiModel ?: geminiModel().get(),
             geminiBatchSize = override?.geminiBatchSize ?: geminiBatchSize().get(),
             geminiConcurrency = override?.geminiConcurrency ?: geminiConcurrency().get(),
@@ -1405,19 +1506,19 @@ class NovelReaderPreferences(
             override?.geminiPrivatePythonLikeMode ?: geminiPrivatePythonLikeMode().get(),
             translationProvider = override?.translationProvider ?: translationProvider().get(),
             openRouterBaseUrl = override?.openRouterBaseUrl ?: openRouterBaseUrl().get(),
-            openRouterApiKey = override?.openRouterApiKey ?: openRouterApiKey().get(),
+            openRouterApiKey = "",
             openRouterModel = override?.openRouterModel ?: openRouterModel().get(),
             deepSeekBaseUrl = override?.deepSeekBaseUrl ?: deepSeekBaseUrl().get(),
-            deepSeekApiKey = override?.deepSeekApiKey ?: deepSeekApiKey().get(),
+            deepSeekApiKey = "",
             deepSeekModel = override?.deepSeekModel ?: deepSeekModel().get(),
             mistralBaseUrl = override?.mistralBaseUrl ?: mistralBaseUrl().get(),
-            mistralApiKey = override?.mistralApiKey ?: mistralApiKey().get(),
+            mistralApiKey = "",
             mistralModel = override?.mistralModel ?: mistralModel().get(),
             nvidiaBaseUrl = override?.nvidiaBaseUrl ?: nvidiaBaseUrl().get(),
-            nvidiaApiKey = override?.nvidiaApiKey ?: nvidiaApiKey().get(),
+            nvidiaApiKey = "",
             nvidiaModel = override?.nvidiaModel ?: nvidiaModel().get(),
             ollamaCloudBaseUrl = override?.ollamaCloudBaseUrl ?: ollamaCloudBaseUrl().get(),
-            ollamaCloudApiKey = override?.ollamaCloudApiKey ?: ollamaCloudApiKey().get(),
+            ollamaCloudApiKey = "",
             ollamaCloudModel = override?.ollamaCloudModel ?: ollamaCloudModel().get(),
             googleTranslationEnabled = override?.googleTranslationEnabled ?: googleTranslationEnabled().get(),
             googleTranslationSourceLang = override?.googleTranslationSourceLang ?: googleTranslationSourceLang().get(),
@@ -1513,6 +1614,7 @@ class NovelReaderPreferences(
             pageEdgeShadow().changes(),
             pageEdgeShadowAlpha().changes(),
             typographyPreset().changes(),
+            hyphenationEnabled().changes(),
         ) { values: Array<Any?> ->
             DisplaySettings(
                 values[0] as Int,
@@ -1533,6 +1635,7 @@ class NovelReaderPreferences(
                 values[15] as Boolean,
                 values[16] as Float,
                 (values[17] as? NovelReaderTypographyPreset) ?: NovelReaderTypographyPreset.CUSTOM,
+                values[18] as Boolean,
             )
         }.distinctUntilChanged()
 
@@ -1643,6 +1746,7 @@ class NovelReaderPreferences(
             showTimeToEnd().changes(),
             showWordCount().changes(),
             bionicReading().changes(),
+            showPageFooter().changes(),
         ) { values: Array<Any?> ->
             AccessibilitySettings(
                 fullScreenMode = values[0] as Boolean,
@@ -1653,6 +1757,7 @@ class NovelReaderPreferences(
                 showTimeToEnd = values[5] as Boolean,
                 showWordCount = values[6] as Boolean,
                 bionicReading = values[7] as Boolean,
+                showPageFooter = values[8] as Boolean,
             )
         }.distinctUntilChanged()
 
@@ -1865,6 +1970,7 @@ class NovelReaderPreferences(
                 pageEdgeShadow = override?.pageEdgeShadow ?: display.pageEdgeShadow,
                 pageEdgeShadowAlpha = override?.pageEdgeShadowAlpha ?: display.pageEdgeShadowAlpha,
                 typographyPreset = preset,
+                hyphenationEnabled = override?.hyphenationEnabled ?: display.hyphenationEnabled,
                 theme = override?.theme ?: theme.theme,
                 backgroundColor = override?.backgroundColor ?: theme.backgroundColor,
                 textColor = override?.textColor ?: theme.textColor,
@@ -1918,6 +2024,7 @@ class NovelReaderPreferences(
                 fullScreenMode = override?.fullScreenMode ?: accessibility.fullScreenMode,
                 keepScreenOn = override?.keepScreenOn ?: accessibility.keepScreenOn,
                 showScrollPercentage = override?.showScrollPercentage ?: accessibility.showScrollPercentage,
+                showPageFooter = override?.showPageFooter ?: accessibility.showPageFooter,
                 showBatteryAndTime = override?.showBatteryAndTime ?: accessibility.showBatteryAndTime,
                 showKindleInfoBlock = override?.showKindleInfoBlock ?: accessibility.showKindleInfoBlock,
                 showTimeToEnd = override?.showTimeToEnd ?: accessibility.showTimeToEnd,
@@ -1930,8 +2037,10 @@ class NovelReaderPreferences(
                 selectedTextTranslationTargetLanguage = advanced.selectedTextTranslationTargetLanguage,
                 novelDictionaryEnabled = advanced.novelDictionaryEnabled,
                 novelDictionaryTargetLanguage = advanced.novelDictionaryTargetLanguage,
+                translationSourceId = sourceId,
+                translationCredentialProviders = configuredLegacyProviders(sourceId),
                 geminiEnabled = gemini.enabled,
-                geminiApiKey = override?.geminiApiKey ?: gemini.apiKey,
+                geminiApiKey = "",
                 geminiModel = override?.geminiModel ?: gemini.model,
                 geminiBatchSize = override?.geminiBatchSize ?: gemini.batchSize,
                 geminiConcurrency = override?.geminiConcurrency ?: gemini.concurrency,
@@ -1958,19 +2067,19 @@ class NovelReaderPreferences(
                 override?.geminiPrivatePythonLikeMode ?: gemini.privatePythonLikeMode,
                 translationProvider = override?.translationProvider ?: gemini.translationProvider,
                 openRouterBaseUrl = override?.openRouterBaseUrl ?: gemini.openRouterBaseUrl,
-                openRouterApiKey = override?.openRouterApiKey ?: gemini.openRouterApiKey,
+                openRouterApiKey = "",
                 openRouterModel = override?.openRouterModel ?: gemini.openRouterModel,
                 deepSeekBaseUrl = override?.deepSeekBaseUrl ?: gemini.deepSeekBaseUrl,
-                deepSeekApiKey = override?.deepSeekApiKey ?: gemini.deepSeekApiKey,
+                deepSeekApiKey = "",
                 deepSeekModel = override?.deepSeekModel ?: gemini.deepSeekModel,
                 mistralBaseUrl = override?.mistralBaseUrl ?: gemini.mistralBaseUrl,
-                mistralApiKey = override?.mistralApiKey ?: gemini.mistralApiKey,
+                mistralApiKey = "",
                 mistralModel = override?.mistralModel ?: gemini.mistralModel,
                 nvidiaBaseUrl = override?.nvidiaBaseUrl ?: gemini.nvidiaBaseUrl,
-                nvidiaApiKey = override?.nvidiaApiKey ?: gemini.nvidiaApiKey,
+                nvidiaApiKey = "",
                 nvidiaModel = override?.nvidiaModel ?: gemini.nvidiaModel,
                 ollamaCloudBaseUrl = override?.ollamaCloudBaseUrl ?: gemini.ollamaCloudBaseUrl,
-                ollamaCloudApiKey = override?.ollamaCloudApiKey ?: gemini.ollamaCloudApiKey,
+                ollamaCloudApiKey = "",
                 ollamaCloudModel = override?.ollamaCloudModel ?: gemini.ollamaCloudModel,
                 googleTranslationEnabled = override?.googleTranslationEnabled ?: gemini.googleTranslationEnabled,
                 googleTranslationSourceLang =
@@ -2019,6 +2128,7 @@ class NovelReaderPreferences(
         val pageEdgeShadow: Boolean,
         val pageEdgeShadowAlpha: Float,
         val typographyPreset: NovelReaderTypographyPreset,
+        val hyphenationEnabled: Boolean,
     )
 
     private data class ThemeSettings(
@@ -2078,6 +2188,7 @@ class NovelReaderPreferences(
         val showTimeToEnd: Boolean,
         val showWordCount: Boolean,
         val bionicReading: Boolean,
+        val showPageFooter: Boolean,
     )
 
     private data class AdvancedSettings(
