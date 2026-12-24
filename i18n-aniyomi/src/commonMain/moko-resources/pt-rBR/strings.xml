@@ -1255,7 +1255,7 @@
     <string name="aurora_change_nickname">Alterar apelido</string>
     <string name="aurora_chapter_count">%d caps</string>
     <string name="aurora_chapter_number">Capítulo %s</string>
-    <string name="aurora_chapter_progress">Capítulo %d</string>
+    <string name="aurora_chapter_progress">Capítulo %s</string>
     <string name="aurora_chapter_progress_format">%1$d/%2$d Capítulo</string>
     <string name="aurora_chapters">CAPÍTULOS</string>
     <string name="aurora_chapters_header">Capítulos</string>
@@ -1279,7 +1279,7 @@
     <string name="aurora_episode_badge_seen">Visto</string>
     <string name="aurora_episode_count">%d eps</string>
     <string name="aurora_episode_number">Episódio %s</string>
-    <string name="aurora_episode_progress">Episódio %d</string>
+    <string name="aurora_episode_progress">Episódio %s</string>
     <string name="aurora_episode_progress_format">%1$d/%2$d Episódio</string>
     <string name="aurora_episodes">Episódios</string>
     <string name="aurora_episodes_header">Episódios</string>
