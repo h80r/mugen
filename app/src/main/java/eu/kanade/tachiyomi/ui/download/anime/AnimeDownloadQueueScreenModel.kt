@@ -1,13 +1,9 @@
 package eu.kanade.tachiyomi.ui.download.anime
 
-import android.view.MenuItem
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import dev.h80r.mugen.R
-import dev.h80r.mugen.databinding.DownloadListBinding
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,90 +21,6 @@ class AnimeDownloadQueueScreenModel(
     private val _state = MutableStateFlow(emptyList<AnimeDownloadHeaderItem>())
     val state = _state.asStateFlow()
 
-    var controllerBinding: DownloadListBinding? = null
-
-    /**
-     * Adapter containing the active downloads.
-     */
-    var adapter: AnimeDownloadAdapter? = null
-
-    /**
-     * Map of jobs for active downloads.
-     */
-    private val progressJobs = mutableMapOf<AnimeDownload, Job>()
-
-    val listener = object : AnimeDownloadAdapter.DownloadItemListener {
-        /**
-         * Called when an item is released from a drag.
-         *
-         * @param position The position of the released item.
-         */
-        override fun onItemReleased(position: Int) {
-            val adapter = adapter ?: return
-            val downloads = adapter.headerItems.flatMap { header ->
-                adapter.getSectionItems(header).map { item ->
-                    (item as AnimeDownloadItem).download
-                }
-            }
-            reorder(downloads)
-        }
-
-        /**
-         * Called when the menu item of a download is pressed
-         *
-         * @param position The position of the item
-         * @param menuItem The menu Item pressed
-         */
-        override fun onMenuItemClick(position: Int, menuItem: MenuItem) {
-            val item = adapter?.getItem(position) ?: return
-            if (item is AnimeDownloadItem) {
-                when (menuItem.itemId) {
-                    R.id.move_to_top, R.id.move_to_bottom -> {
-                        val headerItems = adapter?.headerItems ?: return
-                        val newAnimeDownloads = mutableListOf<AnimeDownload>()
-                        headerItems.forEach { headerItem ->
-                            headerItem as AnimeDownloadHeaderItem
-                            if (headerItem == item.header) {
-                                headerItem.removeSubItem(item)
-                                if (menuItem.itemId == R.id.move_to_top) {
-                                    headerItem.addSubItem(0, item)
-                                } else {
-                                    headerItem.addSubItem(item)
-                                }
-                            }
-                            newAnimeDownloads.addAll(headerItem.subItems.map { it.download })
-                        }
-                        reorder(newAnimeDownloads)
-                    }
-                    R.id.move_to_top_series, R.id.move_to_bottom_series -> {
-                        val (selectedSeries, otherSeries) = adapter?.currentItems
-                            ?.filterIsInstance<AnimeDownloadItem>()
-                            ?.map(AnimeDownloadItem::download)
-                            ?.partition { item.download.anime.id == it.anime.id }
-                            ?: Pair(emptyList(), emptyList())
-                        if (menuItem.itemId == R.id.move_to_top_series) {
-                            reorder(selectedSeries + otherSeries)
-                        } else {
-                            reorder(otherSeries + selectedSeries)
-                        }
-                    }
-                    R.id.cancel_download -> {
-                        cancel(listOf(item.download))
-                    }
-                    R.id.cancel_series -> {
-                        val allAnimeDownloadsForSeries = adapter?.currentItems
-                            ?.filterIsInstance<AnimeDownloadItem>()
-                            ?.filter { item.download.anime.id == it.download.anime.id }
-                            ?.map(AnimeDownloadItem::download)
-                        if (!allAnimeDownloadsForSeries.isNullOrEmpty()) {
-                            cancel(allAnimeDownloadsForSeries)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     init {
         screenModelScope.launch {
             downloadManager.queueState
@@ -116,9 +28,12 @@ class AnimeDownloadQueueScreenModel(
                     downloads
                         .groupBy { it.source }
                         .map { entry ->
-                            AnimeDownloadHeaderItem(entry.key.id, entry.key.name, entry.value.size).apply {
-                                addSubItems(0, entry.value.map { AnimeDownloadItem(it, this) })
-                            }
+                            AnimeDownloadHeaderItem(
+                                id = entry.key.id,
+                                name = entry.key.name,
+                                size = entry.value.size,
+                                subItems = entry.value.map(::AnimeDownloadItem),
+                            )
                         }
                 }
                 .collect { newList -> _state.update { newList } }
@@ -126,20 +41,11 @@ class AnimeDownloadQueueScreenModel(
     }
 
     override fun onDispose() {
-        for (job in progressJobs.values) {
-            job.cancel()
-        }
-        progressJobs.clear()
         downloadManager.clearCompletedDownloads()
-        adapter = null
-        controllerBinding = null
     }
 
     val isDownloaderRunning = downloadManager.isDownloaderRunning
         .stateIn(screenModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    fun getDownloadStatusFlow() = downloadManager.statusFlow()
-    fun getDownloadProgressFlow() = downloadManager.progressFlow()
 
     fun startDownloads() {
         downloadManager.startDownloads()
@@ -161,85 +67,17 @@ class AnimeDownloadQueueScreenModel(
         downloadManager.cancelQueuedDownloads(downloads)
     }
 
+    /**
+     * Sorts the queue inside each source section by [selector], keeping the section order.
+     */
     fun <R : Comparable<R>> reorderQueue(
         selector: (AnimeDownloadItem) -> R,
         reverse: Boolean = false,
     ) {
-        val adapter = adapter ?: return
-        val newAnimeDownloads = mutableListOf<AnimeDownload>()
-        adapter.headerItems.forEach { headerItem ->
-            headerItem as AnimeDownloadHeaderItem
-            headerItem.subItems = headerItem.subItems.sortedBy(selector).toMutableList().apply {
-                if (reverse) {
-                    reverse()
-                }
-            }
-            newAnimeDownloads.addAll(headerItem.subItems.map { it.download })
+        val newDownloads = _state.value.flatMap { header ->
+            val sorted = header.subItems.sortedBy(selector)
+            (if (reverse) sorted.asReversed() else sorted).map { it.download }
         }
-        reorder(newAnimeDownloads)
-    }
-
-    /**
-     * Called when the status of a download changes.
-     *
-     * @param download the download whose status has changed.
-     */
-    fun onStatusChange(download: AnimeDownload) {
-        when (download.status) {
-            AnimeDownload.State.DOWNLOADING -> {
-                // Initial update of the downloaded pages
-                onUpdateProgress(download)
-                onUpdateDownloadedPages(download)
-            }
-            AnimeDownload.State.DOWNLOADED -> {
-                cancelProgressJob(download)
-                onUpdateProgress(download)
-                onUpdateDownloadedPages(download)
-            }
-            AnimeDownload.State.ERROR -> cancelProgressJob(download)
-            else -> {
-                /* unused */
-            }
-        }
-    }
-
-    /**
-     * Unsubscribes the given download from the progress subscriptions.
-     *
-     * @param download the download to unsubscribe.
-     */
-    private fun cancelProgressJob(download: AnimeDownload) {
-        progressJobs.remove(download)?.cancel()
-    }
-
-    /**
-     * Called when the progress of a download changes.
-     *
-     * @param download the download whose progress has changed.
-     */
-    private fun onUpdateProgress(download: AnimeDownload) {
-        getHolder(download)?.notifyProgress()
-        getHolder(download)?.notifyDownloadedPages()
-    }
-
-    /**
-     * Called when a page of a download is downloaded.
-     *
-     * @param download the download whose page has been downloaded.
-     */
-    fun onUpdateDownloadedPages(download: AnimeDownload) {
-        getHolder(download)?.notifyDownloadedPages()
-        getHolder(download)?.notifyProgress()
-    }
-
-    /**
-     * Returns the holder for the given download.
-     *
-     * @param download the download to find.
-     * @return the holder of the download or null if it's not bound.
-     */
-    private fun getHolder(download: AnimeDownload): AnimeDownloadHolder? {
-        val binding = controllerBinding ?: return null
-        return binding.root.findViewHolderForItemId(download.episode.id) as? AnimeDownloadHolder
+        if (newDownloads.isNotEmpty()) reorder(newDownloads)
     }
 }
