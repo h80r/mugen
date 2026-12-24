@@ -175,9 +175,30 @@ internal object MangaExtensionLoader {
             privateExtensionDir,
             "${extension.packageName}.$PRIVATE_EXTENSION_EXTENSION",
         )
+        // Write to a .part file and rename only after a complete copy: dying between the old
+        // delete->copy steps would leave the extension without any loadable file.
+        val part = File(privateExtensionDir, "${extension.packageName}.$PRIVATE_EXTENSION_EXTENSION.part")
+        // Set once the previous good file has been removed for the swap: staging failures
+        // before that point must never destroy a working extension.
+        var previousFileRemoved = false
         return try {
-            target.delete()
-            file.copyAndSetReadOnlyTo(target, overwrite = true)
+            part.delete()
+            file.copyAndSetReadOnlyTo(part, overwrite = true)
+            if (target.exists()) {
+                if (!target.delete()) {
+                    logcat(LogPriority.ERROR) {
+                        "Failed to replace existing private extension file: ${target.absolutePath}"
+                    }
+                    part.delete()
+                    return PrivateExtensionInstallResult.Error
+                }
+                previousFileRemoved = true
+            }
+            if (!part.renameTo(target)) {
+                part.copyTo(target, overwrite = true)
+                target.setReadOnly()
+                part.delete()
+            }
             if (currentExtension != null) {
                 MangaExtensionInstallReceiver.notifyReplaced(context, extension.packageName)
                 // Keep the user's trust across the update when the signing key is unchanged.
@@ -194,7 +215,11 @@ internal object MangaExtensionLoader {
             PrivateExtensionInstallResult.Success
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to copy extension file." }
-            target.delete()
+            // Best-effort restore when the swap had already removed the previous good file.
+            if (previousFileRemoved && !target.exists() && part.exists()) {
+                runCatching { part.renameTo(target) }
+            }
+            part.delete()
             PrivateExtensionInstallResult.Error
         }
     }
@@ -403,7 +428,7 @@ internal object MangaExtensionLoader {
         }
 
         val classLoader = try {
-            ChildFirstPathClassLoader(appInfo.sourceDir, null, context.classLoader)
+            ChildFirstPathClassLoader(appInfo.sourceDir, appInfo.nativeLibraryDir, context.classLoader)
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Extension load error: $extName ($pkgName)" }
             return MangaLoadResult.Error
@@ -476,7 +501,9 @@ internal object MangaExtensionLoader {
             isNsfw = isNsfw,
             sources = sources,
             pkgFactory = appInfo.metaData.getString(METADATA_SOURCE_FACTORY),
-            icon = appInfo.loadIcon(pkgManager),
+            // OEM theme frameworks (vivo's VivoTheme) can NPE inside loadIcon when it runs on a
+            // background thread; the icon is decorative, so a failure must not kill the load.
+            icon = runCatching { appInfo.loadIcon(pkgManager) }.getOrNull(),
             isShared = extensionInfo.isShared,
         )
         return MangaLoadResult.Success(extension)
@@ -514,14 +541,22 @@ internal object MangaExtensionLoader {
         if (!hasFeature) return false
 
         val appInfo = pkgInfo.applicationInfo ?: return true
-        val isNovel = appInfo.metaData?.run {
-            getBoolean("tachiyomi.extension.novel", false) ||
-                getInt("tachiyomi.extension.novel", 0) == 1 ||
-                getBoolean("tachiyomi.novelextension.novel", false) ||
-                getInt("tachiyomi.novelextension.novel", 0) == 1
+        val isNovel = appInfo.metaData?.let { meta ->
+            isTruthyMetaFlag(meta, "tachiyomi.extension.novel") ||
+                isTruthyMetaFlag(meta, "tachiyomi.novelextension.novel")
         } ?: false
 
         return !isNovel
+    }
+
+    @Suppress("DEPRECATION") // Bundle.get(String) avoids ClassCastException/log spam when manifest type varies
+    private fun isTruthyMetaFlag(metaData: android.os.Bundle, key: String): Boolean {
+        return when (val value = metaData.get(key)) {
+            is Boolean -> value
+            is Number -> value.toInt() == 1
+            is String -> value.equals("true", ignoreCase = true) || value == "1"
+            else -> false
+        }
     }
 
     /**

@@ -40,6 +40,7 @@ import eu.kanade.domain.ui.model.NavTransitionMode
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
+import eu.kanade.domain.ui.model.TitleScreenStyle
 import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
 import eu.kanade.presentation.entries.translation.googleTranslationSourceLanguageFamilyOptions
 import eu.kanade.presentation.more.settings.Preference
@@ -179,6 +180,13 @@ object SettingsAppearanceScreen : SearchableSettings {
                         ),
                     )
                 }
+                add(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = uiPreferences.auroraFinishedStampEnabled(),
+                        title = stringResource(AYMR.strings.pref_aurora_finished_stamp),
+                        subtitle = stringResource(AYMR.strings.pref_aurora_finished_stamp_summary),
+                    ),
+                )
             }.toPersistentList(),
         )
     }
@@ -213,66 +221,80 @@ object SettingsAppearanceScreen : SearchableSettings {
 
         return Preference.PreferenceGroup(
             title = stringResource(AYMR.strings.pref_category_app_interface),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(MR.strings.pref_app_language),
-                    onClick = { navigator.push(AppLanguageScreen()) },
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = uiPreferences.tabletUiMode(),
-                    entries = TabletUiMode.entries
-                        .associateWith { stringResource(it.titleRes) }
-                        .toImmutableMap(),
-                    title = stringResource(MR.strings.pref_tablet_ui_mode),
-                    onValueChanged = {
-                        context.toast(MR.strings.requires_app_restart)
-                        true
-                    },
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = uiPreferences.startScreen(),
-                    entries = StartScreen.entries
-                        .associateWith { stringResource(it.titleRes) }
-                        .toImmutableMap(),
-                    title = stringResource(AYMR.strings.pref_start_screen),
-                    onValueChanged = {
-                        context.toast(MR.strings.requires_app_restart)
-                        true
-                    },
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = uiPreferences.dateFormat(),
-                    entries = DateFormats
-                        .associateWith {
-                            val formattedDate = UiPreferences.dateFormat(it).format(now)
-                            "${it.ifEmpty { stringResource(MR.strings.label_default) }} ($formattedDate)"
-                        }
-                        .toImmutableMap(),
-                    title = stringResource(MR.strings.pref_date_format),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = uiPreferences.relativeTime(),
-                    title = stringResource(MR.strings.pref_relative_format),
-                    subtitle = stringResource(
-                        MR.strings.pref_relative_format_summary,
-                        stringResource(MR.strings.relative_time_today),
-                        formattedNow,
+            preferenceItems = buildList {
+                add(
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(MR.strings.pref_app_language),
+                        onClick = { navigator.push(AppLanguageScreen()) },
                     ),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = uiPreferences.showAchievementNotifications(),
-                    title = stringResource(AYMR.strings.pref_show_achievement_notifications),
-                    subtitle = stringResource(AYMR.strings.pref_show_achievement_notifications_summary),
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = uiPreferences.episodeListDensity(),
-                    entries = EpisodeListDensity.entries
-                        .associateWith { stringResource(it.titleRes) }
-                        .toImmutableMap(),
-                    title = stringResource(AYMR.strings.pref_episode_list_density),
-                    subtitle = stringResource(AYMR.strings.pref_episode_list_density_summary),
-                ),
-            ),
+                )
+                add(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = uiPreferences.tabletUiMode(),
+                        entries = TabletUiMode.entries
+                            .associateWith { stringResource(it.titleRes) }
+                            .toImmutableMap(),
+                        title = stringResource(MR.strings.pref_tablet_ui_mode),
+                        onValueChanged = {
+                            context.toast(MR.strings.requires_app_restart)
+                            true
+                        },
+                    ),
+                )
+                add(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = uiPreferences.startScreen(),
+                        entries = StartScreen.entries
+                            .associateWith { stringResource(it.titleRes) }
+                            .toImmutableMap(),
+                        title = stringResource(AYMR.strings.pref_start_screen),
+                        onValueChanged = {
+                            context.toast(MR.strings.requires_app_restart)
+                            true
+                        },
+                    ),
+                )
+                add(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = uiPreferences.dateFormat(),
+                        entries = DateFormats
+                            .associateWith {
+                                val formattedDate = UiPreferences.dateFormat(it).format(now)
+                                "${it.ifEmpty { stringResource(MR.strings.label_default) }} ($formattedDate)"
+                            }
+                            .toImmutableMap(),
+                        title = stringResource(MR.strings.pref_date_format),
+                    ),
+                )
+                add(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = uiPreferences.relativeTime(),
+                        title = stringResource(MR.strings.pref_relative_format),
+                        subtitle = stringResource(
+                            MR.strings.pref_relative_format_summary,
+                            stringResource(MR.strings.relative_time_today),
+                            formattedNow,
+                        ),
+                    ),
+                )
+                add(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = uiPreferences.showAchievementNotifications(),
+                        title = stringResource(AYMR.strings.pref_show_achievement_notifications),
+                        subtitle = stringResource(AYMR.strings.pref_show_achievement_notifications_summary),
+                    ),
+                )
+                add(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = uiPreferences.episodeListDensity(),
+                        entries = EpisodeListDensity.entries
+                            .associateWith { stringResource(it.titleRes) }
+                            .toImmutableMap(),
+                        title = stringResource(AYMR.strings.pref_episode_list_density),
+                        subtitle = stringResource(AYMR.strings.pref_episode_list_density_summary),
+                    ),
+                )
+            }.toPersistentList(),
         )
     }
 
@@ -562,6 +584,22 @@ object SettingsAppearanceScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(AYMR.strings.pref_category_title_screens),
             preferenceItems = buildList<Preference.PreferenceItem<out Any>> {
+                add(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = uiPreferences.titleScreenStyle(),
+                        entries = TitleScreenStyle.entries
+                            .associateWith { stringResource(it.titleRes) }
+                            .toImmutableMap(),
+                        title = stringResource(AYMR.strings.pref_title_screen_style),
+                    ),
+                )
+                add(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = uiPreferences.titleScreenAnimation(),
+                        title = stringResource(AYMR.strings.pref_title_screen_animation),
+                        subtitle = stringResource(AYMR.strings.pref_title_screen_animation_summary),
+                    ),
+                )
                 add(
                     Preference.PreferenceItem.SwitchPreference(
                         preference = uiPreferences.showOriginalTitle(),

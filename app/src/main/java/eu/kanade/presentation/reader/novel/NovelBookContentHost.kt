@@ -24,18 +24,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.reader.novel.BookSeekRequest
 import eu.kanade.tachiyomi.ui.reader.novel.NovelBlockAnchor
@@ -83,7 +88,7 @@ internal fun NovelBookContentHost(
     handle: NovelBookContentHandle,
     loadDocument: (suspend (NovelBookSection) -> NovelBookDocument)?,
     loadSectionHtml: suspend (Int) -> String?,
-    nativeBookBlocksForSection: (Int) -> List<eu.kanade.tachiyomi.ui.reader.novel.NovelRichContentBlock>?,
+    nativeBookBlocksForSection: suspend (Int) -> List<eu.kanade.tachiyomi.ui.reader.novel.NovelRichContentBlock>?,
     onSeekApplied: (Long) -> Unit,
     onLocationChanged: (NovelBookLocation) -> Unit,
     onScroll: (Int, Float) -> Unit,
@@ -130,7 +135,16 @@ internal fun NovelBookContentHost(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val resources = LocalResources.current
-    val useNativeBookScroll = bookRendererDecision.renderer.usesWebView.not()
+    // The WebView book engine must not leave the composition in the same frame the renderer
+    // decision flips: removing the focused WebView re-focuses the window root, and that cascade
+    // re-enters Compose layout inside applyChanges ("Cannot start a writer when another writer is
+    // pending"). The unmount lags one focus-safe frame; the mount direction stays immediate.
+    val requestedNativeBookScroll = bookRendererDecision.renderer.usesWebView.not()
+    val useNativeBookScroll = rememberFocusSafeInteropUnmount(
+        unmountRequested = requestedNativeBookScroll,
+        prepareUnmount = { handle.surface?.prepareForFocusSafeUnmount() },
+        cancelPrepare = { handle.surface?.cancelFocusSafeUnmount() },
+    )
     val nativeSections = remember(state.novel.id) {
         mutableStateOf<NovelBookNativeSections>(emptyList())
     }
@@ -151,6 +165,13 @@ internal fun NovelBookContentHost(
         (handle.surface != null || nativeEntries.isNotEmpty())
     val ttsBlockPositions = handle.ttsBlockPositions
     val appliedSeekId = remember(state.novel.id) { longArrayOf(0L) }
+    var nativeListWidthPx by remember(state.novel.id) { mutableIntStateOf(0) }
+    var settledNativeAnchor by remember(state.novel.id) {
+        mutableStateOf<NovelNativeScrollViewportAnchor?>(null)
+    }
+    var pendingWidthReflowAnchor by remember(state.novel.id) {
+        mutableStateOf<NovelNativeScrollViewportAnchor?>(null)
+    }
     val latestEntries by androidx.compose.runtime.rememberUpdatedState(nativeEntries)
     val latestUseNativeRenderer by androidx.compose.runtime.rememberUpdatedState(useNativeBookScroll)
     val ttsNavigationAdapter = remember(state.novel.id, spine) {
@@ -205,17 +226,25 @@ internal fun NovelBookContentHost(
         if (pruned !== currentSections) nativeSections.value = pruned
         var sections = pruned
         missingNovelBookNativeSections(sections, window).forEach { sectionIndex ->
+            val expectedRevision = window.revisionOf(sectionIndex)
             val blocks = nativeBookBlocksForSection(sectionIndex)
                 ?: withContext(Dispatchers.Default) {
                     loadSectionHtml(sectionIndex)?.let(::parseNovelBookNativeSection)
                 }
                 ?: return@forEach
+            if (sectionIndex !in window.residentSections || window.revisionOf(sectionIndex) != expectedRevision) {
+                return@forEach
+            }
+            val canonicalStart = spine.startOffsetOf(sectionIndex)
+            val canonicalCount = spine.sectionAt(sectionIndex)?.charCount
             sections = withNovelBookNativeSection(
                 sections = sections,
                 section = NovelBookNativeSection(
                     sectionIndex = sectionIndex,
                     blocks = blocks,
-                    revision = window.revisionOf(sectionIndex),
+                    revision = expectedRevision,
+                    canonicalCharStart = canonicalStart,
+                    canonicalCharCount = canonicalCount,
                 ),
             )
             nativeSections.value = sections
@@ -229,7 +258,6 @@ internal fun NovelBookContentHost(
             lastAppliedSeekId = appliedSeekId[0],
             sectionFraction = state.bookMode.currentSectionFraction,
         ) ?: return@LaunchedEffect
-        appliedSeekId[0] = seekTarget.seekRequestId
         textListState.scrollToItem(seekTarget.itemIndex)
         val itemHeight = textListState.layoutInfo.visibleItemsInfo
             .firstOrNull { it.index == seekTarget.itemIndex }
@@ -237,6 +265,8 @@ internal fun NovelBookContentHost(
             ?: 0
         val offsetPx = (itemHeight * seekTarget.fraction).toInt()
         if (offsetPx > 0) textListState.scrollToItem(seekTarget.itemIndex, offsetPx)
+        // Cancellation during either scroll leaves the request eligible for the next effect.
+        appliedSeekId[0] = seekTarget.seekRequestId
         onSeekApplied(seekTarget.seekRequestId)
     }
     LaunchedEffect(useNativeBookScroll, nativeEntries) {
@@ -249,10 +279,31 @@ internal fun NovelBookContentHost(
         var lastSectionIndex = -1
         var lastSectionFraction = -1f
         snapshotFlow {
-            textListState.firstVisibleItemIndex to textListState.firstVisibleItemScrollOffset
+            Triple(
+                textListState.firstVisibleItemIndex,
+                textListState.firstVisibleItemScrollOffset,
+                pendingWidthReflowAnchor,
+            )
         }
             .distinctUntilChanged()
             .collect {
+                if (pendingWidthReflowAnchor != null) return@collect
+                if (nativeListWidthPx > 0) {
+                    val visibleIndex = textListState.firstVisibleItemIndex
+                    val visibleOffsetPx = textListState.firstVisibleItemScrollOffset
+                    val visibleItemHeightPx = textListState.layoutInfo.visibleItemsInfo
+                        .firstOrNull { it.index == visibleIndex }
+                        ?.size
+                        ?: 0
+                    settledNativeAnchor = NovelNativeScrollViewportAnchor(
+                        firstVisibleItemIndex = visibleIndex,
+                        withinItemFraction = resolveNativeScrollItemFraction(
+                            scrollOffsetPx = visibleOffsetPx,
+                            itemHeightPx = visibleItemHeightPx,
+                        ),
+                        viewportWidthPx = nativeListWidthPx,
+                    )
+                }
                 val viewportItems = textListState.layoutInfo.visibleItemsInfo.mapNotNull { item ->
                     val entry = nativeEntries.getOrNull(item.index) as? NovelBookNativeEntry.Block
                         ?: return@mapNotNull null
@@ -323,6 +374,35 @@ internal fun NovelBookContentHost(
         }
     }
 
+    LaunchedEffect(useNativeBookScroll, pendingWidthReflowAnchor, nativeListWidthPx) {
+        val anchor = pendingWidthReflowAnchor ?: return@LaunchedEffect
+        if (!useNativeBookScroll || nativeListWidthPx <= 0) return@LaunchedEffect
+        val maxIndex = (nativeEntries.size - 1).coerceAtLeast(0)
+        val targetIndex = anchor.firstVisibleItemIndex.coerceIn(0, maxIndex)
+        val restored = restoreNovelNativeScrollViewportAnchor(textListState, anchor, targetIndex)
+        if (restored) {
+            settledNativeAnchor = NovelNativeScrollViewportAnchor(
+                firstVisibleItemIndex = targetIndex,
+                withinItemFraction = anchor.withinItemFraction,
+                viewportWidthPx = nativeListWidthPx,
+            )
+        }
+        // This effect is still active, so only this captured request can be pending. If a newer
+        // width replaced it the effect was cancelled and the helper propagated that cancellation.
+        if (pendingWidthReflowAnchor === anchor) pendingWidthReflowAnchor = null
+    }
+    val horizontalSafeInsets = rememberNovelHorizontalSafeInsets()
+    val layoutDirection = LocalLayoutDirection.current
+    val nativeSafeStartDp = if (layoutDirection == LayoutDirection.Rtl) {
+        horizontalSafeInsets.right
+    } else {
+        horizontalSafeInsets.left
+    }
+    val nativeSafeEndDp = if (layoutDirection == LayoutDirection.Rtl) {
+        horizontalSafeInsets.left
+    } else {
+        horizontalSafeInsets.right
+    }
     if (useNativeBookScroll) {
         // Mirrors NovelReaderContentHost's scroll-mode fix: a long-press-to-select gesture in a
         // NovelPageReaderTextBlock item disallows parent touch interception via the View system,
@@ -337,13 +417,27 @@ internal fun NovelBookContentHost(
         }
         LazyColumn(
             userScrollEnabled = !selectionGestureActive,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .onSizeChanged { newSize ->
+                    val newWidth = newSize.width
+                    if (newWidth <= 0) return@onSizeChanged
+                    if (nativeListWidthPx > 0 &&
+                        newWidth != nativeListWidthPx &&
+                        pendingWidthReflowAnchor == null
+                    ) {
+                        settledNativeAnchor?.let { anchor ->
+                            pendingWidthReflowAnchor = anchor
+                        }
+                    }
+                    nativeListWidthPx = newWidth
+                },
             state = textListState,
             contentPadding = PaddingValues(
                 top = contentPaddingTop,
                 bottom = contentPaddingBottom,
-                start = state.readerSettings.margin.dp,
-                end = state.readerSettings.margin.dp,
+                start = state.readerSettings.margin.dp + nativeSafeStartDp,
+                end = state.readerSettings.margin.dp + nativeSafeEndDp,
             ),
         ) {
             novelBookNativeContent(
@@ -454,7 +548,9 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.novelBookNativeConte
         entries,
         key = { _, entry ->
             when (entry) {
-                is NovelBookNativeEntry.Block -> "book-${entry.sectionIndex}-${entry.blockIndex}"
+                is NovelBookNativeEntry.Block ->
+                    entry.block.anchor?.domId
+                        ?: "book-${entry.sectionIndex}-${entry.blockIndex}"
                 is NovelBookNativeEntry.Failed -> "book-${entry.sectionIndex}-failed"
             }
         },

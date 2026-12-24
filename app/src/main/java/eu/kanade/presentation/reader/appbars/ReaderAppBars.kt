@@ -1,5 +1,6 @@
 package eu.kanade.presentation.reader.appbars
 
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,10 +62,10 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.reader.components.ChapterNavigator
+import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
-import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -85,7 +87,6 @@ private val panelFadeSpec = spring<Float>(
 @Composable
 fun ReaderAppBars(
     visible: Boolean,
-    fullscreen: Boolean,
 
     mangaTitle: String?,
     chapterTitle: String?,
@@ -99,7 +100,11 @@ fun ReaderAppBars(
     onOpenInBrowser: (() -> Unit)?,
     onShare: (() -> Unit)?,
 
-    viewer: Viewer?,
+    // Stable booleans instead of the raw Viewer instance: keeps the parameter set fully stable
+    // for Compose (Viewer is an unstable View-holder type), so the app-bar tree can be skipped
+    // on reader state emissions that don't change any of its inputs.
+    isRtlViewer: Boolean = false,
+    isPagerViewer: Boolean = false,
     onNextChapter: () -> Unit,
     enabledNext: Boolean,
     onPreviousChapter: () -> Unit,
@@ -132,6 +137,8 @@ fun ReaderAppBars(
     navigatorHeight: ReaderPreferences.NavigatorHeight = ReaderPreferences.NavigatorHeight.NORMAL,
     navigatorCornerRadius: Int = 24,
     navigatorShowTickMarks: Boolean = false,
+    navigatorShowScrubPreview: Boolean = true,
+    loadScrubPreview: (suspend (pageIndex: Int) -> Bitmap?)? = null,
 
     // Auto-scroll options
     autoScrollEnabled: Boolean = false,
@@ -143,12 +150,25 @@ fun ReaderAppBars(
     isAutoScrollExpanded: Boolean = false,
     onToggleExpand: () -> Unit = {},
 ) {
-    val isRtl = viewer?.isRtl == true
+    val isRtl = isRtlViewer
     val appHaptics = LocalAppHaptics.current
     val isDark = isSystemInDarkTheme()
+    // DECISION-12 (minimal): fully opaque bar surfaces on e-ink - the translucent Material
+    // surface shimmers over the reader background during panel animations on e-paper. The full
+    // aurora-glass chrome redesign stays a separate prototyped project; the palette itself is
+    // already inherited through the theme overlay.
+    val isEInk = AuroraTheme.colors.isEInk
     val backgroundColor = MaterialTheme.colorScheme
         .surfaceColorAtElevation(3.dp)
-        .copy(alpha = if (isDark) 0.9f else 0.95f)
+        .copy(
+            alpha = if (isEInk) {
+                1f
+            } else if (isDark) {
+                0.9f
+            } else {
+                0.95f
+            },
+        )
     val scheme = MaterialTheme.colorScheme
 
     Box(
@@ -184,7 +204,8 @@ fun ReaderAppBars(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .statusBarsPadding(),
+                            .statusBarsPadding()
+                            .displayCutoutPadding(),
                     ) {
                         AppBar(
                             modifier = Modifier.fillMaxWidth(),
@@ -285,7 +306,7 @@ fun ReaderAppBars(
                                 onSpeedChange = onSpeedChange,
                                 showAutoScrollFloatingButton = showAutoScrollFloatingButton,
                                 onToggleAutoScrollFloatingButton = onToggleAutoScrollFloatingButton,
-                                isPagerViewer = viewer?.isPagerViewer == true,
+                                isPagerViewer = isPagerViewer,
                             )
                         }
 
@@ -305,11 +326,13 @@ fun ReaderAppBars(
                                     } else {
                                         Icons.Filled.KeyboardArrowDown
                                     },
-                                    contentDescription = if (isAutoScrollExpanded) {
-                                        "Collapse auto-scroll"
-                                    } else {
-                                        "Expand auto-scroll"
-                                    },
+                                    contentDescription = stringResource(
+                                        if (isAutoScrollExpanded) {
+                                            AYMR.strings.reader_auto_scroll_collapse_description
+                                        } else {
+                                            AYMR.strings.reader_auto_scroll_expand_description
+                                        },
+                                    ),
                                     tint = scheme.onSurface.copy(alpha = 0.75f),
                                 )
                             }
@@ -332,7 +355,9 @@ fun ReaderAppBars(
                 ) + fadeOut(animationSpec = panelFadeSpec),
             ) {
                 Column(
-                    modifier = Modifier.navigationBarsPadding(),
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .displayCutoutPadding(),
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
                 ) {
                     if (showNavigator && bottomBarPosition == ReaderPreferences.BottomBarPosition.BOTTOM) {
@@ -353,6 +378,8 @@ fun ReaderAppBars(
                             cornerRadius = navigatorCornerRadius,
                             showTickMarks = navigatorShowTickMarks,
                             isVertical = false,
+                            showScrubPreview = navigatorShowScrubPreview,
+                            loadScrubPreview = loadScrubPreview,
                         )
                     }
                     BottomReaderBar(
@@ -390,7 +417,8 @@ fun ReaderAppBars(
                     modifier = Modifier
                         .padding(horizontal = 8.dp)
                         .statusBarsPadding()
-                        .navigationBarsPadding(),
+                        .navigationBarsPadding()
+                        .displayCutoutPadding(),
                 ) {
                     ChapterNavigator(
                         isRtl = isRtl,
@@ -409,6 +437,9 @@ fun ReaderAppBars(
                         cornerRadius = navigatorCornerRadius,
                         showTickMarks = navigatorShowTickMarks,
                         isVertical = true,
+                        showScrubPreview = navigatorShowScrubPreview,
+                        isLeftAligned = isLeft,
+                        loadScrubPreview = loadScrubPreview,
                     )
                 }
             }
@@ -446,7 +477,7 @@ private fun AutoScrollControlsPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(AYMR.strings.novel_reader_auto_scroll_speed),
+                text = stringResource(AYMR.strings.reader_auto_scroll_speed),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.primary,

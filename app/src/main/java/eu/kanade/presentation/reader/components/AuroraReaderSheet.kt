@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.reader.settings.auroraRimColor
 import eu.kanade.presentation.theme.AuroraTheme
+import eu.kanade.presentation.util.rememberSupportsBlurBehind
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
@@ -52,21 +54,26 @@ import android.graphics.Color as AndroidColor
 @Composable
 internal fun AuroraReaderSheet(
     onDismissRequest: () -> Unit,
+    // Drawn over the full sheet surface (including the handle strip), behind all content:
+    // texture veils, hanging ribbons, etc.
+    glassOverlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val aurora = AuroraTheme.colors
     val baseScheme = MaterialTheme.colorScheme
     // Start closed — initial 1f + closed offset used to flash full blur before open anim.
     var sheetReveal by remember { mutableFloatStateOf(0f) }
+    val supportsBlurBehind = rememberSupportsBlurBehind(aurora.isEInk)
 
-    val sheetContainer = remember(aurora.isDark, aurora.isEInk) {
+    val sheetContainer = remember(aurora.isDark, aurora.isEInk, supportsBlurBehind) {
         when {
             aurora.isEInk -> baseScheme.surfaceContainerHigh
+            !supportsBlurBehind -> aurora.surface
             aurora.isDark -> Color.Black.copy(alpha = 0.70f)
             else -> Color.White.copy(alpha = 0.88f)
         }
     }
-    val auroraScheme = remember(baseScheme, aurora) {
+    val auroraScheme = remember(baseScheme, aurora, sheetContainer) {
         baseScheme.copy(
             primary = aurora.accent,
             onPrimary = if (aurora.isDark) aurora.background else Color.White,
@@ -81,7 +88,6 @@ internal fun AuroraReaderSheet(
         bottomStart = ZeroCornerSize,
         bottomEnd = ZeroCornerSize,
     )
-    val supportsBlurBehind = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !aurora.isEInk
 
     MaterialTheme(
         colorScheme = auroraScheme,
@@ -97,7 +103,7 @@ internal fun AuroraReaderSheet(
                 shape = sheetShape,
             ),
             containerColor = sheetContainer,
-            scrimAlpha = 0f,
+            scrimAlpha = if (supportsBlurBehind) 0f else 0.5f,
             applyStatusBarsPadding = false,
             onRevealChange = { sheetReveal = it },
         ) {
@@ -107,13 +113,11 @@ internal fun AuroraReaderSheet(
             // One-shot window chrome setup — never add/clear BLUR flags per frame (flicker source).
             DisposableEffect(window, supportsBlurBehind) {
                 val w = window
-                if (w != null) {
+                if (w != null && supportsBlurBehind) {
                     w.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
                     w.setDimAmount(0f)
-                    if (supportsBlurBehind) {
-                        w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                        w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                    }
+                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    w.attributes = w.attributes.apply { blurBehindRadius = 0 }
                 }
                 onDispose {
                     if (w != null && supportsBlurBehind) {
@@ -128,6 +132,7 @@ internal fun AuroraReaderSheet(
             // Progressive radius/dim only — quantized to cut attribute spam / edge ghosts.
             LaunchedEffect(window, supportsBlurBehind) {
                 val w = window ?: return@LaunchedEffect
+                if (!supportsBlurBehind) return@LaunchedEffect
                 snapshotFlow { revealState.value.coerceIn(0f, 1f) }
                     .map { reveal ->
                         // 20 steps is smooth enough; avoids every-pixel attribute rewrites.
@@ -143,10 +148,13 @@ internal fun AuroraReaderSheet(
                     }
             }
 
-            Column {
-                AuroraSheetDragHandle()
-                content()
-                Spacer(Modifier.height(4.dp))
+            Box {
+                glassOverlay?.invoke(this)
+                Column {
+                    AuroraSheetDragHandle()
+                    content()
+                    Spacer(Modifier.height(4.dp))
+                }
             }
         }
     }

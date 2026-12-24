@@ -25,12 +25,21 @@ abstract class ViewerConfig(
 
     var transitionPropertyChangedListener: (() -> Unit)? = null
 
+    /**
+     * Notified when the double-page spread grouping changes (join/shift). Unlike image property
+     * changes (view recreation over the same items), regrouping requires rebuilding the adapter
+     * items, which only setChapters does.
+     */
+    var spreadPropertyChangedListener: (() -> Unit)? = null
+
     var tappingInverted = ReaderPreferences.TappingInvertMode.NONE
     var longTapEnabled = true
     var usePageTransitions = false
     var doubleTapAnimDuration = 500
     var volumeKeysEnabled = false
     var volumeKeysInverted = false
+    var volumeKeysAdjustAutoScroll = true
+    var edgeTapGuardDp = 0
     var alwaysShowChapterTransition = true
     var preloadNextChapter = true
     var navigationMode = 0
@@ -55,17 +64,25 @@ abstract class ViewerConfig(
     var joinDoublePages = false
         protected set
 
+    var pauseShadersOnFling = readerPreferences.pauseShadersOnFling().get()
+        protected set
+
     private var isEInkMode = uiPreferences.eInkProfile().get().isEnabled
 
     abstract var navigator: ViewerNavigation
         protected set
 
     init {
+        readerPreferences.pauseShadersOnFling()
+            .register({ pauseShadersOnFling = it })
         uiPreferences.eInkProfile()
             .changes()
             .onEach {
                 isEInkMode = it.isEnabled
-                usePageTransitions = readerPreferences.pageTransitions().get() || !isEInkMode
+                // РЕШ-2 revival: was `pageTransitions || !isEInkMode` - inverted. On regular
+                // devices the toggle was dead (always true), and e-ink got pref-dependent motion
+                // although reduce-motion is meant to be forced there.
+                usePageTransitions = readerPreferences.pageTransitions().get() && !isEInkMode
             }
             .launchIn(scope)
 
@@ -73,7 +90,7 @@ abstract class ViewerConfig(
             .register({ longTapEnabled = it })
 
         readerPreferences.pageTransitions()
-            .register({ usePageTransitions = it || !isEInkMode })
+            .register({ usePageTransitions = it && !isEInkMode })
 
         readerPreferences.doubleTapAnimSpeed()
             .register({ doubleTapAnimDuration = it })
@@ -83,6 +100,10 @@ abstract class ViewerConfig(
 
         readerPreferences.readWithVolumeKeysInverted()
             .register({ volumeKeysInverted = it })
+        readerPreferences.volumeKeysAdjustAutoScroll()
+            .register({ volumeKeysAdjustAutoScroll = it })
+        readerPreferences.edgeTapGuardDp()
+            .register({ edgeTapGuardDp = it })
 
         readerPreferences.alwaysShowChapterTransition()
             .register({ alwaysShowChapterTransition = it }, { transitionPropertyChangedListener?.invoke() })

@@ -15,6 +15,17 @@ data class TranslationBatchSelection(
     val skippedAlreadyTranslatedCount: Int,
 )
 
+/**
+ * Resolves chapter ids to enqueue for a translation batch.
+ *
+ * RANGE is POSITIONAL: [rangeStart]/[rangeEnd] are 1-based positions in the passed list,
+ * which must already be sorted in the desired visible order (see [TranslationBatchScope.RANGE]).
+ * Out-of-range ends clamp to the last position; a range lying fully past the end of the list
+ * (normalized start > [chapters].size) yields an empty result instead of clamping to the tail.
+ *
+ * A positive [limit] caps only [TranslationBatchScope.FIRST_N_VISIBLE]. Other scopes resolve
+ * the entire matching set or positional range without an additional count limit.
+ */
 fun resolveTranslationBatchChapterIds(
     scope: TranslationBatchScope,
     limit: Int,
@@ -59,6 +70,9 @@ fun resolveTranslationBatchChapterIds(
 
             val normalizedStart = minOf(rangeStart, rangeEnd).coerceAtLeast(1)
             val normalizedEnd = maxOf(rangeStart, rangeEnd).coerceAtLeast(normalizedStart)
+            if (normalizedStart > chapters.size) {
+                return emptyList()
+            }
             val startIndex = (normalizedStart - 1).coerceAtMost(chapters.lastIndex)
             val endIndex = (normalizedEnd - 1).coerceAtMost(chapters.lastIndex)
             if (startIndex > endIndex) {

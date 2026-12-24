@@ -12,8 +12,10 @@ import eu.kanade.tachiyomi.data.backup.create.creators.AnimeBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeCategoriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeExtensionRepoBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeExtensionStoreBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.AnimeSeriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeSourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.CustomButtonBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.DiscoveryBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.ExtensionsBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.FeedBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaBackupCreator
@@ -29,6 +31,7 @@ import eu.kanade.tachiyomi.data.backup.create.creators.NovelExtensionStoreBackup
 import eu.kanade.tachiyomi.data.backup.create.creators.NovelSeriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.NovelSourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.PreferenceBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.TranslationConfigurationBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
@@ -42,9 +45,9 @@ import eu.kanade.tachiyomi.data.backup.models.BackupNovel
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
-import eu.kanade.tachiyomi.data.backup.models.MihonBackup
-import eu.kanade.tachiyomi.data.backup.models.toMihonBackup
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
@@ -65,6 +68,11 @@ import java.text.SimpleDateFormat
 import java.time.Instant
 import java.util.Date
 import java.util.Locale
+
+// Backup creation materializes the whole library graph plus full serialized copies in RAM.
+// Two concurrent pipelines (e.g. a scheduled auto backup and a cloud-sync backup) exhausted
+// the heap on small-heap devices (OutOfMemoryError); serialize creation process-wide.
+private val backupCreationMutex = Mutex()
 
 class BackupCreator(
     private val context: Context,
@@ -95,14 +103,22 @@ class BackupCreator(
     private val animeSourcesBackupCreator: AnimeSourcesBackupCreator = AnimeSourcesBackupCreator(),
     private val mangaSourcesBackupCreator: MangaSourcesBackupCreator = MangaSourcesBackupCreator(),
     private val novelSourcesBackupCreator: NovelSourcesBackupCreator = NovelSourcesBackupCreator(),
+    private val animeSeriesBackupCreator: AnimeSeriesBackupCreator = AnimeSeriesBackupCreator(),
     private val mangaSeriesBackupCreator: MangaSeriesBackupCreator = MangaSeriesBackupCreator(),
     private val novelSeriesBackupCreator: NovelSeriesBackupCreator = NovelSeriesBackupCreator(),
     private val feedBackupCreator: FeedBackupCreator = FeedBackupCreator(),
+    private val discoveryBackupCreator: DiscoveryBackupCreator = DiscoveryBackupCreator(),
     private val extensionsBackupCreator: ExtensionsBackupCreator = ExtensionsBackupCreator(context),
     private val activityStatsBackupCreator: ActivityStatsBackupCreator = ActivityStatsBackupCreator(),
+    private val translationConfigurationBackupCreator: TranslationConfigurationBackupCreator =
+        TranslationConfigurationBackupCreator(),
 ) {
 
-    suspend fun backup(uri: Uri, options: BackupOptions): String {
+    suspend fun backup(uri: Uri, options: BackupOptions): String = backupCreationMutex.withLock {
+        backupLocked(uri, options)
+    }
+
+    private suspend fun backupLocked(uri: Uri, options: BackupOptions): String {
         var file: UniFile? = null
         // Only the file this run created may be deleted on failure; a file the user picked is not
         // ours to remove.
@@ -112,6 +128,7 @@ class BackupCreator(
                 if (isAutoBackup) {
                     // Get dir of file and create
                     val dir = UniFile.fromUri(context, uri)
+                    purgeEmptyAutoBackups(dir)
                     // Older backups are pruned only after the new one is written and verified,
                     // so a failure here can never leave the user with fewer backups than before.
                     dir?.createFile(getFilename())?.also { createdFile = it }
@@ -175,6 +192,9 @@ class BackupCreator(
             val activityStatsData = BackupDiagnosticLog.measure(context, "collect_activity_stats") {
                 activityStatsBackupCreator(options)
             }
+            val backupAnimeSeries = BackupDiagnosticLog.measure(context, "collect_anime_series") {
+                if (shouldBackupAnime) animeSeriesBackupCreator() else emptyList()
+            }
             val backupMangaSeries = BackupDiagnosticLog.measure(context, "collect_manga_series") {
                 if (shouldBackupManga) mangaSeriesBackupCreator() else emptyList()
             }
@@ -183,6 +203,15 @@ class BackupCreator(
             }
             val backupFeeds = BackupDiagnosticLog.measure(context, "collect_feeds") {
                 feedBackupCreator()
+            }
+            // Discovery «Для тебя»: скрытые тайтлы + теговый блэклист + сигнал-лог
+            // вкусов (Tadami-only, не для sister-экспорта).
+            val backupDiscovery = BackupDiagnosticLog.measure(context, "collect_discovery") {
+                if (options.discoveryData && !options.sisterAppCompatible) {
+                    discoveryBackupCreator()
+                } else {
+                    eu.kanade.tachiyomi.data.backup.create.creators.DiscoveryBackupPayload()
+                }
             }
 
             val finalBackupManga = if (options.sisterAppCompatible) {
@@ -210,16 +239,15 @@ class BackupCreator(
                 ),
 
                 isLegacy = false,
-                backupAnime = if (options.sisterAppCompatible) emptyList() else backupAnime,
-                backupAnimeCategories = if (options.sisterAppCompatible) {
-                    emptyList()
-                } else {
-                    backupAnimeCategories(
-                        options,
-                        includeAnimeCategories,
-                    )
-                },
-                backupAnimeSources = if (options.sisterAppCompatible) emptyList() else backupAnimeSources(backupAnime),
+                // Anime keeps its own section in every format: the sister export carries it at
+                // the Aniyomi field numbers inside the Mihon shape, so anime-capable readers
+                // (Aniyomi, Animetail) no longer restore an empty anime library.
+                backupAnime = backupAnime,
+                backupAnimeCategories = backupAnimeCategories(
+                    options,
+                    includeAnimeCategories,
+                ),
+                backupAnimeSources = backupAnimeSources(backupAnime),
                 backupNovel = if (options.sisterAppCompatible) emptyList() else backupNovel,
                 backupNovelCategories = if (options.sisterAppCompatible) {
                     emptyList()
@@ -247,40 +275,51 @@ class BackupCreator(
                 backupStats = if (options.sisterAppCompatible) null else activityStatsData.stats,
                 backupMangaSeries = if (options.sisterAppCompatible) emptyList() else backupMangaSeries,
                 backupNovelSeries = if (options.sisterAppCompatible) emptyList() else backupNovelSeries,
+                backupAnimeSeries = if (options.sisterAppCompatible) emptyList() else backupAnimeSeries,
                 backupFeeds = if (options.sisterAppCompatible) emptyList() else backupFeeds,
+                backupDiscoveryHidden = if (options.sisterAppCompatible) emptyList() else backupDiscovery.hidden,
+                backupDiscoveryBlacklistTags = if (options.sisterAppCompatible) emptyList() else backupDiscovery.tags,
+                backupDiscoverySignals = if (options.sisterAppCompatible) emptyList() else backupDiscovery.signals,
+                backupTranslationConfiguration = translationConfigurationBackupCreator(options),
+                backupDiscoveryTitleMemory = if (options.sisterAppCompatible) {
+                    emptyList()
+                } else {
+                    backupDiscovery.titleMemory
+                },
+                backupDiscoveryTasteResetEpochs = if (options.sisterAppCompatible) {
+                    emptyList()
+                } else {
+                    backupDiscovery.tasteResetEpochs
+                },
             )
 
-            val byteArray = BackupDiagnosticLog.measure(context, "serialize") {
-                if (options.sisterAppCompatible) {
-                    parser.encodeToByteArray(MihonBackup.serializer(), backup.toMihonBackup())
-                } else {
-                    parser.encodeToByteArray(Backup.serializer(), backup)
-                }
-            }
-            if (byteArray.isEmpty()) {
-                throw IllegalStateException(context.stringResource(MR.strings.empty_backup_error))
-            }
-            BackupDiagnosticLog.log(context, "serialize_size", "bytes=${byteArray.size}")
+            // The object above already mirrors the wire: sister mode flattens novels into the
+            // manga section and carries anime at the native numbers, so its in-memory counts are
+            // exactly the counts the staged file will report. Computed before serialization so
+            // nothing re-reads the source graph after the encode starts.
+            val expectedSummary = backup.contentSummary()
 
             val expectedOrigin = if (options.sisterAppCompatible) {
                 BackupOrigin.TADAMI_SISTER
             } else {
                 BackupOrigin.TADAMI
             }
-            // In sister mode novels travel inside the shared manga section, so the expected split
-            // is the one the file itself declares, not the one we started from.
-            val expectedSummary = backup.contentSummary().let {
-                if (options.sisterAppCompatible) it.copy(novelCount = 0, animeCount = 0) else it
+            // Fields are encoded one entry at a time straight into the staged gzip stream: the
+            // uncompressed payload never exists as a single array in RAM, which is what pushed
+            // small-heap devices into OutOfMemoryError on large libraries.
+            BackupDiagnosticLog.measure(context, "serialize") {
+                BackupWriter(context).writeStreamed(
+                    destination = file,
+                    expected = expectedSummary,
+                    expectedOrigin = expectedOrigin,
+                ) { out ->
+                    if (options.sisterAppCompatible) {
+                        BackupPayloadEmitter.emitSister(backup, parser, out)
+                    } else {
+                        BackupPayloadEmitter.emitNative(backup, parser, out)
+                    }
+                }
             }
-
-            // Writes to a staging file, verifies it decodes back to exactly this content, and only
-            // then replaces the destination.
-            BackupWriter(context).write(
-                destination = file,
-                payload = byteArray,
-                expected = expectedSummary,
-                expectedOrigin = expectedOrigin,
-            )
             val fileUri = file.uri
 
             if (isAutoBackup) {
@@ -295,7 +334,10 @@ class BackupCreator(
             BackupDiagnosticLog.log(context, "creator_cancelled")
             createdFile?.delete()
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // OutOfMemoryError is an Error, not an Exception: catching only Exception left the
+            // file this run created behind as a 0-byte husk whenever the process survived an OOM
+            // mid-serialize, and the auto backup folder slowly filled up with those husks.
             logcat(LogPriority.ERROR, e)
             BackupDiagnosticLog.logError(context, "creator_failed", e)
             createdFile?.delete()
@@ -318,6 +360,19 @@ class BackupCreator(
             .filter { it.uri != keep?.uri }
             .sortedByDescending { it.name }
             .drop(limit - 1)
+            .forEach { it.delete() }
+    }
+
+    /**
+     * Remove 0-byte leftovers of auto backup runs that died mid-write (e.g. the process killed
+     * by an OOM): they hold retention slots and read as backups to the user while carrying
+     * nothing. Only our own auto backup filename pattern is touched.
+     */
+    private fun purgeEmptyAutoBackups(dir: UniFile?) {
+        dir ?: return
+        dir.listFiles { _, filename -> FILENAME_REGEX.matches(filename) }
+            .orEmpty()
+            .filter { it.length() == 0L }
             .forEach { it.delete() }
     }
 
@@ -475,6 +530,7 @@ class BackupCreator(
             customDescription = this.customDescription,
             customGenre = this.customGenre,
             customStatus = this.customStatus,
+            completedAt = this.completedAt,
         )
     }
 

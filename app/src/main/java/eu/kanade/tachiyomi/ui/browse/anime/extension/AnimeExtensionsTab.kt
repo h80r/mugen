@@ -36,6 +36,7 @@ import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
 import kotlinx.collections.immutable.persistentListOf
+import mihon.domain.extensionstore.model.repoDisplayNameFallback
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.padding
@@ -99,6 +100,7 @@ fun animeExtensionsTab(
                 },
                 onClickItemCancel = extensionsScreenModel::cancelInstallUpdateExtension,
                 onClickUpdateAll = extensionsScreenModel::updateAllExtensions,
+                onCancelUpdateAll = extensionsScreenModel::cancelUpdateAll,
                 onOpenWebView = { extension ->
                     extension.sources.getOrNull(0)?.let {
                         navigator.push(
@@ -146,10 +148,24 @@ fun animeExtensionsTab(
                 )
             }
 
+            // Queue-driven reinstall pause during update-all (B5): owned by the ScreenModel.
+            state.queuedReinstallExtension?.let { extension ->
+                AnimeExtensionReinstallDialog(
+                    extension = extension,
+                    candidates = state.queuedReinstallCandidates,
+                    onClickCandidate = { candidate ->
+                        extensionsScreenModel.resolveQueuedReinstall(candidate)
+                    },
+                    onDismissRequest = {
+                        extensionsScreenModel.resolveQueuedReinstall(null)
+                    },
+                )
+            }
+
             if (state.repoPickerOptions.isNotEmpty()) {
                 RepoPickerDialog(
-                    titleRes = AYMR.strings.novel_repo_picker_title,
-                    newestContentDescriptionRes = AYMR.strings.novel_repo_picker_newest,
+                    titleRes = AYMR.strings.repo_picker_title,
+                    newestContentDescriptionRes = AYMR.strings.repo_picker_newest,
                     itemName = state.repoPickerOptions.first().name,
                     options = state.repoPickerOptions,
                     onSelectOption = extensionsScreenModel::installFromRepo,
@@ -224,7 +240,7 @@ private fun AnimeExtensionReinstallDialog(
                 } else {
                     candidates.forEach { candidate ->
                         val repoName = candidate.repoName.ifBlank {
-                            candidate.repoUrl.substringAfter("://", candidate.repoUrl).substringBefore('/')
+                            candidate.repoUrl.repoDisplayNameFallback()
                         }
                         Button(
                             modifier = Modifier.fillMaxWidth(),

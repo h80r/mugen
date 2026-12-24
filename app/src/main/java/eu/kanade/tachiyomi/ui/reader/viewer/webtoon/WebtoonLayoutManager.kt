@@ -13,18 +13,21 @@ import androidx.recyclerview.widget.RecyclerView.NO_POSITION
  * This layout manager uses the same package name as the support library in order to use a package
  * protected method.
  */
-class WebtoonLayoutManager(context: Context, private val extraLayoutSpace: Int) : LinearLayoutManager(context) {
+class WebtoonLayoutManager(context: Context, var extraLayoutSpace: Int) : LinearLayoutManager(context) {
 
     init {
         isItemPrefetchEnabled = false
     }
 
     /**
-     * Returns the custom extra layout space.
+     * Reserves the extra layout space on BOTH sides of the viewport. The deprecated
+     * [getExtraLayoutSpace] compat path in LinearLayoutManager assigns the returned space only to
+     * the current scroll direction, so on a direction change the opposite side had zero extra
+     * space and its holders were recycled immediately - scrolling back then paid a full re-decode.
      */
-    @Deprecated("Deprecated in Java")
-    override fun getExtraLayoutSpace(state: RecyclerView.State): Int {
-        return extraLayoutSpace
+    override fun calculateExtraLayoutSpace(state: RecyclerView.State, extraLayoutSpace: IntArray) {
+        extraLayoutSpace[0] = this.extraLayoutSpace
+        extraLayoutSpace[1] = this.extraLayoutSpace
     }
 
     /**
@@ -39,15 +42,24 @@ class WebtoonLayoutManager(context: Context, private val extraLayoutSpace: Int) 
         }.mCallback
         val start = callback.parentStart
         val end = callback.parentEnd
+        var fallbackVisible = NO_POSITION
         for (i in childCount - 1 downTo 0) {
             val child = getChildAt(i)!!
             val childStart = callback.getChildStart(child)
             val childEnd = callback.getChildEnd(child)
-            if (childEnd <= end || childStart < start) {
-                return getPosition(child)
+            // Ignore children laid out strictly outside the viewport in extraLayoutSpace,
+            // and include a tall page whose top sits exactly at `start` (e.g. after a slider
+            // jump via scrollToPositionWithOffset(pos, 0)) so it does not misreport `pos - 1`.
+            if (childEnd > start && childStart < end) {
+                if (childEnd <= end || childStart <= start) {
+                    return getPosition(child)
+                }
+                if (fallbackVisible == NO_POSITION) {
+                    fallbackVisible = getPosition(child)
+                }
             }
         }
 
-        return NO_POSITION
+        return fallbackVisible
     }
 }

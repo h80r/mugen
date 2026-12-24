@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.data.download.novel
 
 import android.app.Application
 import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.ui.reader.novel.translation.NovelReaderTranslationCacheRequirements
+import eu.kanade.tachiyomi.ui.reader.novel.translation.NovelReaderTranslationCacheResolver
 import eu.kanade.tachiyomi.ui.reader.novel.translation.NovelReaderTranslationDiskCacheStore
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import logcat.LogPriority
@@ -35,10 +37,13 @@ class NovelTranslatedDownloadManager(
     private val rootDir: UniFile?
         get() = storageManager?.getDownloadsDirectory()?.createDirectory(ROOT_DIR_NAME)
 
-    fun hasTranslationCache(chapterId: Long): Boolean {
-        return NovelReaderTranslationDiskCacheStore.get(chapterId)
-            ?.translatedByIndex
-            ?.isNotEmpty() == true
+    internal fun hasTranslationCache(
+        chapterId: Long,
+        requirements: NovelReaderTranslationCacheRequirements? = null,
+    ): Boolean {
+        val entry = NovelReaderTranslationDiskCacheStore.get(chapterId) ?: return false
+        if (!entry.isTranslationComplete) return false
+        return requirements == null || NovelReaderTranslationCacheResolver.matches(entry, requirements)
     }
 
     fun isTranslatedChapterDownloaded(
@@ -46,8 +51,9 @@ class NovelTranslatedDownloadManager(
         chapter: NovelChapter,
         format: NovelTranslatedDownloadFormat,
     ): Boolean {
-        val fileName = buildTranslatedFileName(chapter, format)
-        return translatedFile(novel, fileName)?.exists() == true
+        return translatedFileNameVariants(chapter, format).any { fileName ->
+            translatedFile(novel, fileName)?.exists() == true
+        }
     }
 
     fun getTranslatedChapterIds(
@@ -77,7 +83,9 @@ class NovelTranslatedDownloadManager(
         } else {
             chapters
                 .asSequence()
-                .filter { chapter -> buildTranslatedFileName(chapter, format) in translatedFileNames }
+                .filter { chapter ->
+                    translatedFileNameVariants(chapter, format).any { it in translatedFileNames }
+                }
                 .map { chapter -> chapter.id }
                 .toSet()
         }
@@ -93,8 +101,8 @@ class NovelTranslatedDownloadManager(
         chapter: NovelChapter,
         format: NovelTranslatedDownloadFormat,
     ): UniFile? {
-        val fileName = buildTranslatedFileName(chapter, format)
-        return translatedFile(novel, fileName)
+        return translatedFileNameVariants(chapter, format)
+            .firstNotNullOfOrNull { fileName -> translatedFile(novel, fileName) }
     }
 
     fun deleteTranslatedChapter(
@@ -102,19 +110,28 @@ class NovelTranslatedDownloadManager(
         chapter: NovelChapter,
         format: NovelTranslatedDownloadFormat,
     ) {
-        val fileName = buildTranslatedFileName(chapter, format)
-        translatedFileInDirectory(
-            baseDir = rootDir,
-            sourceDirName = getReadableSourceDirName(novel),
-            novelDirName = getReadableNovelDirName(novel),
-            fileName = fileName,
-        )?.delete()
-        translatedFileInDirectory(
-            baseDir = rootDir,
-            sourceDirName = getStableSourceDirName(novel),
-            novelDirName = getStableNovelDirName(novel),
-            fileName = fileName,
-        )?.delete()
+        translatedFileNameVariants(chapter, format).forEach { fileName ->
+            translatedFileInDirectory(
+                baseDir = rootDir,
+                sourceDirName = getReadableSourceDirName(novel),
+                novelDirName = getReadableNovelDirName(novel),
+                fileName = fileName,
+            )?.delete()
+            getLegacyReadableSourceDirName(novel)?.let { legacySourceDirName ->
+                translatedFileInDirectory(
+                    baseDir = rootDir,
+                    sourceDirName = legacySourceDirName,
+                    novelDirName = getReadableNovelDirName(novel),
+                    fileName = fileName,
+                )?.delete()
+            }
+            translatedFileInDirectory(
+                baseDir = rootDir,
+                sourceDirName = getStableSourceDirName(novel),
+                novelDirName = getStableNovelDirName(novel),
+                fileName = fileName,
+            )?.delete()
+        }
 
         synchronized(downloadedIdsCache) {
             downloadedIdsCache.remove(Pair(novel.id, format))
@@ -122,15 +139,19 @@ class NovelTranslatedDownloadManager(
         cachedTotalSize = null
     }
 
-    suspend fun exportTranslatedChapter(
+    internal suspend fun exportTranslatedChapter(
         novel: Novel,
         chapter: NovelChapter,
         format: NovelTranslatedDownloadFormat,
+        requirements: NovelReaderTranslationCacheRequirements? = null,
     ): Result<Unit> {
         val cached = NovelReaderTranslationDiskCacheStore.get(chapter.id)
             ?: return Result.failure(IllegalStateException("Translation cache not found"))
-        if (cached.translatedByIndex.isEmpty()) {
-            return Result.failure(IllegalStateException("Translation cache is empty"))
+        if (!cached.isTranslationComplete) {
+            return Result.failure(IllegalStateException("Translation cache is incomplete"))
+        }
+        if (requirements != null && !NovelReaderTranslationCacheResolver.matches(cached, requirements)) {
+            return Result.failure(IllegalStateException("Translation cache does not match current settings"))
         }
 
         val content = buildTranslatedText(cached.translatedByIndex)
@@ -160,10 +181,24 @@ class NovelTranslatedDownloadManager(
         }
 
         if (result.isSuccess) {
+            // Remove a pre-id-scheme duplicate so the same chapter is not listed/counted twice.
+            runCatching {
+                val legacyName = buildLegacyTranslatedFileName(chapter, format)
+                if (legacyName != buildTranslatedFileName(chapter, format)) {
+                    translatedFile(novel, legacyName)?.delete()
+                }
+            }
             synchronized(downloadedIdsCache) {
                 downloadedIdsCache.remove(Pair(novel.id, format))
             }
             cachedTotalSize = null
+        } else {
+            // Never leave the empty placeholder created by exportFile behind: its mere existence
+            // reads as "downloaded" while the chapter has no content on disk.
+            runCatching { file.delete() }
+            logcat(LogPriority.WARN) {
+                "NovelTranslatedDownloadManager: export failed for chapter=${chapter.id}, placeholder removed"
+            }
         }
 
         return result
@@ -200,6 +235,16 @@ class NovelTranslatedDownloadManager(
         )
         if (readable != null) return readable
 
+        val legacyReadable = getLegacyReadableSourceDirName(novel)?.let { legacySourceDirName ->
+            translatedFileInDirectory(
+                baseDir = rootDir,
+                sourceDirName = legacySourceDirName,
+                novelDirName = getReadableNovelDirName(novel),
+                fileName = fileName,
+            )
+        }
+        if (legacyReadable != null) return legacyReadable
+
         val stableFile = translatedFileInDirectory(
             baseDir = rootDir,
             sourceDirName = getStableSourceDirName(novel),
@@ -227,7 +272,15 @@ class NovelTranslatedDownloadManager(
                 }
             }
             readableFile
-        }.getOrElse { null }
+        }.getOrElse { error ->
+            // A partially copied readable file would shadow the intact stable file on the next
+            // lookup (the readable branch runs first), so never leave the truncated copy behind.
+            runCatching { readableFile.delete() }
+            logcat(LogPriority.WARN, error) {
+                "NovelTranslatedDownloadManager: failed to migrate $fileName to the readable dir"
+            }
+            null
+        }
     }
 
     private fun translatedNovelDirectories(novel: Novel): List<UniFile> {
@@ -235,6 +288,11 @@ class NovelTranslatedDownloadManager(
         return listOfNotNull(
             baseDir.findFile(getReadableSourceDirName(novel))
                 ?.findFile(getReadableNovelDirName(novel)),
+            getLegacyReadableSourceDirName(novel)
+                ?.let { legacySourceDirName ->
+                    baseDir.findFile(legacySourceDirName)
+                        ?.findFile(getReadableNovelDirName(novel))
+                },
             baseDir.findFile(getStableSourceDirName(novel))
                 ?.findFile(getStableNovelDirName(novel)),
         ).distinctBy { it.filePath ?: it.name }
@@ -270,7 +328,31 @@ class NovelTranslatedDownloadManager(
         val ext = if (format == NovelTranslatedDownloadFormat.TXT) "txt" else "docx"
         val chapterNumber = formatChapterNumber(chapter.chapterNumber)
         val chapterName = chapter.name.ifBlank { chapter.id.toString() }
+        // The chapter id suffix keeps same-number/same-name chapters (scanlator branches,
+        // duplicates) from colliding on one file: overwrite on export, cross-delete, and a false
+        // "downloaded" state for both branches.
+        return DiskUtil.buildValidFilename("$chapterNumber - $chapterName [${chapter.id}].$ext")
+    }
+
+    /** Pre-id-scheme display-name file; still recognized for lookup and removed on re-export. */
+    private fun buildLegacyTranslatedFileName(
+        chapter: NovelChapter,
+        format: NovelTranslatedDownloadFormat,
+    ): String {
+        val ext = if (format == NovelTranslatedDownloadFormat.TXT) "txt" else "docx"
+        val chapterNumber = formatChapterNumber(chapter.chapterNumber)
+        val chapterName = chapter.name.ifBlank { chapter.id.toString() }
         return DiskUtil.buildValidFilename("$chapterNumber - $chapterName.$ext")
+    }
+
+    private fun translatedFileNameVariants(
+        chapter: NovelChapter,
+        format: NovelTranslatedDownloadFormat,
+    ): List<String> {
+        return listOf(
+            buildTranslatedFileName(chapter, format),
+            buildLegacyTranslatedFileName(chapter, format),
+        ).distinct()
     }
 
     private fun buildTranslatedText(translatedByIndex: Map<Int, String>): String {
@@ -373,9 +455,17 @@ class NovelTranslatedDownloadManager(
     }
 
     private fun getReadableSourceDirName(novel: Novel): String {
-        val sourceName = sourceManager?.getOrStub(novel.source)?.toString()?.ifBlank { null }
+        val sourceName = sourceManager?.getOrStub(novel.source)?.name?.ifBlank { null }
             ?: novel.source.toString()
         return DiskUtil.buildValidFilename(sourceName)
+    }
+
+    private fun getLegacyReadableSourceDirName(novel: Novel): String? {
+        val legacyName = sourceManager?.getOrStub(novel.source)?.toString()?.ifBlank { null }
+            ?: return null
+        val legacyDirName = DiskUtil.buildValidFilename(legacyName)
+        if (legacyDirName == getReadableSourceDirName(novel)) return null
+        return legacyDirName
     }
 
     private fun getReadableNovelDirName(novel: Novel): String {

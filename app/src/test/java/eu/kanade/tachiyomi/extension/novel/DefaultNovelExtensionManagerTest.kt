@@ -100,6 +100,29 @@ class DefaultNovelExtensionManagerTest {
     }
 
     @Test
+    fun `applyInstalledSnapshots skips plugin whose source creation fails`() = runTest {
+        val repo = FakePluginRepository().apply {
+            upsert(installedPlugin(id = "broken"))
+            upsert(installedPlugin(id = "working"))
+        }
+
+        val manager = DefaultNovelExtensionManager(
+            repo,
+            FakePluginApi(emptyList()),
+            FakePluginInstaller(repo),
+            object : NovelPluginSourceFactory {
+                override fun create(plugin: NovelPlugin.Installed): NovelSource {
+                    if (plugin.id == "broken") throw IllegalStateException("script vanished")
+                    return FakeSource(NovelPluginId.toSourceId(plugin.id), plugin.name, plugin.lang)
+                }
+            },
+        )
+
+        val sources = manager.installedSourcesFlow.first { it.isNotEmpty() }
+        sources.map { it.id } shouldBe listOf(NovelPluginId.toSourceId("working"))
+    }
+
+    @Test
     fun `refreshAvailablePlugins updates updates flow`() = runTest {
         val repo = FakePluginRepository().apply {
             upsert(
@@ -297,6 +320,22 @@ class DefaultNovelExtensionManagerTest {
         capabilities shouldBe null
     }
 
+    private fun installedPlugin(id: String): NovelPlugin.Installed = NovelPlugin.Installed(
+        id = id,
+        name = id,
+        site = "https://$id.example",
+        lang = "en",
+        versionCode = 1,
+        versionName = "1.0.0",
+        url = "https://$id.example/plugin.js",
+        iconUrl = null,
+        customJs = null,
+        customCss = null,
+        hasSettings = false,
+        sha256 = "deadbeef",
+        repoUrl = "https://repo.$id.example",
+    )
+
     private class FakePluginApi(
         private val plugins: List<NovelPlugin.Available>,
     ) : NovelPluginApiFacade {
@@ -361,6 +400,89 @@ class DefaultNovelExtensionManagerTest {
         event.displayName shouldBe "One"
         event.candidate?.versionCode shouldBe 3
     }
+
+    @Test
+    fun `reportSignatureMismatch prefers the newest candidate over repo listing order`() = runTest {
+        val repo = FakePluginRepository()
+        val api = FakePluginApi(
+            listOf(
+                // The first-listed repo carries an older variant: selection must not depend
+                // on listing order.
+                availablePlugin(versionCode = 2, repoUrl = "https://repo.one"),
+                availablePlugin(versionCode = 3, repoUrl = "https://repo.two"),
+            ),
+        )
+        val installer = FakePluginInstaller(repo)
+        val sourceFactory = FakeSourceFactory()
+        val manager = DefaultNovelExtensionManager(repo, api, installer, sourceFactory)
+        repo.upsert(installedPlugin(versionCode = 1, repoUrl = "https://repo.one"))
+
+        manager.refreshAvailablePlugins()
+        manager.availablePluginsFlow.first { it.isNotEmpty() }
+        manager.installedPluginsFlow.first { it.isNotEmpty() }
+
+        val eventDeferred = async { manager.signatureMismatchEvents.first() }
+        yield()
+        manager.reportSignatureMismatch("one")
+
+        eventDeferred.await().candidate?.versionCode shouldBe 3
+    }
+
+    @Test
+    fun `reportSignatureMismatch never offers a variant older than the installed one`() = runTest {
+        val repo = FakePluginRepository()
+        val api = FakePluginApi(
+            listOf(availablePlugin(versionCode = 2, repoUrl = "https://repo.one")),
+        )
+        val installer = FakePluginInstaller(repo)
+        val sourceFactory = FakeSourceFactory()
+        val manager = DefaultNovelExtensionManager(repo, api, installer, sourceFactory)
+        repo.upsert(installedPlugin(versionCode = 5, repoUrl = "https://repo.one"))
+
+        manager.refreshAvailablePlugins()
+        manager.availablePluginsFlow.first { it.isNotEmpty() }
+        manager.installedPluginsFlow.first { it.isNotEmpty() }
+
+        val eventDeferred = async { manager.signatureMismatchEvents.first() }
+        yield()
+        manager.reportSignatureMismatch("one")
+
+        val event = eventDeferred.await()
+        event.candidate shouldBe null
+        event.displayName shouldBe "One"
+    }
+
+    private fun availablePlugin(versionCode: Int, repoUrl: String) = NovelPlugin.Available(
+        id = "one",
+        name = "One",
+        site = "https://one.example",
+        lang = "ru",
+        versionCode = versionCode,
+        versionName = "$versionCode.0",
+        url = "https://one.example/plugin.js",
+        iconUrl = null,
+        customJs = null,
+        customCss = null,
+        hasSettings = false,
+        sha256 = "aaa",
+        repoUrl = repoUrl,
+    )
+
+    private fun installedPlugin(versionCode: Int, repoUrl: String) = NovelPlugin.Installed(
+        id = "one",
+        name = "One",
+        site = "https://one.example",
+        lang = "ru",
+        versionCode = versionCode,
+        versionName = "$versionCode.0",
+        url = "https://one.example/plugin.js",
+        iconUrl = null,
+        customJs = null,
+        customCss = null,
+        hasSettings = false,
+        sha256 = "aaa",
+        repoUrl = repoUrl,
+    )
 
     private class FakePluginInstaller(
         private val repository: NovelPluginRepository,

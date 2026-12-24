@@ -296,6 +296,8 @@ class MangaCurlViewer(
 
     override fun setAutoScrollCooldown(delayMs: Long) = autoScrollManager.setCooldown(delayMs)
 
+    override fun setAutoScrollSpeed(speed: Int) = autoScrollManager.setSpeed(speed)
+
     /**
      * Called by the renderer once a real content slot settles. Mirrors `PagerViewer.onPageChange`:
      * dedupes on [currentItem], resolves forward/backward, reports via `activity.onPageSelected`

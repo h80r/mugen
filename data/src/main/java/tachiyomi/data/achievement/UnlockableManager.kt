@@ -245,6 +245,12 @@ class UnlockableManager(
      */
     fun getUnlockableNameRes(unlockableId: String): StringResource? {
         return when (unlockableId) {
+            "special_crystal_relic" -> MR.strings.unlockable_special_crystal_relic
+            "avatar_frame_crystal_ears" -> MR.strings.unlockable_avatar_frame_crystal_ears
+            "special_background_crystal_warm_paws" -> MR.strings.unlockable_special_background_crystal_warm_paws
+            "title_crystal_light_keeper" -> MR.strings.unlockable_title_crystal_light_keeper
+            "home_badge_crystal_memory_paw" -> MR.strings.unlockable_home_badge_crystal_memory_paw
+            "profile_crystal_moon_silk" -> MR.strings.unlockable_profile_crystal_moon_silk
             // Themes
             "theme_master" -> MR.strings.unlockable_theme_master
             "theme_ONYX_GOLD" -> MR.strings.unlockable_theme_ONYX_GOLD
@@ -287,6 +293,7 @@ class UnlockableManager(
             "special_background_neon_orbit" -> MR.strings.unlockable_special_background_neon_orbit
             "special_background_event_horizon_library" -> MR.strings.unlockable_special_background_event_horizon_library
             "special_background_void_weeping_red" -> MR.strings.unlockable_special_background_void_weeping_red
+            "special_background_ink_water" -> MR.strings.unlockable_special_background_ink_water
             "special_tab_glow" -> MR.strings.unlockable_special_tab_glow
             "special_navbar_aurora_celestial" -> MR.strings.unlockable_special_navbar_aurora_celestial
             "special_navbar_lattice_circuit" -> MR.strings.unlockable_special_navbar_lattice_circuit

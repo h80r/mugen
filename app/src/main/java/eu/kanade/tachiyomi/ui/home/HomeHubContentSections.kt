@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.home
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,9 +65,9 @@ import dev.h80r.mugen.R
 import eu.kanade.domain.ui.model.HomeHeroCtaMode
 import eu.kanade.presentation.components.AuroraCard
 import eu.kanade.presentation.components.AuroraCoverPlaceholderVariant
-import eu.kanade.presentation.components.CoverReloadSignal
 import eu.kanade.presentation.components.auroraMenuRimLightBrush
-import eu.kanade.presentation.components.buildAuroraCoverImageRequest
+import eu.kanade.presentation.components.buildAuroraCoverImageRequestOrNull
+import eu.kanade.presentation.components.rememberCoverReloadTick
 import eu.kanade.presentation.components.rememberThemeAwareCoverErrorPainter
 import eu.kanade.presentation.components.resolveAuroraCtaLabelShadowSpec
 import eu.kanade.presentation.components.resolveAuroraHomeIconShadowSpec
@@ -187,6 +188,7 @@ internal fun HeroSection(
     hero: HomeHubHero,
     section: HomeHubSection,
     ctaMode: HomeHeroCtaMode,
+    compact: Boolean = false,
     onPlayClick: () -> Unit,
     onEntryClick: () -> Unit,
 ) {
@@ -216,7 +218,7 @@ internal fun HeroSection(
     Box(
         modifier = Modifier
             .auroraCenteredMaxWidth(contentMaxWidthDp)
-            .height(440.dp)
+            .height(if (compact) 252.dp else 440.dp)
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .clip(heroCardShape)
             .then(
@@ -241,19 +243,30 @@ internal fun HeroSection(
     ) {
         val fallbackPainter = rememberThemeAwareCoverErrorPainter(variant = AuroraCoverPlaceholderVariant.Wide)
         val heroContext = LocalContext.current
-        val heroCoverReloadTick = CoverReloadSignal.tick.value
+        val heroCoverReloadTick = rememberCoverReloadTick()
         val heroCoverRequest = remember(heroContext, hero.coverData, heroCoverReloadTick) {
-            buildAuroraCoverImageRequest(heroContext, hero.coverData)
+            buildAuroraCoverImageRequestOrNull(heroContext, hero.coverData)
         }
-        AsyncImage(
-            model = heroCoverRequest,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            colorFilter = rememberAuroraPosterColorFilter(),
-            modifier = Modifier.fillMaxSize(),
-            error = fallbackPainter,
-            fallback = fallbackPainter,
-        )
+        val posterColorFilter = rememberAuroraPosterColorFilter()
+        if (heroCoverRequest != null) {
+            AsyncImage(
+                model = heroCoverRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                colorFilter = posterColorFilter,
+                modifier = Modifier.fillMaxSize(),
+                error = fallbackPainter,
+                fallback = fallbackPainter,
+            )
+        } else {
+            Image(
+                painter = fallbackPainter,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                colorFilter = posterColorFilter,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Box(Modifier.fillMaxSize().background(visuals.overlayGradient))
         Box(Modifier.fillMaxSize().background(visuals.readabilityScrim))
 
@@ -277,9 +290,9 @@ internal fun HeroSection(
                     text = hero.title,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     baseStyle = TextStyle(
-                        fontSize = 28.sp,
+                        fontSize = if (compact) 20.sp else 28.sp,
                         fontFamily = FontFamily(Font(R.font.montserrat_bold)),
-                        lineHeight = 34.sp,
+                        lineHeight = if (compact) 25.sp else 34.sp,
                         lineBreak = LineBreak.Heading,
                         shadow = visuals.textShadow,
                     ),
@@ -294,9 +307,9 @@ internal fun HeroSection(
                     hero.title,
                     modifier = Modifier.padding(horizontal = 16.dp),
                     color = Color.White,
-                    fontSize = 28.sp,
+                    fontSize = if (compact) 20.sp else 28.sp,
                     fontFamily = FontFamily(Font(R.font.montserrat_bold)),
-                    lineHeight = 34.sp,
+                    lineHeight = if (compact) 25.sp else 34.sp,
                     style = TextStyle(lineBreak = LineBreak.Heading, shadow = visuals.textShadow),
                     textAlign = TextAlign.Center,
                     maxLines = 2,
@@ -310,7 +323,10 @@ internal fun HeroSection(
                 Spacer(Modifier.width(8.dp))
                 if (isEInkMode) {
                     OutlinedHeroText(
-                        text = stringResource(actionSpec.progressLabelRes, hero.progressNumber.toInt()),
+                        text = stringResource(
+                            actionSpec.progressLabelRes,
+                            formatProgressNumber(section, hero.progressNumber),
+                        ),
                         baseStyle = TextStyle(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
@@ -324,7 +340,7 @@ internal fun HeroSection(
                     )
                 } else {
                     Text(
-                        stringResource(actionSpec.progressLabelRes, hero.progressNumber.toInt()),
+                        stringResource(actionSpec.progressLabelRes, formatProgressNumber(section, hero.progressNumber)),
                         color = Color.White.copy(alpha = 0.92f),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
@@ -333,7 +349,7 @@ internal fun HeroSection(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(if (compact) 14.dp else 24.dp))
 
             val buttonInteractionSource = remember { MutableInteractionSource() }
             val ctaPresentationMode = remember(ctaMode) {
@@ -349,7 +365,7 @@ internal fun HeroSection(
                     appHaptics.tap()
                     onPlayClick()
                 },
-                modifier = Modifier.height(52.dp),
+                modifier = Modifier.height(if (compact) 44.dp else 52.dp),
                 isHome = true,
                 shape = CircleShape,
                 contentPadding = if (ctaMode == HomeHeroCtaMode.Classic) {
@@ -405,7 +421,7 @@ internal fun HeroSection(
                     Text(
                         stringResource(actionSpec.labelRes),
                         color = contentColor,
-                        fontSize = 17.sp,
+                        fontSize = if (compact) 14.sp else 17.sp,
                         fontWeight = FontWeight.Bold,
                         style = TextStyle(shadow = actionButtonLabelShadow),
                     )
@@ -475,136 +491,6 @@ private fun OutlinedHeroText(
             maxLines = maxLines,
             overflow = overflow,
         )
-    }
-}
-
-@Composable
-internal fun QuickSourceButton(sourceName: String?, onClick: () -> Unit) {
-    val colors = AuroraTheme.colors
-    val appHaptics = LocalAppHaptics.current
-    val auroraAdaptiveSpec = rememberAuroraAdaptiveSpec()
-    val contentMaxWidthDp = auroraAdaptiveSpec.updatesMaxWidthDp ?: auroraAdaptiveSpec.entryMaxWidthDp
-    val sourceButtonShape = CircleShape
-    val isLightTheme = !colors.isDark && !colors.isEInk
-    val tabContainerColor = resolveAuroraTabContainerColor(colors)
-    val quickSourceBorderBrush = remember(colors) {
-        if (colors.isDark && !colors.isEInk) {
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.08f),
-                    Color.Transparent,
-                ),
-            )
-        } else {
-            auroraMenuRimLightBrush(colors)
-        }
-    }
-    val sourceBorderBrush = remember(colors) { auroraMenuRimLightBrush(colors) }
-    val sourceShowBorder = colors.isDark || colors.isEInk
-
-    Card(
-        modifier = Modifier
-            .auroraCenteredMaxWidth(contentMaxWidthDp)
-            .padding(horizontal = 16.dp, vertical = if (isLightTheme) 12.dp else 10.dp)
-            .then(
-                if (isLightTheme) {
-                    Modifier
-                        .drawBehind {
-                            val radius = size.height / 2f
-                            val cornerRadius = CornerRadius(radius, radius)
-
-                            val neutralOffsetY = 3.dp.toPx()
-                            val warmOffsetY = 5.dp.toPx()
-
-                            val neutralInset = 1.dp.toPx()
-                            val warmInset = 3.dp.toPx()
-
-                            // 1. Neutral shadow
-                            drawRoundRect(
-                                color = Color.Black.copy(alpha = 0.035f),
-                                topLeft = Offset(x = neutralInset, y = neutralOffsetY),
-                                size = Size(width = size.width - neutralInset * 2, height = size.height),
-                                cornerRadius = cornerRadius,
-                            )
-
-                            // 2. Accent glow
-                            drawRoundRect(
-                                color = colors.accent.copy(alpha = 0.025f),
-                                topLeft = Offset(x = warmInset, y = warmOffsetY),
-                                size = Size(width = size.width - warmInset * 2, height = size.height),
-                                cornerRadius = cornerRadius,
-                            )
-                        }
-                        .background(
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.78f),
-                                    Color.White.copy(alpha = 0.68f),
-                                    Color.White.copy(alpha = 0.60f),
-                                ),
-                            ),
-                            shape = sourceButtonShape,
-                        )
-                        .border(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.75f),
-                                    Color.White.copy(alpha = 0.28f),
-                                    Color.White.copy(alpha = 0.12f),
-                                ),
-                            ),
-                            shape = sourceButtonShape,
-                        )
-                } else if (colors.isDark && !colors.isEInk) {
-                    Modifier
-                        .auroraCardStyle(
-                            colors = colors,
-                            shape = sourceButtonShape,
-                            applyDarkRimLight = false,
-                            applyDarkShadow = false,
-                        )
-                        .border(
-                            BorderStroke(1.dp, quickSourceBorderBrush),
-                            shape = sourceButtonShape,
-                        )
-                } else {
-                    Modifier
-                },
-            )
-            .clickable {
-                appHaptics.tap()
-                onClick()
-            },
-        shape = sourceButtonShape,
-        colors = CardDefaults.cardColors(
-            containerColor = if (isLightTheme) Color.Transparent else tabContainerColor,
-        ),
-        border = if (sourceShowBorder && !colors.isDark) {
-            BorderStroke(0.75.dp, sourceBorderBrush)
-        } else {
-            null
-        },
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.Search, null, tint = colors.accent, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = sourceName ?: stringResource(AYMR.strings.aurora_open_source),
-                color = colors.textPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 
@@ -703,19 +589,30 @@ internal fun HomeHubRecentPosterCard(
                     ),
             ) {
                 val posterContext = LocalContext.current
-                val posterCoverReloadTick = CoverReloadSignal.tick.value
+                val posterCoverReloadTick = rememberCoverReloadTick()
                 val posterCoverRequest = remember(posterContext, coverData, posterCoverReloadTick) {
-                    buildAuroraCoverImageRequest(posterContext, coverData)
+                    buildAuroraCoverImageRequestOrNull(posterContext, coverData)
                 }
-                AsyncImage(
-                    model = posterCoverRequest,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    colorFilter = rememberAuroraPosterColorFilter(),
-                    modifier = Modifier.fillMaxSize(),
-                    error = fallbackPainter,
-                    fallback = fallbackPainter,
-                )
+                val posterColorFilter = rememberAuroraPosterColorFilter()
+                if (posterCoverRequest != null) {
+                    AsyncImage(
+                        model = posterCoverRequest,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        colorFilter = posterColorFilter,
+                        modifier = Modifier.fillMaxSize(),
+                        error = fallbackPainter,
+                        fallback = fallbackPainter,
+                    )
+                } else {
+                    Image(
+                        painter = fallbackPainter,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        colorFilter = posterColorFilter,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
 
             Spacer(Modifier.height(posterSpec.textTopSpacingDp.dp))

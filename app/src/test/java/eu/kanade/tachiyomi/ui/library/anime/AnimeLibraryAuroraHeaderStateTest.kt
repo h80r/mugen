@@ -1,7 +1,10 @@
 package eu.kanade.tachiyomi.ui.library.anime
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.model.EInkProfile
+import eu.kanade.presentation.components.resolveAuroraTabHorizontalPaddingDp
+import eu.kanade.presentation.components.resolveAuroraTabInitialFontSizeSp
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
@@ -245,7 +248,7 @@ class AnimeLibraryAuroraHeaderStateTest {
 
     @Test
     fun `aurora pinned header menu includes import action when requested`() {
-        auroraLibraryPinnedHeaderMenuItems(includeImportEpub = true) shouldBe listOf(
+        auroraLibraryPinnedHeaderMenuItems(includeImportEpub = true, includeImportFolder = false) shouldBe listOf(
             AuroraLibraryPinnedHeaderMenuItem.RefreshCurrent,
             AuroraLibraryPinnedHeaderMenuItem.RefreshGlobal,
             AuroraLibraryPinnedHeaderMenuItem.OpenRandomEntry,
@@ -255,7 +258,7 @@ class AnimeLibraryAuroraHeaderStateTest {
 
     @Test
     fun `aurora pinned header menu omits import action by default`() {
-        auroraLibraryPinnedHeaderMenuItems(includeImportEpub = false) shouldBe listOf(
+        auroraLibraryPinnedHeaderMenuItems(includeImportEpub = false, includeImportFolder = false) shouldBe listOf(
             AuroraLibraryPinnedHeaderMenuItem.RefreshCurrent,
             AuroraLibraryPinnedHeaderMenuItem.RefreshGlobal,
             AuroraLibraryPinnedHeaderMenuItem.OpenRandomEntry,
@@ -268,5 +271,24 @@ class AnimeLibraryAuroraHeaderStateTest {
         shouldShowLibraryBookImport(AnimeLibraryTab.Section.Anime) shouldBe false
         shouldShowLibraryBookImport(AnimeLibraryTab.Section.Manga) shouldBe false
         shouldShowLibraryBookImport(null) shouldBe false
+    }
+
+    @Test
+    fun `fallback section prefers anime or the first enabled section`() {
+        resolveFallbackAuroraLibrarySection(
+            listOf(AnimeLibraryTab.Section.Manga, AnimeLibraryTab.Section.Anime),
+        ) shouldBe AnimeLibraryTab.Section.Anime
+
+        resolveFallbackAuroraLibrarySection(
+            listOf(AnimeLibraryTab.Section.Manga, AnimeLibraryTab.Section.Novel),
+        ) shouldBe AnimeLibraryTab.Section.Manga
+    }
+
+    @Test
+    fun `four non-scrollable aurora tabs tighten padding and initial font size to fit full labels`() {
+        resolveAuroraTabHorizontalPaddingDp(tabCount = 3, compact = false, scrollable = false) shouldBe 16.dp
+        resolveAuroraTabHorizontalPaddingDp(tabCount = 4, compact = false, scrollable = false) shouldBe 6.dp
+        resolveAuroraTabInitialFontSizeSp(tabCount = 3, compact = false, scrollable = false) shouldBe 14f
+        resolveAuroraTabInitialFontSizeSp(tabCount = 4, compact = false, scrollable = false) shouldBe 12.5f
     }
 }

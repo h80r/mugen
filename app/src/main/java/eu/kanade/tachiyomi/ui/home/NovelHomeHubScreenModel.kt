@@ -2,13 +2,22 @@ package eu.kanade.tachiyomi.ui.home
 
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.domain.entries.novel.LocalNovelVisibility
+import eu.kanade.domain.source.novel.interactor.GetEnabledNovelSources
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UserProfilePreferences
 import eu.kanade.tachiyomi.ui.novel.resolveNovelResumeChapter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.yield
+import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.novel.interactor.GetNovelCategories
 import tachiyomi.domain.entries.novel.interactor.GetLibraryNovel
 import tachiyomi.domain.entries.novel.interactor.GetNovel
@@ -25,96 +34,87 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 
-internal class NovelHomeHubScreenModel(
-    context: android.content.Context = Injekt.get<android.app.Application>(),
-    userProfilePreferences: UserProfilePreferences = Injekt.get(),
+internal class NovelHomeHubScreenModel private constructor(
+    context: android.content.Context,
+    userProfilePreferences: UserProfilePreferences,
+    private val discoveryPreferences: eu.kanade.domain.discovery.service.DiscoveryPreferences,
+    private val fastCache: HomeHubFastCache,
+    cached: CachedHomeState,
 ) : BaseHomeHubScreenModel(
     context = context,
-    initialState = run {
-        val tempCache = HomeHubFastCache(context, HomeHubSection.Novel)
-        val cached = tempCache.loadCachedState()
-        val hadCache = !cached.isEmpty || cached.isInitialized
-        if (hadCache) {
-            HomeHubUiState(
-                hero = cached.hero
-                    ?.takeUnless {
-                        LocalNovelVisibility.shouldHideLocalHistoryByCover(it.sourceId, it.coverUrl)
-                    }
-                    ?.let { h ->
-                        HomeHubHero(
-                            entryId = h.entryId,
-                            title = h.title,
-                            progressNumber = h.progressNumber,
-                            coverData = NovelCover(h.entryId, h.sourceId, h.favorite, h.coverUrl, h.coverLastModified),
-                        )
-                    },
-                history = cached.history
-                    .filterNot {
-                        LocalNovelVisibility.shouldHideLocalHistoryByCover(it.sourceId, it.coverUrl)
-                    }
-                    .map { h ->
-                        HomeHubHistory(
-                            entryId = h.entryId,
-                            title = h.title,
-                            progressNumber = h.progressNumber,
-                            coverData = NovelCover(h.entryId, h.sourceId, h.favorite, h.coverUrl, h.coverLastModified),
-                            section = HomeHubSection.Novel,
-                        )
-                    },
-                recommendations = cached.recommendations
-                    .filterNot {
-                        LocalNovelVisibility.shouldHideLocalHistoryByCover(it.sourceId, it.coverUrl)
-                    }
-                    .map { r ->
-                        HomeHubRecommendation(
-                            entryId = r.entryId,
-                            title = r.title,
-                            coverData = NovelCover(r.entryId, r.sourceId, r.favorite, r.coverUrl, r.coverLastModified),
-                            section = HomeHubSection.Novel,
-                            progressNumerator = r.progressNumerator,
-                            progressDenominator = r.totalCount,
-                        )
-                    },
-                userName = cached.userName,
-                userAvatar = cached.userAvatar,
-                greeting = GreetingProvider.getInitialGreeting(userProfilePreferences),
-                greetingReady = true,
-                isLoading = false,
-                showWelcome = !cached.isInitialized && cached.isEmpty,
-                showFilteredEmpty = cached.isInitialized && cached.isEmpty,
-            )
-        } else {
-            HomeHubUiState(
-                userName = userProfilePreferences.name().get(),
-                userAvatar = userProfilePreferences.avatarUrl().get(),
-                greeting = AYMR.strings.aurora_welcome_back,
-                greetingReady = false,
-                isLoading = true,
-                showWelcome = true,
-            )
-        }
-    },
+    initialState = createNovelInitialState(cached, userProfilePreferences, discoveryPreferences),
     userProfilePreferences = userProfilePreferences,
 ) {
+
+    constructor(
+        context: android.content.Context = Injekt.get<android.app.Application>(),
+        userProfilePreferences: UserProfilePreferences = Injekt.get(),
+        discoveryPreferences: eu.kanade.domain.discovery.service.DiscoveryPreferences = Injekt.get(),
+    ) : this(
+        context = context,
+        userProfilePreferences = userProfilePreferences,
+        discoveryPreferences = discoveryPreferences,
+        fastCache = HomeHubFastCache(context, HomeHubSection.Novel),
+    )
+
+    private constructor(
+        context: android.content.Context,
+        userProfilePreferences: UserProfilePreferences,
+        discoveryPreferences: eu.kanade.domain.discovery.service.DiscoveryPreferences,
+        fastCache: HomeHubFastCache,
+    ) : this(
+        context = context,
+        userProfilePreferences = userProfilePreferences,
+        discoveryPreferences = discoveryPreferences,
+        fastCache = fastCache,
+        cached = fastCache.loadCachedState(),
+    )
 
     private val historyRepository: NovelHistoryRepository by injectLazy()
     private val getLibraryNovel: GetLibraryNovel by injectLazy()
     private val getNovel: GetNovel by injectLazy()
     private val getNovelWithChapters: GetNovelWithChapters by injectLazy()
+    private val getNovelBookState: tachiyomi.domain.book.novel.interactor.GetNovelBookState by injectLazy()
     private val getNovelCategories: GetNovelCategories by injectLazy()
+    private val getEnabledNovelSources: GetEnabledNovelSources by injectLazy()
     private val sourcePreferences: SourcePreferences by injectLazy()
     private val sourceManager: NovelSourceManager by injectLazy()
+    private val novelExtensionManager: eu.kanade.tachiyomi.extension.novel.NovelExtensionManager by injectLazy()
     private val localNovelSourceFileSystem: LocalNovelSourceFileSystem by injectLazy()
+    private val discoveryRepository: tachiyomi.domain.discovery.repository.DiscoveryRepository by injectLazy()
+
+    override val discoveryController: HomeDiscoveryController by lazy {
+        HomeDiscoveryController(
+            mediaType = tachiyomi.domain.discovery.model.DiscoveryMediaType.NOVEL,
+            repository = discoveryRepository,
+            preferences = discoveryPreferences,
+            context = context,
+            scope = screenModelScope,
+            onStateUpdate = { update -> mutableState.update(update) },
+            currentState = { state.value },
+            onEmitEffect = { emitEffect(it) },
+            trendingSource = eu.kanade.tachiyomi.data.discovery.CompositeTrendingSource(),
+            onTeaserPersisted = { items ->
+                fastCache.updateDiscovery(items.map { it.toCachedDiscoveryItem() })
+            },
+        )
+    }
 
     override val avatarFileName: String = "user_avatar_novel.jpg"
-
-    private val fastCache = HomeHubFastCache(context, HomeHubSection.Novel)
 
     @Volatile
     private var liveUpdatesStarted = false
 
+    @Volatile
+    private var fastCacheInitialized = false
+
+    @Volatile
     private var lastResolvedHeroChapterId: Long? = null
+
+    @Volatile
     private var originalHeroChapterId: Long? = null
+
+    private var heroLoadJob: Job? = null
 
     override fun updateCacheUserName(name: String) {
         fastCache.updateUserName(name)
@@ -125,84 +125,25 @@ internal class NovelHomeHubScreenModel(
     }
 
     init {
-        val cached = fastCache.load()
+        observeDiscoveryRefreshFailure(
+            discoveryPreferences,
+            tachiyomi.domain.discovery.model.DiscoveryMediaType.NOVEL,
+        )
+        discoveryController.startObserving()
+
+        fastCacheInitialized = cached.isInitialized
         val hadCache = !cached.isEmpty || cached.isInitialized
 
         if (hadCache) {
             originalHeroChapterId = cached.hero?.subId
-            mutableState.update {
-                it.copy(
-                    hero = cached.hero
-                        ?.takeUnless {
-                            LocalNovelVisibility.shouldHideLocalHistoryByCover(it.sourceId, it.coverUrl)
-                        }
-                        ?.let { h ->
-                            HomeHubHero(
-                                entryId = h.entryId,
-                                title = h.title,
-                                progressNumber = h.progressNumber,
-                                coverData = NovelCover(
-                                    h.entryId,
-                                    h.sourceId,
-                                    h.favorite,
-                                    h.coverUrl,
-                                    h.coverLastModified,
-                                ),
-                            )
-                        },
-                    history = cached.history
-                        .filterNot {
-                            LocalNovelVisibility.shouldHideLocalHistoryByCover(it.sourceId, it.coverUrl)
-                        }
-                        .map { h ->
-                            HomeHubHistory(
-                                entryId = h.entryId,
-                                title = h.title,
-                                progressNumber = h.progressNumber,
-                                coverData = NovelCover(
-                                    h.entryId,
-                                    h.sourceId,
-                                    h.favorite,
-                                    h.coverUrl,
-                                    h.coverLastModified,
-                                ),
-                                section = HomeHubSection.Novel,
-                            )
-                        },
-                    recommendations = cached.recommendations
-                        .filterNot {
-                            LocalNovelVisibility.shouldHideLocalHistoryByCover(it.sourceId, it.coverUrl)
-                        }
-                        .map { r ->
-                            HomeHubRecommendation(
-                                entryId = r.entryId,
-                                title = r.title,
-                                coverData = NovelCover(
-                                    r.entryId,
-                                    r.sourceId,
-                                    r.favorite,
-                                    r.coverUrl,
-                                    r.coverLastModified,
-                                ),
-                                section = HomeHubSection.Novel,
-                                progressNumerator = r.progressNumerator,
-                                progressDenominator = r.totalCount,
-                            )
-                        },
-                    userName = cached.userName,
-                    userAvatar = cached.userAvatar,
-                    isLoading = false,
-                    showWelcome = !cached.isInitialized && cached.isEmpty,
-                    showFilteredEmpty = cached.isInitialized && cached.isEmpty,
-                )
-            }
         }
 
         // PERF: Defer expensive DB work until after first frame
         initializeGreetingDeferred()
 
         cached.hero?.let { hero ->
-            screenModelScope.launchIO {
+            heroLoadJob?.cancel()
+            heroLoadJob = screenModelScope.launchIO {
                 loadHeroChapterId(hero.entryId, hero.subId)
             }
         }
@@ -210,7 +151,39 @@ internal class NovelHomeHubScreenModel(
 
     fun startLiveUpdates() {
         if (liveUpdatesStarted) return
+
+        // Защита от NPE «kotlin.Lazy.getValue() on a null object reference»:
+        // если injectLazy()-делегат ещё не проинициализирован (DI не готов),
+        // любой доступ к injectLazy-полю внутри combine/collectLatest уронит процесс.
+        // Проверяем готовность DI до установки liveUpdatesStarted, чтобы при
+        // неудаче метод можно было вызвать повторно.
+        if (!runCatching {
+                getNovelCategories
+                Unit
+            }.isSuccess
+        ) {
+            return
+        }
+
         liveUpdatesStarted = true
+
+        // PERF: Defer extension-backed source enumeration until this section is active and
+        // past the first frame so cold start does not load novel plugins during composeInitial.
+        screenModelScope.launchIO {
+            yield()
+            getEnabledNovelSources.subscribe().conflate().collectLatest { sources ->
+                val mappedSources = sources.distinctBy { it.id }.map { s ->
+                    HomeSourceItem(
+                        id = s.id,
+                        name = s.name,
+                        lang = s.lang,
+                        isLocal = s.id == tachiyomi.source.local.entries.novel.LocalNovelSource.ID,
+                        iconUrl = novelExtensionManager.getPluginIconUrlForSource(s.id),
+                    )
+                }
+                mutableState.update { it.copy(availableSources = mappedSources) }
+            }
+        }
 
         screenModelScope.launchIO {
             combine(
@@ -221,136 +194,166 @@ internal class NovelHomeHubScreenModel(
                 getLibraryNovel.subscribe(),
             ) { name, avatar, categories, historyList, novelList ->
                 LiveData(name, avatar, categories, historyList, novelList)
-            }.collectLatest { data ->
-                val hiddenCategoryIds = hiddenHomeHubCategoryIds(
-                    categories = data.categories,
-                    isHiddenFromHomeHub = { it.hiddenFromHomeHub },
-                    idSelector = { it.id },
-                )
-                val novelCategoryIdsByNovelId = homeHubCategoryIdsByEntryId(
-                    items = data.novelList,
-                    entryIdSelector = { it.novel.id },
-                    categoryIdSelector = { it.category },
-                )
-
-                val categoryFilteredHistory = filterHomeHubEntriesBy(
-                    items = data.historyList,
-                    keySelector = { it.novelId },
-                    entryCategoryIds = novelCategoryIdsByNovelId,
-                    hiddenCategoryIds = hiddenCategoryIds,
-                )
-                val filteredHistory = filterGhostLocalNovelHistory(categoryFilteredHistory)
-
-                val categoryFilteredNovel = filterHomeHubEntriesByDistinct(
-                    items = data.novelList,
-                    keySelector = { it.novel.id },
-                    entryCategoryIds = novelCategoryIdsByNovelId,
-                    hiddenCategoryIds = hiddenCategoryIds,
-                )
-                val filteredNovel = categoryFilteredNovel.filter { item ->
-                    LocalNovelVisibility.shouldShowLocalNovelEntry(
-                        sourceId = item.novel.source,
-                        url = item.novel.url,
-                        coverUrl = item.novel.thumbnailUrl,
-                        hasSupportedContent = localNovelSourceFileSystem::hasSupportedLocalNovelContent,
+            }.conflate().collectLatest { data ->
+                try {
+                    val hiddenCategoryIds = hiddenHomeHubCategoryIds(
+                        categories = data.categories,
+                        isHiddenFromHomeHub = { it.hiddenFromHomeHub },
+                        idSelector = { it.id },
                     )
-                }
-
-                val hero = filteredHistory.firstOrNull()
-                val history = takeHomeHubHistoryExcluding(
-                    items = filteredHistory,
-                    limit = 6,
-                    excludedEntryId = hero?.novelId,
-                    entryIdSelector = { it.novelId },
-                )
-
-                val hasData = hero != null || history.isNotEmpty() || filteredNovel.isNotEmpty()
-                val isInitialized = hasData ||
-                    (
-                        state.value.showFilteredEmpty ||
-                            (state.value.showWelcome.not() && state.value.isLoading.not())
+                    val novelCategoryIdsByNovelId = if (hiddenCategoryIds.isEmpty()) {
+                        emptyMap()
+                    } else {
+                        homeHubCategoryIdsByEntryId(
+                            items = data.novelList,
+                            entryIdSelector = { it.novel.id },
+                            categoryIdSelector = { it.category },
                         )
+                    }
 
-                val novelRecommendations = filteredNovel
-                    .sortedByDescending { it.novel.dateAdded }
-                    .take(10)
-
-                val previousHero = state.value.hero
-                val previousHeroChapterId = originalHeroChapterId
-
-                originalHeroChapterId = hero?.chapterId
-
-                val isEmpty = hero == null && history.isEmpty() && novelRecommendations.isEmpty()
-                val showWelcome = !isInitialized && isEmpty
-                val showFilteredEmpty = isInitialized && isEmpty
-
-                mutableState.update {
-                    it.copy(
-                        hero = hero?.let { h ->
-                            HomeHubHero(
-                                entryId = h.novelId,
-                                title = h.title,
-                                progressNumber = h.chapterNumber,
-                                coverData = h.coverData,
-                            )
-                        },
-                        history = history.map { h ->
-                            HomeHubHistory(
-                                entryId = h.novelId,
-                                title = h.title,
-                                progressNumber = h.chapterNumber,
-                                coverData = h.coverData,
-                                section = HomeHubSection.Novel,
-                            )
-                        },
-                        recommendations = novelRecommendations.map { n ->
-                            HomeHubRecommendation(
-                                entryId = n.novel.id,
-                                title = n.novel.title,
-                                coverData = NovelCover(
-                                    novelId = n.novel.id,
-                                    sourceId = n.novel.source,
-                                    isNovelFavorite = n.novel.favorite,
-                                    url = n.novel.thumbnailUrl,
-                                    lastModified = n.novel.coverLastModified,
-                                ),
-                                section = HomeHubSection.Novel,
-                                progressNumerator = n.readCount,
-                                progressDenominator = n.totalChapters,
-                            )
-                        },
-                        userName = data.name,
-                        userAvatar = data.avatar,
-                        isLoading = false,
-                        showWelcome = showWelcome,
-                        showFilteredEmpty = showFilteredEmpty,
+                    val categoryFilteredHistory = filterHomeHubEntriesBy(
+                        items = data.historyList,
+                        keySelector = { it.novelId },
+                        entryCategoryIds = novelCategoryIdsByNovelId,
+                        hiddenCategoryIds = hiddenCategoryIds,
                     )
-                }
+                    val filteredHistory = filterGhostLocalNovelHistory(categoryFilteredHistory)
 
-                if (hasData && !fastCache.load().isInitialized) {
-                    fastCache.markInitialized()
-                }
-
-                if (
-                    hero != null &&
-                    shouldReloadNovelHomeHeroChapterId(
-                        previousHeroNovelId = previousHero?.entryId,
-                        previousHeroChapterId = previousHeroChapterId,
-                        currentHeroNovelId = hero.novelId,
-                        currentHeroChapterId = hero.chapterId,
+                    val categoryFilteredNovel = filterHomeHubEntriesByDistinct(
+                        items = data.novelList,
+                        keySelector = { it.novel.id },
+                        entryCategoryIds = novelCategoryIdsByNovelId,
+                        hiddenCategoryIds = hiddenCategoryIds,
                     )
-                ) {
-                    loadHeroChapterId(hero.novelId, hero.chapterId)
-                }
+                    val filteredNovel = categoryFilteredNovel.filter { item ->
+                        LocalNovelVisibility.shouldShowLocalNovelEntry(
+                            sourceId = item.novel.source,
+                            url = item.novel.url,
+                            coverUrl = item.novel.thumbnailUrl,
+                            hasSupportedContent = localNovelSourceFileSystem::hasSupportedLocalNovelContent,
+                        )
+                    }
 
-                saveCache()
+                    val hero = filteredHistory.firstOrNull()
+                    val history = takeHomeHubHistoryExcluding(
+                        items = filteredHistory,
+                        limit = 6,
+                        excludedEntryId = hero?.novelId,
+                        entryIdSelector = { it.novelId },
+                    )
+
+                    val hasData = hero != null || history.isNotEmpty() || filteredNovel.isNotEmpty()
+                    val isInitialized = hasData ||
+                        (
+                            state.value.showFilteredEmpty ||
+                                (state.value.showWelcome.not() && state.value.isLoading.not())
+                            )
+
+                    val novelRecommendations = takeTopKDescendingByLong(
+                        items = filteredNovel,
+                        limit = 10,
+                        keySelector = { it.novel.dateAdded },
+                    )
+
+                    val previousHero = state.value.hero
+                    val previousHeroChapterId = originalHeroChapterId
+
+                    originalHeroChapterId = hero?.chapterId
+
+                    val isEmpty = hero == null && history.isEmpty() && novelRecommendations.isEmpty()
+                    val showWelcome = !isInitialized && isEmpty
+                    val showFilteredEmpty = isInitialized && isEmpty
+
+                    mutableState.update {
+                        it.copy(
+                            hero = hero?.let { h ->
+                                HomeHubHero(
+                                    entryId = h.novelId,
+                                    title = h.title,
+                                    progressNumber = h.chapterNumber,
+                                    coverData = h.coverData,
+                                )
+                            },
+                            history = history.map { h ->
+                                HomeHubHistory(
+                                    entryId = h.novelId,
+                                    title = h.title,
+                                    progressNumber = h.chapterNumber,
+                                    coverData = h.coverData,
+                                    section = HomeHubSection.Novel,
+                                )
+                            },
+                            recommendations = novelRecommendations.map { n ->
+                                HomeHubRecommendation(
+                                    entryId = n.novel.id,
+                                    title = n.novel.title,
+                                    coverData = NovelCover(
+                                        novelId = n.novel.id,
+                                        sourceId = n.novel.source,
+                                        isNovelFavorite = n.novel.favorite,
+                                        url = n.novel.thumbnailUrl,
+                                        lastModified = n.novel.coverLastModified,
+                                    ),
+                                    section = HomeHubSection.Novel,
+                                    progressNumerator = n.readCount,
+                                    progressDenominator = n.totalChapters,
+                                )
+                            },
+                            userName = data.name,
+                            userAvatar = data.avatar,
+                            isLoading = false,
+                            showWelcome = showWelcome,
+                            showFilteredEmpty = showFilteredEmpty,
+                        )
+                    }
+
+                    if (hasData && !fastCacheInitialized) {
+                        fastCacheInitialized = true
+                        fastCache.markInitialized()
+                    }
+
+                    if (hero == null) {
+                        heroLoadJob?.cancel()
+                        heroLoadJob = null
+                        lastResolvedHeroChapterId = null
+                    } else if (
+                        shouldReloadNovelHomeHeroChapterId(
+                            previousHeroNovelId = previousHero?.entryId,
+                            previousHeroChapterId = previousHeroChapterId,
+                            currentHeroNovelId = hero.novelId,
+                            currentHeroChapterId = hero.chapterId,
+                        )
+                    ) {
+                        if (hero.novelId != previousHero?.entryId) {
+                            lastResolvedHeroChapterId = null
+                        }
+                        heroLoadJob?.cancel()
+                        heroLoadJob = screenModelScope.launchIO {
+                            loadHeroChapterId(hero.novelId, hero.chapterId)
+                        }
+                    }
+
+                    saveCache()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    logcat(LogPriority.ERROR, e) { "Failed to update novel home hub data" }
+                }
             }
         }
     }
 
     private suspend fun loadHeroChapterId(novelId: Long, fromChapterId: Long) {
         val chapters = getNovelWithChapters.awaitChapters(novelId, applyScanlatorFilter = true)
-        lastResolvedHeroChapterId = resolveNovelHomeHeroChapterId(chapters, fromChapterId)
+        currentCoroutineContext().ensureActive()
+        // The hero card must resume a book-mode title at its stored book position, not at the
+        // per-chapter heuristic result.
+        val bookState = getNovelBookState.await(novelId)
+        currentCoroutineContext().ensureActive()
+        val resolvedId = resolveNovelHomeHeroChapterId(chapters, fromChapterId, bookState)
+        if (state.value.hero?.entryId == novelId) {
+            lastResolvedHeroChapterId = resolvedId
+        }
     }
 
     fun getHeroChapterId(): Long? {
@@ -359,14 +362,7 @@ internal class NovelHomeHubScreenModel(
 
     fun saveCache() {
         val currentState = state.value
-        prefetchHomeHubCovers(
-            buildList {
-                add(currentState.hero?.coverData)
-                currentState.history.forEach { add(it.coverData) }
-                currentState.recommendations.forEach { add(it.coverData) }
-            },
-        )
-        fastCache.save(
+        val changed = fastCache.save(
             CachedHomeState(
                 hero = currentState.hero?.let { hero ->
                     CachedHeroItem(
@@ -403,15 +399,29 @@ internal class NovelHomeHubScreenModel(
                         progressCount = r.progressNumerator,
                     )
                 },
+                discovery = currentState.discovery.map { it.toCachedDiscoveryItem() },
                 userName = currentState.userName,
                 userAvatar = currentState.userAvatar,
                 isInitialized =
                 currentState.showFilteredEmpty || (currentState.showWelcome.not() && currentState.isLoading.not()),
             ),
         )
+        if (changed) {
+            prefetchHomeHubCovers(
+                buildList {
+                    add(currentState.hero?.coverData)
+                    currentState.history.forEach { add(it.coverData) }
+                    currentState.recommendations.forEach { add(it.coverData) }
+                },
+            )
+        }
     }
 
     fun getLastUsedNovelSourceId(): Long = sourcePreferences.lastUsedNovelSource().get()
+
+    fun setLastUsedNovelSourceId(sourceId: Long) {
+        sourcePreferences.lastUsedNovelSource().set(sourceId)
+    }
 
     fun getLastUsedNovelSourceName(): String? {
         val sourceId = sourcePreferences.lastUsedNovelSource().get()
@@ -472,8 +482,9 @@ internal class NovelHomeHubScreenModel(
 internal fun resolveNovelHomeHeroChapterId(
     chapters: List<tachiyomi.domain.items.novelchapter.model.NovelChapter>,
     fromChapterId: Long,
+    bookState: tachiyomi.domain.book.novel.model.NovelBookState? = null,
 ): Long? {
-    return resolveNovelResumeChapter(chapters, fromChapterId)?.id
+    return resolveNovelResumeChapter(chapters, fromChapterId, bookState)?.id
 }
 
 internal fun shouldReloadNovelHomeHeroChapterId(
@@ -484,4 +495,75 @@ internal fun shouldReloadNovelHomeHeroChapterId(
 ): Boolean {
     return previousHeroNovelId != currentHeroNovelId ||
         previousHeroChapterId != currentHeroChapterId
+}
+
+private fun createNovelInitialState(
+    cached: CachedHomeState,
+    userProfilePreferences: UserProfilePreferences,
+    discoveryPreferences: eu.kanade.domain.discovery.service.DiscoveryPreferences,
+): HomeHubUiState {
+    val hadCache = !cached.isEmpty || cached.isInitialized
+    return if (hadCache) {
+        HomeHubUiState(
+            hero = cached.hero
+                ?.takeUnless {
+                    LocalNovelVisibility.shouldHideLocalHistoryByCover(it.sourceId, it.coverUrl)
+                }
+                ?.let { h ->
+                    HomeHubHero(
+                        entryId = h.entryId,
+                        title = h.title,
+                        progressNumber = h.progressNumber,
+                        coverData = NovelCover(h.entryId, h.sourceId, h.favorite, h.coverUrl, h.coverLastModified),
+                    )
+                },
+            history = cached.history
+                .filterNot {
+                    LocalNovelVisibility.shouldHideLocalHistoryByCover(it.sourceId, it.coverUrl)
+                }
+                .map { h ->
+                    HomeHubHistory(
+                        entryId = h.entryId,
+                        title = h.title,
+                        progressNumber = h.progressNumber,
+                        coverData = NovelCover(h.entryId, h.sourceId, h.favorite, h.coverUrl, h.coverLastModified),
+                        section = HomeHubSection.Novel,
+                    )
+                },
+            recommendations = cached.recommendations
+                .filterNot {
+                    LocalNovelVisibility.shouldHideLocalHistoryByCover(it.sourceId, it.coverUrl)
+                }
+                .map { r ->
+                    HomeHubRecommendation(
+                        entryId = r.entryId,
+                        title = r.title,
+                        coverData = NovelCover(r.entryId, r.sourceId, r.favorite, r.coverUrl, r.coverLastModified),
+                        section = HomeHubSection.Novel,
+                        progressNumerator = r.progressNumerator,
+                        progressDenominator = r.totalCount,
+                    )
+                },
+            userName = cached.userName,
+            userAvatar = cached.userAvatar,
+            greeting = GreetingProvider.getInitialGreeting(userProfilePreferences),
+            greetingReady = true,
+            isLoading = false,
+            showWelcome = !cached.isInitialized && cached.isEmpty,
+            showFilteredEmpty = cached.isInitialized && cached.isEmpty,
+        )
+    } else {
+        HomeHubUiState(
+            userName = userProfilePreferences.name().get(),
+            userAvatar = userProfilePreferences.avatarUrl().get(),
+            greeting = AYMR.strings.aurora_welcome_back,
+            greetingReady = false,
+            isLoading = true,
+            showWelcome = true,
+        )
+    }.withInitialDiscoveryPreferences(
+        preferences = discoveryPreferences,
+        mediaType = tachiyomi.domain.discovery.model.DiscoveryMediaType.NOVEL,
+        cachedDiscovery = cached.discovery,
+    )
 }

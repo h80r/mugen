@@ -46,9 +46,15 @@ fun TabbedScreen(
     scrollable: Boolean = false,
     animeSearchQuery: String? = null,
     onChangeAnimeSearchQuery: (String?) -> Unit = {},
+    novelSearchQuery: String? = null,
+    onChangeNovelSearchQuery: (String?) -> Unit = {},
     searchActionIconTint: Color? = null,
     extraSearchToActionsGap: Dp = 0.dp,
-
+    // E-M2: pages with a manga search model. The hardcoded `currentPage % 2` parity assumed a
+    // fixed [ANIME, MANGA(, NOVEL)] section order; screens with dynamic/hidden sections (History)
+    // routed manga queries into the anime model. Mirrors TabbedScreenAurora's parameter.
+    isMangaTab: (Int) -> Boolean = { it % 2 == 1 },
+    isNovelTab: (Int) -> Boolean = { false },
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -59,13 +65,15 @@ fun TabbedScreen(
                 val tab = tabs[state.currentPage]
                 val searchEnabled = tab.searchEnabled
 
-                val actualQuery = when (state.currentPage % 2) {
-                    1 -> mangaSearchQuery // History and Browse
+                val actualQuery = when {
+                    isNovelTab(state.currentPage) -> novelSearchQuery
+                    isMangaTab(state.currentPage) -> mangaSearchQuery
                     else -> animeSearchQuery
                 }
 
-                val actualOnChange = when (state.currentPage % 2) {
-                    1 -> onChangeMangaSearchQuery // History and Browse
+                val actualOnChange = when {
+                    isNovelTab(state.currentPage) -> onChangeNovelSearchQuery
+                    isMangaTab(state.currentPage) -> onChangeMangaSearchQuery
                     else -> onChangeAnimeSearchQuery
                 }
 

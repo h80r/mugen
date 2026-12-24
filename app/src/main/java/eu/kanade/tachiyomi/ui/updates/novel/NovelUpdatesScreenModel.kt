@@ -2,22 +2,28 @@ package eu.kanade.tachiyomi.ui.updates.novel
 
 import android.app.Application
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
-import eu.kanade.core.util.insertSeparators
 import eu.kanade.presentation.updates.novel.NovelUpdatesUiModel
 import eu.kanade.tachiyomi.data.library.novel.NovelLibraryUpdateJob
-import eu.kanade.tachiyomi.util.lang.toLocalDate
+import eu.kanade.tachiyomi.util.lang.buildDateGroupedUiModels
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import logcat.LogPriority
@@ -38,9 +44,14 @@ class NovelUpdatesScreenModel(
     private val chapterRepository: NovelChapterRepository = Injekt.get(),
 ) : ScreenModel {
 
-    val lastUpdated = libraryPreferences.lastUpdatedTimestamp().get()
+    val lastUpdated by libraryPreferences.lastUpdatedTimestamp().asState(screenModelScope)
     private val limit = ZonedDateTime.now().minusMonths(3).toInstant()
     private val selectedChapterIds = MutableStateFlow<Set<Long>>(emptySet())
+
+    // Mini-fix: parity with manga/anime updates SMs - the toolbar/swipe refresh used to be
+    // silent when the update job was already running.
+    private val _events: Channel<Event> = Channel(Int.MAX_VALUE)
+    val events: Flow<Event> = _events.receiveAsFlow()
 
     val state: StateFlow<State> = combine(
         getUpdates.subscribe(limit)
@@ -60,7 +71,11 @@ class NovelUpdatesScreenModel(
                 }
                 .toPersistentList(),
         )
-    }.stateIn(screenModelScope, SharingStarted.WhileSubscribed(5000), State())
+    }
+        // The 500-row filter/map must not run on the Main.immediate stateIn collector;
+        // the manga/anime updates siblings keep this work off the UI thread too.
+        .flowOn(Dispatchers.Default)
+        .stateIn(screenModelScope, SharingStarted.WhileSubscribed(5000), State())
 
     fun toggleSelection(item: NovelUpdatesItem, selected: Boolean) {
         selectedChapterIds.update { ids ->
@@ -111,8 +126,17 @@ class NovelUpdatesScreenModel(
         }
     }
 
-    fun updateLibrary(): Boolean {
-        return NovelLibraryUpdateJob.startNow(Injekt.get<Application>())
+    // I15: startNow is suspend (blocking WM guard) - keep the public API fire-and-forget and
+    // hop to IO inside instead of pushing suspend onto every toolbar caller.
+    fun updateLibrary() {
+        screenModelScope.launchIO {
+            val started = NovelLibraryUpdateJob.startNow(Injekt.get<Application>())
+            _events.send(Event.LibraryUpdateTriggered(started))
+        }
+    }
+
+    sealed interface Event {
+        data class LibraryUpdateTriggered(val started: Boolean) : Event
     }
 
     @Immutable
@@ -123,18 +147,16 @@ class NovelUpdatesScreenModel(
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
 
-        fun getUiModel(): List<NovelUpdatesUiModel> {
-            return items
-                .map { NovelUpdatesUiModel.Item(it) }
-                .insertSeparators { before, after ->
-                    val beforeDate = before?.item?.update?.dateFetch?.toLocalDate()
-                    val afterDate = after?.item?.update?.dateFetch?.toLocalDate()
-                    when {
-                        beforeDate != afterDate && afterDate != null -> NovelUpdatesUiModel.Header(afterDate)
-                        else -> null
-                    }
-                }
+        private val cachedUiModel: List<NovelUpdatesUiModel> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+            buildDateGroupedUiModels(
+                items = items,
+                timestampMillis = { it.update.dateFetch },
+                header = NovelUpdatesUiModel::Header,
+                item = NovelUpdatesUiModel::Item,
+            )
         }
+
+        fun getUiModel(): List<NovelUpdatesUiModel> = cachedUiModel
     }
 }
 

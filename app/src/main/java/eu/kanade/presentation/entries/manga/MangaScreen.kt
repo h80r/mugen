@@ -41,6 +41,7 @@ fun MangaScreen(
     onGenreClick: ((String) -> Unit)? = null,
     onGenreLongClick: ((String) -> Unit)? = null,
     onGenresSearch: ((List<String>) -> Unit)? = null,
+    onSourceClick: (() -> Unit)? = null,
 
     onFilterButtonClicked: () -> Unit,
     showScanlatorSelector: Boolean,
@@ -63,6 +64,8 @@ fun MangaScreen(
     onEditNotesClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
     onClickEditInfo: (() -> Unit)? = null,
+    onDeleteDownloadsClicked: () -> Unit = {},
+    onDeleteReadChaptersClicked: () -> Unit = {},
 
     // For bottom action menu
     onMultiBookmarkClicked: (List<Chapter>, bookmarked: Boolean) -> Unit,
@@ -77,6 +80,8 @@ fun MangaScreen(
     onChapterSelected: (ChapterList.Item, Boolean, Boolean, Boolean) -> Unit,
     onAllChapterSelected: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
+    onToggleSort: (() -> Unit)? = null,
+    onToggleUnreadFilter: (() -> Unit)? = null,
     onRetrySuggestions: () -> Unit = {},
     onOpenSuggestions: () -> Unit = {},
 ) {
@@ -99,6 +104,11 @@ fun MangaScreen(
     }
 
     MangaScreenAuroraImpl(
+        onSourceClick = onSourceClick,
+        onDeleteDownloadsClicked = onDeleteDownloadsClicked,
+        onDeleteReadChaptersClicked = onDeleteReadChaptersClicked,
+        onToggleSort = onToggleSort,
+        onToggleUnreadFilter = onToggleUnreadFilter,
         state = state,
         snackbarHostState = snackbarHostState,
         nextUpdate = nextUpdate,

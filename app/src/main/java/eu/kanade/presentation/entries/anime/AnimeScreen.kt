@@ -9,6 +9,11 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
+import eu.kanade.tachiyomi.animesource.model.FetchType
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
+import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
@@ -46,6 +51,7 @@ fun AnimeScreen(
     onGenreClick: ((String) -> Unit)? = null,
     onGenreLongClick: ((String) -> Unit)? = null,
     onGenresSearch: ((List<String>) -> Unit)? = null,
+    onSourceClick: (() -> Unit)? = null,
 
     onFilterButtonClicked: () -> Unit,
     onRefresh: () -> Unit,
@@ -79,6 +85,8 @@ fun AnimeScreen(
     onEpisodeSelected: (EpisodeList.Item, Boolean, Boolean, Boolean) -> Unit,
     onAllEpisodeSelected: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
+    onToggleSort: (() -> Unit)? = null,
+    onToggleUnseenFilter: (() -> Unit)? = null,
 
     // Season clicked
     onSeasonClicked: (SeasonAnime) -> Unit,
@@ -95,6 +103,8 @@ fun AnimeScreen(
     onClickEditInfo: (() -> Unit)? = null,
     onRetrySuggestions: () -> Unit = {},
     onOpenSuggestions: () -> Unit = {},
+    onDeleteDownloadsClicked: () -> Unit = {},
+    onDeleteReadEpisodesClicked: () -> Unit = {},
 ) {
     val uiPreferences = Injekt.get<eu.kanade.domain.ui.UiPreferences>()
     val autoJumpToNextEnabled by uiPreferences.entryAutoJumpToNextAnime().collectAsState()
@@ -115,6 +125,11 @@ fun AnimeScreen(
     }.takeIf { state.source is ConfigurableAnimeSource }
 
     AnimeScreenAuroraImpl(
+        onSourceClick = onSourceClick,
+        onDeleteDownloadsClicked = onDeleteDownloadsClicked,
+        onDeleteReadEpisodesClicked = onDeleteReadEpisodesClicked,
+        onToggleSort = onToggleSort,
+        onToggleUnseenFilter = onToggleUnseenFilter,
         state = state,
         snackbarHostState = snackbarHostState,
         nextUpdate = nextUpdate,

@@ -3,14 +3,15 @@ package eu.kanade.tachiyomi.ui.browse.anime.source
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.anime.interactor.GetEnabledAnimeSources
 import eu.kanade.domain.source.anime.interactor.ToggleAnimeSource
 import eu.kanade.domain.source.anime.interactor.ToggleAnimeSourcePin
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.browse.anime.AnimeSourceUiModel
 import eu.kanade.tachiyomi.util.system.LAST_USED_KEY
 import eu.kanade.tachiyomi.util.system.PINNED_KEY
+import eu.kanade.tachiyomi.util.system.REELS_KEY
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
@@ -20,6 +21,7 @@ import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -29,26 +31,34 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.anime.model.AnimeSource
 import tachiyomi.domain.source.anime.model.Pin
+import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.TreeMap
 
 class AnimeSourcesScreenModel(
-    private val preferences: BasePreferences = Injekt.get(),
+    // РЕШ-B5: the BasePreferences parameter was never read (dead DI dependency).
     private val sourcePreferences: SourcePreferences = Injekt.get(),
+    private val uiPreferences: UiPreferences = Injekt.get(),
     private val getEnabledAnimeSources: GetEnabledAnimeSources = Injekt.get(),
     private val toggleSource: ToggleAnimeSource = Injekt.get(),
     private val toggleSourcePin: ToggleAnimeSourcePin = Injekt.get(),
+    private val sourceManager: AnimeSourceManager? = runCatching { Injekt.get<AnimeSourceManager>() }.getOrNull(),
 ) : StateScreenModel<AnimeSourcesScreenModel.State>(State()) {
 
     private val _events = Channel<Event>(Int.MAX_VALUE)
     val events = _events.receiveAsFlow()
 
-    // Keep track of raw sources to re-filter when query/collapsed state changes
+    // Keep track of raw sources to re-filter when query/collapsed state changes.
+    // BRA-9: written on IO (collectLatest), read on main - @Volatile (see the manga SM).
+    @Volatile
     private var rawSources: List<AnimeSource> = emptyList()
 
     init {
         screenModelScope.launchIO {
+            // BRN-15: wait for manager initialization - the early EMPTY emission flipped
+            // isLoading=false and cold start flashed "no sources" (manga etalon).
+            sourceManager?.isInitialized?.first { it }
             getEnabledAnimeSources.subscribe()
                 .catch {
                     logcat(LogPriority.ERROR, it)
@@ -60,61 +70,78 @@ class AnimeSourcesScreenModel(
                 }
         }
         sourcePreferences.verticalPinnedLayout().changes()
-            .onEach {
-                mutableState.update { state -> state.copy(verticalPinnedLayout = it) }
-                updateState()
+            .onEach { vertical ->
+                updateState { state -> state.copy(verticalPinnedLayout = vertical) }
             }
             .launchIn(screenModelScope)
     }
 
-    private fun updateState() {
-        val query = state.value.searchQuery
-        val collapsed = state.value.collapsedLanguages
-        val verticalLayout = state.value.verticalPinnedLayout
-
-        // 1. Separate Pinned (only if no search query AND not vertical layout)
-        val (pinned, others) = when {
-            query.isBlank() && !verticalLayout -> rawSources.partition { Pin.Actual in it.pin }
-            else -> Pair(emptyList(), rawSources)
-        }
-
-        // 2. Filter by query
-        val filtered = others.filter {
-            query.isBlank() || it.name.contains(query, ignoreCase = true) || it.lang.contains(query, ignoreCase = true)
-        }
-
-        // 3. Group by Lang
-        val map = TreeMap<String, MutableList<AnimeSource>> { d1, d2 ->
-            when {
-                d1 == PINNED_KEY && d2 != PINNED_KEY -> -1
-                d2 == PINNED_KEY && d1 != PINNED_KEY -> 1
-                d1 == LAST_USED_KEY && d2 != LAST_USED_KEY -> -1
-                d2 == LAST_USED_KEY && d1 != LAST_USED_KEY -> 1
-                d1 == "" && d2 != "" -> 1
-                d2 == "" && d1 != "" -> -1
-                else -> d1.compareTo(d2)
+    private fun updateState(transform: (State) -> State = { it }) {
+        // BRA-9/BRM-10: compute INSIDE mutableState.update from one rawSources snapshot (the
+        // cross-thread read/compute/write was last-writer-wins on stale inputs - manga etalon).
+        val sources = rawSources
+        // Reels are not part of mugen: feed-only sources never show up in Browse.
+        val showReels = false
+        mutableState.update { previous ->
+            val current = transform(previous)
+            val query = current.searchQuery
+            val isQueryBlank = query.isBlank()
+            val collapsed = current.collapsedLanguages
+            val verticalLayout = current.verticalPinnedLayout
+            // 1. Separate Pinned (only if no search query AND not vertical layout)
+            val (pinned, others) = when {
+                isQueryBlank && !verticalLayout -> sources.partition { !it.isFeedSource && Pin.Actual in it.pin }
+                else -> Pair(emptyList(), sources)
             }
-        }
-        val byLang = filtered.groupByTo(map) {
-            when {
-                verticalLayout && query.isBlank() && Pin.Actual in it.pin -> PINNED_KEY
-                it.isUsedLast -> LAST_USED_KEY
-                else -> it.lang
-            }
-        }
 
-        // 4. Flatten to UI Models, respecting collapsed state
-        val uiItems = byLang.flatMap { (lang, sources) ->
-            if (lang in collapsed && query.isBlank() && lang != PINNED_KEY) {
-                listOf(AnimeSourceUiModel.Header(lang, isCollapsed = true))
+            // 2. Filter by query and reels preference
+            val filtered = if (isQueryBlank && showReels) {
+                others
             } else {
-                listOf(AnimeSourceUiModel.Header(lang, isCollapsed = false)) +
-                    sources.map { AnimeSourceUiModel.Item(it) }
+                others.filter { source ->
+                    if (source.isFeedSource && !showReels) return@filter false
+                    isQueryBlank || source.name.contains(query, ignoreCase = true) ||
+                        source.lang.contains(query, ignoreCase = true)
+                }
             }
-        }
 
-        mutableState.update {
-            it.copy(
+            // 3. Group by Lang
+            val map = TreeMap<String, MutableList<AnimeSource>> { d1, d2 ->
+                when {
+                    d1 == PINNED_KEY && d2 != PINNED_KEY -> -1
+                    d2 == PINNED_KEY && d1 != PINNED_KEY -> 1
+                    d1 == LAST_USED_KEY && d2 != LAST_USED_KEY -> -1
+                    d2 == LAST_USED_KEY && d1 != LAST_USED_KEY -> 1
+                    d1 == REELS_KEY && d2 != REELS_KEY -> -1
+                    d2 == REELS_KEY && d1 != REELS_KEY -> 1
+                    d1 == "" && d2 != "" -> 1
+                    d2 == "" && d1 != "" -> -1
+                    else -> d1.compareTo(d2)
+                }
+            }
+            val byLang = filtered.groupByTo(map) {
+                when {
+                    it.isFeedSource -> REELS_KEY
+                    verticalLayout && isQueryBlank && Pin.Actual in it.pin -> PINNED_KEY
+                    it.isUsedLast -> LAST_USED_KEY
+                    else -> it.lang
+                }
+            }
+
+            // 4. Flatten to UI Models, respecting collapsed state
+            val uiItems = buildList(filtered.size + byLang.size) {
+                for ((lang, langSources) in byLang) {
+                    val isCollapsed = lang in collapsed && isQueryBlank && lang != PINNED_KEY
+                    add(AnimeSourceUiModel.Header(lang, isCollapsed = isCollapsed))
+                    if (!isCollapsed) {
+                        for (source in langSources) {
+                            add(AnimeSourceUiModel.Item(source))
+                        }
+                    }
+                }
+            }
+
+            current.copy(
                 isLoading = false,
                 items = uiItems.toImmutableList(),
                 pinnedItems = pinned.toImmutableList(),
@@ -123,12 +150,11 @@ class AnimeSourcesScreenModel(
     }
 
     fun search(query: String) {
-        mutableState.update { it.copy(searchQuery = query) }
-        updateState()
+        updateState { it.copy(searchQuery = query) }
     }
 
     fun toggleLanguage(language: String) {
-        mutableState.update { state ->
+        updateState { state ->
             val newCollapsed = if (language in state.collapsedLanguages) {
                 state.collapsedLanguages - language
             } else {
@@ -136,7 +162,6 @@ class AnimeSourcesScreenModel(
             }
             state.copy(collapsedLanguages = newCollapsed.toImmutableSet())
         }
-        updateState()
     }
 
     fun toggleSource(source: AnimeSource) {
@@ -144,6 +169,9 @@ class AnimeSourcesScreenModel(
     }
 
     fun togglePin(source: AnimeSource) {
+        // Feed (Reels) sources are always grouped under the fixed REELS key; pinning one is
+        // a no-op (and would drop it from the pinned grid in vertical layout), so ignore it.
+        if (source.isFeedSource) return
         toggleSourcePin.await(source)
     }
 

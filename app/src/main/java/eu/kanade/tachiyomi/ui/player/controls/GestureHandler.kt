@@ -19,6 +19,9 @@ package eu.kanade.tachiyomi.ui.player.controls
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -64,6 +67,7 @@ import eu.kanade.tachiyomi.ui.player.PlayerUpdates
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
 import eu.kanade.tachiyomi.ui.player.Sheets
 import eu.kanade.tachiyomi.ui.player.controls.components.DoubleTapSeekTriangles
+import eu.kanade.tachiyomi.ui.player.controls.components.resolvePinchAspectTransition
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
@@ -75,6 +79,7 @@ import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import kotlin.math.abs
 
 @Composable
 fun GestureHandler(
@@ -90,8 +95,8 @@ fun GestureHandler(
 
     val panelShown by viewModel.panelShown.collectAsStateWithLifecycle()
     val allowGesturesInPanels by playerPreferences.allowGestures().collectAsStateWithLifecycle()
-    val duration by viewModel.duration.collectAsStateWithLifecycle()
-    val position by viewModel.pos.collectAsStateWithLifecycle()
+    val speedGestureResetOnRelease by gesturePreferences.speedGestureResetOnRelease()
+        .collectAsStateWithLifecycle()
     val controlsShown by viewModel.controlsShown.collectAsStateWithLifecycle()
     val areControlsLocked by viewModel.areControlsLocked.collectAsStateWithLifecycle()
     val seekAmount by viewModel.doubleTapSeekAmount.collectAsStateWithLifecycle()
@@ -123,12 +128,44 @@ fun GestureHandler(
         modifier = modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeGestures)
-            .pointerInput(longPressAction) {
+            .pointerInput(areControlsLocked, isDynamicSpeedActive) {
+                if (areControlsLocked || isDynamicSpeedActive) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var cumulativeZoom = 1f
+                    var switchedInGesture = false
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressedCount = event.changes.count { it.pressed }
+                        if (pressedCount >= 2) {
+                            val zoomChange = event.calculateZoom()
+                            if (zoomChange != 1f) {
+                                cumulativeZoom *= zoomChange
+                                event.changes.forEach { it.consume() }
+                                if (!switchedInGesture) {
+                                    val currentAspect = playerPreferences.aspectState().get()
+                                    val targetAspect = resolvePinchAspectTransition(cumulativeZoom, currentAspect)
+                                    if (targetAspect != null) {
+                                        switchedInGesture = true
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.changeVideoAspect(targetAspect)
+                                    }
+                                }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+            .pointerInput(longPressAction, speedGestureResetOnRelease) {
                 if (areControlsLocked || longPressAction != LongPressGesture.PlaybackSpeed) return@pointerInput
                 awaitPointerEventScope {
                     var startingX = 0f
                     var hasDragged = false
+                    var speedGestureAnchored = false
+                    var commitX = 0f
+                    var currentIndex = SPEED_GESTURE_BASE_PRESET_INDEX
                     val presets = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 2.5f, 3.0f, 4.0f, 5.0f)
+                    val presetStep = 40.dp.toPx()
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val changes = event.changes
@@ -136,21 +173,37 @@ fun GestureHandler(
                         if (downChange != null) {
                             startingX = downChange.position.x
                             hasDragged = false
+                            speedGestureAnchored = false
                         }
                         if (viewModel.isDynamicSpeedActive.value) {
                             val activeChange = changes.firstOrNull { it.pressed }
                             if (activeChange != null) {
                                 val currentX = activeChange.position.x
-                                val deltaX = currentX - startingX
-                                val presetStep = 40.dp.toPx()
-                                val stepsShifted = (deltaX / presetStep).toInt()
-                                val baseIndex = 5 // 2.0f is at presets[5]
-                                val newIndex = (baseIndex + stepsShifted).coerceIn(0, presets.size - 1)
-                                val targetSpeed = presets[newIndex]
-                                if (viewModel.gesturePlaybackSpeed.value != targetSpeed) {
+                                if (!speedGestureAnchored) {
+                                    // Anchor at activation, not at finger-down: the finger
+                                    // may have drifted during the long-press hold.
+                                    speedGestureAnchored = true
+                                    startingX = currentX
+                                    commitX = currentX
+                                    val activeIndex = presets.indexOf(viewModel.gesturePlaybackSpeed.value)
+                                    currentIndex =
+                                        if (activeIndex >= 0) activeIndex else SPEED_GESTURE_BASE_PRESET_INDEX
+                                }
+                                if (!hasDragged && abs(currentX - startingX) > viewConfiguration.touchSlop) {
                                     hasDragged = true
-                                    viewModel.gesturePlaybackSpeed.update { targetSpeed }
-                                    MPVLib.setPropertyDouble("speed", targetSpeed.toDouble())
+                                }
+                                val (newIndex, newCommitX) = calculateSpeedPresetStep(
+                                    currentIndex,
+                                    commitX,
+                                    currentX,
+                                    presetStep,
+                                    presets.size,
+                                )
+                                if (newIndex != currentIndex) {
+                                    currentIndex = newIndex
+                                    commitX = newCommitX
+                                    viewModel.gesturePlaybackSpeed.update { presets[newIndex] }
+                                    MPVLib.setPropertyDouble("speed", presets[newIndex].toDouble())
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
                                 activeChange.consume()
@@ -160,10 +213,12 @@ fun GestureHandler(
                                 viewModel.isDynamicSpeedActive.update { false }
                                 isLongPressing = false
                                 viewModel.playerUpdate.update { PlayerUpdates.None }
-                                if (hasDragged) {
-                                    // User slid to a chosen speed - KEEP IT!
+                                if (hasDragged && !speedGestureResetOnRelease) {
+                                    // Slide-to-set mode: user slid to a chosen speed - KEEP IT!
                                 } else {
-                                    // User just released without sliding - restore original speed!
+                                    // Hold-to-speed (default): any release - with or without a
+                                    // slide - restores the speed the player had before the
+                                    // gesture, so a temporary boost never persists by accident.
                                     MPVLib.setPropertyDouble(
                                         "speed",
                                         viewModel.preGesturePlaybackSpeed.value.toDouble(),
@@ -175,7 +230,6 @@ fun GestureHandler(
                 }
             }
             .pointerInput(longPressAction) {
-                val originalSpeed = viewModel.playbackSpeed.value
                 detectTapGestures(
                     onTap = {
                         if (controlsShown) viewModel.hideControls() else viewModel.showControls()
@@ -218,10 +272,14 @@ fun GestureHandler(
                         tryAwaitRelease()
                         if (isLongPressing) {
                             isLongPressing = false
-                            if (longPressAction == LongPressGesture.PlaybackSpeed) {
-                                // Handled in outer Initial pointerInput
-                            } else {
-                                MPVLib.setPropertyDouble("speed", originalSpeed.toDouble())
+                            if (longPressAction == LongPressGesture.PlaybackSpeed &&
+                                viewModel.isDynamicSpeedActive.value
+                            ) {
+                                viewModel.isDynamicSpeedActive.update { false }
+                                MPVLib.setPropertyDouble(
+                                    "speed",
+                                    viewModel.preGesturePlaybackSpeed.value.toDouble(),
+                                )
                             }
                             viewModel.playerUpdate.update { PlayerUpdates.None }
                         }
@@ -250,33 +308,39 @@ fun GestureHandler(
             }
             .pointerInput(areControlsLocked, isDynamicSpeedActive) {
                 if (!seekGesture || areControlsLocked || isDynamicSpeedActive) return@pointerInput
-                var startingPosition = position.toInt()
+                var startingPosition = 0
                 var startingX = 0f
                 var wasPlayerAlreadyPause = false
+                val finishHorizontalDrag = {
+                    viewModel.gestureSeekAmount.update { null }
+                    viewModel.hideSeekBar()
+                    if (!wasPlayerAlreadyPause) viewModel.unpause()
+                }
                 detectHorizontalDragGestures(
                     onDragStart = {
-                        startingPosition = position.toInt()
+                        startingPosition = viewModel.pos.value.toInt()
                         startingX = it.x
                         wasPlayerAlreadyPause = viewModel.paused.value
                         viewModel.pause()
                     },
-                    onDragEnd = {
-                        viewModel.gestureSeekAmount.update { null }
-                        viewModel.hideSeekBar()
-                        if (!wasPlayerAlreadyPause) viewModel.unpause()
-                    },
+                    onDragEnd = finishHorizontalDrag,
+                    onDragCancel = finishHorizontalDrag,
                 ) { change, dragAmount ->
-                    if (position <= 0f && dragAmount < 0) return@detectHorizontalDragGestures
-                    if (position >= duration && dragAmount > 0) return@detectHorizontalDragGestures
+                    val currentPos = viewModel.pos.value
+                    val currentDuration = viewModel.duration.value
+                    if (currentPos <= 0f && dragAmount < 0) return@detectHorizontalDragGestures
+                    if (currentPos >= currentDuration && dragAmount > 0) return@detectHorizontalDragGestures
+                    val maxDurationInt = currentDuration.toInt().coerceAtLeast(0)
+                    val minDelta = 0 - startingPosition
+                    val maxDelta = (maxDurationInt - startingPosition).coerceAtLeast(minDelta)
                     calculateNewHorizontalGestureValue(startingPosition, startingX, change.position.x, 0.15f).let {
                         viewModel.gestureSeekAmount.update { _ ->
                             Pair(
                                 startingPosition,
-                                (it - startingPosition)
-                                    .coerceIn(0 - startingPosition, (duration - startingPosition).toInt()),
+                                (it - startingPosition).coerceIn(minDelta, maxDelta),
                             )
                         }
-                        viewModel.seekTo(it.coerceIn(0, duration.toInt()), preciseSeeking)
+                        viewModel.seekTo(it.coerceIn(0, maxDurationInt), preciseSeeking)
                     }
 
                     if (showSeekbar) viewModel.showSeekBar()
@@ -428,3 +492,25 @@ fun calculateNewHorizontalGestureValue(originalValue: Int, startingX: Float, new
 fun calculateNewHorizontalGestureValue(originalValue: Float, startingX: Float, newX: Float, sensitivity: Float): Float {
     return originalValue + ((newX - startingX) * sensitivity)
 }
+
+/**
+ * Commits the next speed preset for the hold-and-slide gesture with hysteresis: a preset
+ * change requires traveling a full [presetStep] from [commitX] (the position where the
+ * current preset was committed), so finger tremor while holding still can't flip the
+ * speed back and forth across a boundary.
+ *
+ * @return the committed (preset index, commit position); unchanged when no step is crossed.
+ */
+fun calculateSpeedPresetStep(
+    currentIndex: Int,
+    commitX: Float,
+    currentX: Float,
+    presetStep: Float,
+    presetCount: Int,
+): Pair<Int, Float> {
+    val newIndex = (currentIndex + ((currentX - commitX) / presetStep).toInt()).coerceIn(0, presetCount - 1)
+    return if (newIndex == currentIndex) currentIndex to commitX else newIndex to currentX
+}
+
+/** Index of the 2.0x preset the speed gesture starts at. */
+const val SPEED_GESTURE_BASE_PRESET_INDEX = 5

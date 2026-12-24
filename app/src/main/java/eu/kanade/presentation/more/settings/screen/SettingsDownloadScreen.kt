@@ -23,7 +23,13 @@ import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.category.visualName
+import eu.kanade.presentation.components.AuroraFrostCancel
+import eu.kanade.presentation.components.AuroraFrostConfirm
+import eu.kanade.presentation.components.AuroraFrostDialog
+import eu.kanade.presentation.download.NovelDownloadThrottleSettingsDialog
+import eu.kanade.presentation.more.settings.LocalSettingsUiStyle
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.more.settings.SettingsUiStyle
 import eu.kanade.presentation.more.settings.widget.DiscreteSliderPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import kotlinx.collections.immutable.ImmutableList
@@ -70,8 +76,17 @@ object SettingsDownloadScreen : SearchableSettings {
         val downloadSlots by downloadSlotsPref.collectAsStateWithLifecycle()
         val pageConcurrencyPref = downloadPreferences.pageDownloadConcurrency()
         val pageConcurrency by pageConcurrencyPref.collectAsStateWithLifecycle()
+        val novelConcurrencyPref = downloadPreferences.novelDownloadConcurrency()
+        val novelConcurrency by novelConcurrencyPref.collectAsStateWithLifecycle()
         var currentSpeedLimit by remember { mutableIntStateOf(speedLimit) }
         var showDownloadLimitDialog by rememberSaveable { mutableStateOf(false) }
+        var showNovelThrottleDialog by rememberSaveable { mutableStateOf(false) }
+        if (showNovelThrottleDialog) {
+            NovelDownloadThrottleSettingsDialog(
+                onDismissRequest = { showNovelThrottleDialog = false },
+                preferences = downloadPreferences,
+            )
+        }
         if (showDownloadLimitDialog) {
             DownloadLimitDialog(
                 initialValue = currentSpeedLimit,
@@ -120,6 +135,18 @@ object SettingsDownloadScreen : SearchableSettings {
                 title = stringResource(AYMR.strings.pref_parallel_page_downloads),
                 helperText = stringResource(AYMR.strings.parallel_page_downloads_info),
             ),
+            getDiscreteDownloadSliderPreference(
+                preference = novelConcurrencyPref,
+                value = novelConcurrency,
+                title = stringResource(AYMR.strings.pref_novel_parallel_chapter_downloads),
+                helperText = stringResource(AYMR.strings.novel_parallel_chapter_downloads_info),
+                max = 5,
+            ),
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(AYMR.strings.novel_download_throttle_title),
+                subtitle = stringResource(AYMR.strings.novel_download_throttle_summary),
+                onClick = { showNovelThrottleDialog = true },
+            ),
             getDeleteChaptersGroup(
                 downloadPreferences = downloadPreferences,
                 animeCategories = allAnimeCategories.toImmutableList(),
@@ -146,6 +173,7 @@ object SettingsDownloadScreen : SearchableSettings {
         value: Int,
         title: String,
         helperText: String,
+        max: Int = 10,
     ): Preference.PreferenceItem.CustomPreference {
         return Preference.PreferenceItem.CustomPreference(
             title = title,
@@ -153,9 +181,9 @@ object SettingsDownloadScreen : SearchableSettings {
             DiscreteSliderPreferenceWidget(
                 title = title,
                 value = value,
-                valueRange = 1..10,
+                valueRange = 1..max,
                 helperText = helperText,
-                onValueChange = { preference.set(it.coerceIn(1, 10)) },
+                onValueChange = { preference.set(it.coerceIn(1, max)) },
             )
         }
     }
@@ -506,46 +534,67 @@ object SettingsDownloadScreen : SearchableSettings {
         onValueChanged: (newValue: Int) -> Unit,
         onConfirm: () -> Unit,
     ) {
-        AlertDialog(
-            onDismissRequest = onDismissRequest,
-            title = { Text(stringResource(AYMR.strings.download_speed_limit)) },
-            text = {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .padding(bottom = MaterialTheme.padding.medium)
-                            .fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        OutlinedNumericChooser(
-                            label = stringResource(AYMR.strings.download_speed_limit),
-                            placeholder = "0",
-                            suffix = "KiB/s",
-                            value = initialValue,
-                            step = 100,
-                            min = 0,
-                            onValueChanged = onValueChanged,
-                        )
-                    }
-                    Text(text = stringResource(AYMR.strings.download_speed_limit_hint))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissRequest) {
-                    Text(text = stringResource(MR.strings.action_cancel))
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onConfirm()
-                    },
+        val dialogContent: @Composable () -> Unit = {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .padding(bottom = MaterialTheme.padding.medium)
+                        .fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    Text(text = stringResource(MR.strings.action_ok))
+                    OutlinedNumericChooser(
+                        label = stringResource(AYMR.strings.download_speed_limit),
+                        placeholder = "0",
+                        suffix = "KiB/s",
+                        value = initialValue,
+                        step = 100,
+                        min = 0,
+                        onValueChanged = onValueChanged,
+                    )
                 }
-            },
-        )
+                Text(text = stringResource(AYMR.strings.download_speed_limit_hint))
+            }
+        }
+
+        if (LocalSettingsUiStyle.current == SettingsUiStyle.Aurora) {
+            AuroraFrostDialog(
+                onDismiss = onDismissRequest,
+                title = stringResource(AYMR.strings.download_speed_limit),
+                footer = {
+                    AuroraFrostCancel(
+                        label = stringResource(MR.strings.action_cancel),
+                        onClick = onDismissRequest,
+                    )
+                    AuroraFrostConfirm(
+                        label = stringResource(MR.strings.action_ok),
+                        onClick = onConfirm,
+                    )
+                },
+            ) {
+                dialogContent()
+            }
+        } else {
+            AlertDialog(
+                onDismissRequest = onDismissRequest,
+                title = { Text(stringResource(AYMR.strings.download_speed_limit)) },
+                text = { dialogContent() },
+                dismissButton = {
+                    TextButton(onClick = onDismissRequest) {
+                        Text(text = stringResource(MR.strings.action_cancel))
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onConfirm()
+                        },
+                    ) {
+                        Text(text = stringResource(MR.strings.action_ok))
+                    }
+                },
+            )
+        }
     }
 }
 

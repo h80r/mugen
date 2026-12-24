@@ -26,6 +26,7 @@ import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.presentation.library.components.idsToHashSet
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
+import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
@@ -35,16 +36,18 @@ import tachiyomi.presentation.core.util.plus
 @Composable
 fun AnimeLibraryPager(
     state: PagerState,
+    categories: List<Category>,
     contentPadding: PaddingValues,
     hasActiveFilters: Boolean,
-    selectedAnime: List<LibraryAnime>,
+    selectedAnime: List<AnimeLibraryItem>,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getLibraryForPage: (Int) -> List<AnimeLibraryItem>,
-    onClickAnime: (LibraryAnime) -> Unit,
-    onLongClickAnime: (LibraryAnime) -> Unit,
+    onClickAnime: (AnimeLibraryItem) -> Unit,
+    onClickSeries: (Long) -> Unit,
+    onLongClickAnime: (AnimeLibraryItem) -> Unit,
     onTogglePinned: (AnimeLibraryItem) -> Unit,
     onClickContinueWatching: ((LibraryAnime) -> Unit)?,
 ) {
@@ -57,7 +60,7 @@ fun AnimeLibraryPager(
         // position and restore it on the way back (initial index of the state, no visual jump).
         val scrollPositions = remember { mutableMapOf<Pair<Long, LibraryDisplayMode>, Pair<Int, Int>>() }
 
-        val selectedIds = remember(selectedAnime) { selectedAnime.idsToHashSet { it.anime.id } }
+        val selectedIds = remember(selectedAnime) { selectedAnime.idsToHashSet { it.id } }
 
         HorizontalPager(
             modifier = Modifier.fillMaxSize(),
@@ -85,7 +88,10 @@ fun AnimeLibraryPager(
             val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             val columns by remember(isLandscape) { getColumnsForOrientation(isLandscape) }
 
-            val categoryId = library.firstOrNull()?.libraryAnime?.category ?: -1L
+            // D-L (anime port): key the scroll restore on the page's ACTUAL category. The first
+            // item's category was wrong for pseudo-groupings (UNGROUPED/BY_STATUS/... keep the
+            // original per-item categories, colliding across pages) and every empty page shared -1.
+            val categoryId = categories.getOrNull(page)?.id ?: -1L
 
             when (displayMode) {
                 LibraryDisplayMode.List -> {
@@ -110,6 +116,7 @@ fun AnimeLibraryPager(
                         selectedIds = selectedIds,
                         state = listState,
                         onClick = onClickAnime,
+                        onSeriesClicked = onClickSeries,
                         onClickContinueWatching = onClickContinueWatching,
                         onLongClick = onLongClickAnime,
                         searchQuery = searchQuery,
@@ -139,6 +146,7 @@ fun AnimeLibraryPager(
                         selectedIds = selectedIds,
                         state = gridState,
                         onClick = onClickAnime,
+                        onSeriesClicked = onClickSeries,
                         onClickContinueWatching = onClickContinueWatching,
                         onLongClick = onLongClickAnime,
                         onTogglePinned = onTogglePinned,
@@ -168,6 +176,7 @@ fun AnimeLibraryPager(
                         selectedIds = selectedIds,
                         state = gridState,
                         onClick = onClickAnime,
+                        onSeriesClicked = onClickSeries,
                         onLongClick = onLongClickAnime,
                         onTogglePinned = onTogglePinned,
                         onClickContinueWatching = onClickContinueWatching,

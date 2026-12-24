@@ -5,6 +5,7 @@ import android.graphics.drawable.Drawable
 import androidx.core.content.pm.PackageInfoCompat
 import eu.kanade.domain.extension.anime.interactor.TrustAnimeExtension
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
 import eu.kanade.tachiyomi.extension.ExtensionUpdateNotifier
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.anime.api.AnimeExtensionApi
@@ -34,16 +35,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.discovery.model.DiscoverySourceInventory
+import tachiyomi.domain.discovery.model.DiscoverySourcePlugin
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -93,7 +98,58 @@ class AnimeExtensionManager(
     private var sourceIdToPackageName = emptyMap<Long, String>()
 
     private val installedExtensionsMapFlow = MutableStateFlow(emptyMap<String, AnimeExtension.Installed>())
-    val installedExtensionsFlow = installedExtensionsMapFlow.mapExtensions(scope)
+    val installedExtensionsFlow: StateFlow<List<AnimeExtension.Installed>> by lazy {
+        installedExtensionsMapFlow.mapExtensions(scope)
+    }
+
+    @Volatile
+    private var cachedDiscoveryInventory: Pair<Map<String, AnimeExtension.Installed>, DiscoverySourceInventory>? = null
+
+    /** Raw installed inventory is loaded synchronously before this manager is published. */
+    fun discoverySourceInventory(): DiscoverySourceInventory {
+        val currentMap = installedExtensionsMapFlow.value
+        cachedDiscoveryInventory?.takeIf { it.first === currentMap }?.let { return it.second }
+        return discoveryInventory(currentMap.values).also { inventory ->
+            cachedDiscoveryInventory = currentMap to inventory
+        }
+    }
+
+    internal fun isDiscoverySourceBinding(
+        sourceId: Long,
+        source: Any,
+        allowedOwners: Set<String>,
+        expected: DiscoverySourceInventory,
+    ): Boolean {
+        val currentMap = installedExtensionsMapFlow.value
+        val inventory = discoverySourceInventory()
+        val matchesExpected = inventory === expected ||
+            (inventory.complete == expected.complete && inventory.plugins == expected.plugins)
+        return matchesExpected &&
+            currentMap.values.any { extension ->
+                extension.pkgName in allowedOwners && extension.sources.any {
+                    it is AnimeCatalogueSource && it.id == sourceId && it === source
+                }
+            }
+    }
+
+    val discoverySourceInventoryChanges: Flow<DiscoverySourceInventory> = installedExtensionsMapFlow.map {
+        discoverySourceInventory()
+    }
+
+    private fun discoveryInventory(extensions: Collection<AnimeExtension.Installed>): DiscoverySourceInventory =
+        DiscoverySourceInventory(
+            complete = true,
+            plugins = extensions.mapNotNull { extension ->
+                val sources = extension.sources.filterIsInstance<AnimeCatalogueSource>()
+                if (sources.isEmpty()) return@mapNotNull null
+                DiscoverySourcePlugin(
+                    key = extension.pkgName,
+                    sourceIds = sources.map { it.id },
+                    langs = sources.associate { it.id to it.lang },
+                    version = extension.versionCode.toString(),
+                )
+            },
+        )
 
     private val availableExtensionsStateFlow = MutableStateFlow(emptyList<AnimeExtension.Available>())
     val availableExtensionsFlow: StateFlow<List<AnimeExtension.Available>> = availableExtensionsStateFlow.asStateFlow()
@@ -145,7 +201,9 @@ class AnimeExtensionManager(
             )
         }
     }
-    val untrustedExtensionsFlow = untrustedExtensionsMapFlow.mapExtensions(scope)
+    val untrustedExtensionsFlow: StateFlow<List<AnimeExtension.Untrusted>> by lazy {
+        untrustedExtensionsMapFlow.mapExtensions(scope)
+    }
 
     init {
         initAnimeExtensions()
@@ -188,7 +246,9 @@ class AnimeExtensionManager(
         return iconMap[pkgName] ?: iconMap.getOrPut(pkgName) {
             AnimeExtensionLoader.getAnimeExtensionPackageInfoFromPkgName(context, pkgName)
                 ?.applicationInfo
-                ?.loadIcon(context.packageManager)
+                // OEM theme frameworks (vivo's VivoTheme) can NPE inside loadIcon; the icon is
+                // decorative, so fall back to none instead of crashing the caller.
+                ?.let { appInfo -> runCatching { appInfo.loadIcon(context.packageManager) }.getOrNull() }
         }
     }
 
@@ -324,6 +384,7 @@ class AnimeExtensionManager(
 
                 val updatedExtension = extensionWithRepo.copy(
                     hasUpdate = regularUpdate != null || reinstallCandidates.isNotEmpty(),
+                    updateVersion = regularUpdate?.versionName,
                     needsReinstall = regularUpdate == null && reinstallCandidates.isNotEmpty(),
                     // The extension is available again, so it is no longer obsolete.
                     isObsolete = false,
@@ -408,19 +469,40 @@ class AnimeExtensionManager(
     fun replaceExtensionFromRepo(
         installedExtension: AnimeExtension.Installed,
         replacementExtension: AnimeExtension.Available,
-    ): Flow<InstallStep> = flow {
-        emit(InstallStep.Installing)
-        installer.uninstallApk(installedExtension.pkgName)
+    ): Flow<InstallStep> {
+        // BEXT-2: was a cold flow executed in the COLLECTOR's context (screen model scope) -
+        // leaving the extensions screen between the uninstall and the install cancelled the flow
+        // and left the extension REMOVED with no replacement. Ported from the manga manager (X3):
+        // the work runs on the manager's own scope; the returned flow mirrors progress with
+        // replay=1 and BEXT-1 completion semantics (transformWhile at the terminal step) so
+        // collectToInstallUpdate-style collectors return.
+        val progress = MutableSharedFlow<InstallStep>(replay = 1, extraBufferCapacity = 16)
+        scope.launch {
+            // SupervisorJob with no exception handler - contain failures as the terminal Error.
+            try {
+                progress.emit(InstallStep.Installing)
+                installer.uninstallApk(installedExtension.pkgName)
 
-        repeat(REPLACE_UNINSTALL_WAIT_SECONDS) {
-            if (!context.isPackageInstalled(installedExtension.pkgName)) {
-                installExtension(replacementExtension).collect { emit(it) }
-                return@flow
+                repeat(REPLACE_UNINSTALL_WAIT_SECONDS) {
+                    if (!context.isPackageInstalled(installedExtension.pkgName)) {
+                        installExtension(replacementExtension).collect { progress.emit(it) }
+                        return@launch
+                    }
+                    delay(1.seconds)
+                }
+
+                progress.emit(InstallStep.Error)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                logcat(LogPriority.ERROR, e) { "Failed to replace extension ${installedExtension.pkgName}" }
+                progress.emit(InstallStep.Error)
             }
-            delay(1.seconds)
         }
-
-        emit(InstallStep.Error)
+        return progress.transformWhile { step ->
+            emit(step)
+            !step.isCompleted()
+        }
     }
 
     /** Reconnects downloads orphaned by a process death and installs the finished ones. */
@@ -609,6 +691,7 @@ class AnimeExtensionManager(
         val reinstallCandidates = selectAnimeReinstallCandidates(extensionWithRepo, variants)
         return extensionWithRepo.copy(
             hasUpdate = regularUpdate != null || reinstallCandidates.isNotEmpty(),
+            updateVersion = regularUpdate?.versionName,
             needsReinstall = regularUpdate == null && reinstallCandidates.isNotEmpty(),
         )
     }

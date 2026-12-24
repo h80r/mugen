@@ -6,7 +6,6 @@ import `data`.Mangas
 import dataanime.Animehistory
 import dataanime.Animes
 import datanovel.Novel_history
-import datanovel.Novel_quotes
 import datanovel.Novels
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +88,22 @@ class ExtensionRepoToStoreMigrationIntegrationTest {
                 update_strategyAdapter = AnimeUpdateStrategyColumnAdapter,
                 fetch_typeAdapter = FetchTypeColumnAdapter,
             ),
+            reels_favoritesAdapter = dataanime.Reels_favorites.Adapter(added_atAdapter = DateColumnAdapter),
+            reels_followsAdapter = dataanime.Reels_follows.Adapter(added_atAdapter = DateColumnAdapter),
+            reels_watch_historyAdapter = dataanime.Reels_watch_history.Adapter(watched_atAdapter = DateColumnAdapter),
+            reels_hiddenAdapter = dataanime.Reels_hidden.Adapter(hidden_atAdapter = DateColumnAdapter),
+            reels_albumsAdapter = dataanime.Reels_albums.Adapter(added_atAdapter = DateColumnAdapter),
+            reels_album_watchedAdapter = dataanime.Reels_album_watched.Adapter(marked_atAdapter = DateColumnAdapter),
+            reels_consumptionAdapter = dataanime.Reels_consumption.Adapter(
+                watched_qualified_atAdapter = DateColumnAdapter,
+                skipped_forward_atAdapter = DateColumnAdapter,
+                last_action_atAdapter = DateColumnAdapter,
+            ),
+            reels_candidateAdapter = dataanime.Reels_candidate.Adapter(
+                discovered_atAdapter = DateColumnAdapter,
+                last_validated_atAdapter = DateColumnAdapter,
+                retry_afterAdapter = DateColumnAdapter,
+            ),
         )
         novelDatabase = NovelDatabase(
             driver = novelDriver,
@@ -100,7 +115,6 @@ class ExtensionRepoToStoreMigrationIntegrationTest {
                 update_strategyAdapter = MangaUpdateStrategyColumnAdapter,
                 custom_genreAdapter = StringListColumnAdapter,
             ),
-            novel_quotesAdapter = Novel_quotes.Adapter(saved_atAdapter = DateColumnAdapter),
         )
 
         mangaHandler = AndroidMangaDatabaseHandler(

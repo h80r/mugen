@@ -24,6 +24,7 @@ import eu.kanade.tachiyomi.ui.reader.novel.tts.NovelTtsPlaybackStartRequest
 data class NovelReaderScreenActions(
     val onBack: () -> Unit,
     val onReadingProgress: (
+        chapterId: Long,
         currentIndex: Int,
         totalItems: Int,
         persistedProgress: Long?,
@@ -32,17 +33,21 @@ data class NovelReaderScreenActions(
     val onSeekBookModeProgress: (Float) -> Unit = {},
     val onToggleBookmark: () -> Unit = {},
     val onOpenDictionaryHistory: (() -> Unit)? = null,
-    val onSaveQuote: (String) -> Unit = {},
+    val onSaveQuote: (eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextSelection) -> Unit = {},
     val onConsumePendingSeekQuoteText: (chapterId: Long) -> String? = { null },
     val onStartGeminiTranslation: () -> Unit = {},
+    val onStartGeminiTranslationForProfile: (profileId: String?, forceRetranslate: Boolean) -> Unit = { _, _ -> },
+    val onClearSuppressedGeminiCompletion: () -> Unit = {},
     val onStopGeminiTranslation: () -> Unit = {},
     val onToggleGeminiTranslationVisibility: () -> Unit = {},
     val onClearGeminiTranslation: () -> Unit = {},
+    val onClearGeminiTranslationForSwitch: () -> Unit = {},
     val onClearAllGeminiTranslationCache: () -> Unit = {},
     val onAddAiTranslationLog: (String) -> Unit = {},
     val onClearGeminiLogs: () -> Unit = {},
     val onSetGeminiApiKey: (String) -> Unit = {},
     val onSetGeminiModel: (String) -> Unit = {},
+    val onRefreshGeminiModels: () -> Unit = {},
     val onSetGeminiBatchSize: (Int) -> Unit = {},
     val onSetGeminiConcurrency: (Int) -> Unit = {},
     val onSetGeminiRelaxedMode: (Boolean) -> Unit = {},
@@ -110,6 +115,8 @@ data class NovelReaderScreenActions(
     val onDisableTts: () -> Unit = {},
     val onPreviewTtsVoice: (String) -> Unit = {},
     val onStopTtsVoicePreview: () -> Unit = {},
+    val onSetTtsSleepTimer: (Int) -> Unit = {},
+    val onSetTtsSleepTimerEndOfChapter: () -> Unit = {},
     val onOpenPreviousChapter: ((Long) -> Unit)? = null,
     val onOpenNextChapter: ((Long) -> Unit)? = null,
     val onPrepareAutoScrollHandoff: (targetChapterId: Long, speed: Int) -> Unit = { _, _ -> },
@@ -128,6 +135,9 @@ data class NovelReaderScreenActions(
     val onRetryNovelDictionary: () -> Unit = onLookupSelectedTextDefinition,
     val onDismissNovelDictionary: () -> Unit = {},
     val onPlaySelectedTextPronunciation: (String) -> Unit = {},
+    val onUpdateHighlight: (highlightId: Long, note: String, colorArgb: Long) -> Unit = { _, _, _ -> },
+    val onDeleteHighlight: (highlightId: Long) -> Unit = {},
+    val onDefaultHighlightColorChanged: (colorArgb: Long) -> Unit = {},
     val loadBookEngineDocument: (suspend (NovelBookSection) -> NovelBookDocument)? = null,
     val onBookEngineLocationChanged: (NovelBookLocation) -> Unit = {},
     /** Acknowledges a [BookSeekRequest] the renderer applied, identified by its id. */
@@ -144,5 +154,5 @@ data class NovelReaderScreenActions(
      * 50-100 chapter book instant instead of running Jsoup over a 200k character window on
      * every append.
      */
-    val nativeBookBlocksForSection: (sectionIndex: Int) -> List<NovelRichContentBlock>? = { null },
+    val nativeBookBlocksForSection: suspend (sectionIndex: Int) -> List<NovelRichContentBlock>? = { null },
 )

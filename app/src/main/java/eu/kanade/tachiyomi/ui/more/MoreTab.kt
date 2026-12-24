@@ -24,10 +24,10 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.download.DownloadsTab
+import eu.kanade.tachiyomi.ui.library.novel.quotes.NovelQuotesLibraryScreen
 import eu.kanade.tachiyomi.ui.libraryUpdateError.LibraryUpdateErrorScreen
 import eu.kanade.tachiyomi.ui.more.DebugAppUpdatePreviewScreen
 import eu.kanade.tachiyomi.ui.more.DebugUpdatedChangelogPreviewScreen
-import eu.kanade.tachiyomi.ui.quote.novel.NovelQuotesScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.stats.StatsTab
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,7 +83,7 @@ data object MoreTab : Tab {
             onIncognitoModeChange = { screenModel.toggleIncognitoMode() },
             onDownloadClick = { navigator.push(DownloadsTab) },
             onCategoriesClick = { navigator.push(CategoriesTab) },
-            onQuotesClick = { navigator.push(NovelQuotesScreen()) },
+            onQuotesClick = { navigator.push(NovelQuotesLibraryScreen()) },
             onSettingsClick = { navigator.push(SettingsScreen()) },
             onHelpClick = { navigator.push(HelpScreen) },
             onDebugAppUpdatePreviewClick = { navigator.push(DebugAppUpdatePreviewScreen()) },

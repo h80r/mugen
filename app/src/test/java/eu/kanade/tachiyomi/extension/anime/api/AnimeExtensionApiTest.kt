@@ -1,14 +1,21 @@
 package eu.kanade.tachiyomi.extension.anime.api
 
 import android.content.Context
+import eu.kanade.tachiyomi.core.security.SecurityPreferences
+import eu.kanade.tachiyomi.extension.ExtensionUpdateNotifier
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.mockkConstructor
+import io.mockk.runs
+import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -19,10 +26,14 @@ import mihon.domain.extensionrepo.anime.interactor.UpdateAnimeExtensionRepo
 import mihon.domain.extensionstore.anime.repository.AnimeExtensionStoreRepository
 import mihon.domain.extensionstore.model.ExtensionStore
 import mihon.domain.extensionstore.model.legacyBaseUrl
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.addSingleton
 
 class AnimeExtensionApiTest {
 
@@ -87,13 +98,40 @@ class AnimeExtensionApiTest {
     }
 
     @Test
-    fun `supported library versions accept the full 12-16 range including minor versions`() {
+    fun `supported library versions accept the full 12-28 range including minor versions`() {
         (12.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
         (14.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
         (14.4 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
         (16.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (17.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (18.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (18.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (19.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (19.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (20.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        // The reels feed-contract v21 addendum raised LIB_VERSION_MAX to 21.0,
+        // the v22 addendum (login instrumentation + video resolver) to 22.0,
+        // the v23 addendum (paginated album search) to 23.0,
+        // the v26 addendum (account identity for durable history) to 26.0,
+        // the v27 addendum (session continuity/replay) to 27.0,
+        // the v28 addendum (round-robin scanning) to 28.0.
+        (20.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (21.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (21.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (22.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (22.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (23.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        // v24/v25 stayed additive (instanceof-only, no plugin links against them), so a
+        // plugin may legitimately declare any version up to the current ceiling.
+        (24.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (25.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (26.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (26.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (27.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (27.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (28.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
         (11.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe false
-        (16.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe false
+        (28.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe false
     }
 
     @Test
@@ -110,7 +148,7 @@ class AnimeExtensionApiTest {
                 badgeLabel = "Beta Store",
             )
             coEvery { storeRepository.getAll() } returns listOf(alphaStore, betaStore)
-            coEvery { storeFetcher.fetchExtensions(any()) } returns ExtensionStoreFetchResult(
+            coEvery { storeFetcher.fetchExtensions(any(), any()) } returns ExtensionStoreFetchResult(
                 extensions = listOf(
                     availableExtension(alphaStore, versionCode = 10),
                     availableExtension(betaStore, versionCode = 11),
@@ -189,5 +227,62 @@ class AnimeExtensionApiTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `update check matches suffixed store pkgName to normalized installed name`() = runTest {
+        nowMs = 200_000_000L
+        every { lastCheckPreference.get() } returns 0L
+
+        val installed = AnimeExtension.Installed(
+            name = "Source",
+            pkgName = "pkg.example", // normalized: the suffix was stripped at install time
+            versionName = "1.4.0",
+            versionCode = 10,
+            libVersion = 1.4,
+            lang = "en",
+            isNsfw = false,
+            pkgFactory = null,
+            sources = emptyList(),
+            icon = null,
+            isShared = true,
+        )
+        every { animeExtensionManager.installedExtensionsFlow } returns
+            MutableStateFlow(listOf(installed))
+
+        // The store publishes the same package with a numeric suffix and a newer build.
+        val storeRepository = mockk<AnimeExtensionStoreRepository>()
+        val storeFetcher = mockk<ExtensionStoreFetcher>()
+        val store = legacyStore(baseUrl = "https://alpha.example", badgeLabel = "Alpha Store")
+        coEvery { storeRepository.getAll() } returns listOf(store)
+        coEvery { storeFetcher.fetchExtensions(any(), any()) } returns ExtensionStoreFetchResult(
+            extensions = listOf(
+                availableExtension(store, versionCode = 20).copy(pkgName = "pkg.example-123456789"),
+            ),
+            failedStores = emptyList(),
+        )
+
+        mockkConstructor(ExtensionUpdateNotifier::class)
+        every { anyConstructed<ExtensionUpdateNotifier>().promptUpdates(any(), any()) } just runs
+        // The notifier constructor resolves this from Injekt.
+        Injekt.addSingleton(SecurityPreferences(InMemoryPreferenceStore()))
+
+        val api = AnimeExtensionApi(
+            preferenceStore = preferenceStore,
+            storeRepository = storeRepository,
+            storeFetcher = storeFetcher,
+            updateExtensionRepo = updateExtensionRepo,
+            animeExtensionManager = animeExtensionManager,
+            timeProvider = { nowMs },
+        )
+
+        val result = api.checkForUpdatesIfDue(context)
+
+        result!!.map { it.pkgName } shouldBe listOf("pkg.example")
+    }
+
+    @AfterEach
+    fun tearDownMocks() {
+        unmockkAll()
     }
 }

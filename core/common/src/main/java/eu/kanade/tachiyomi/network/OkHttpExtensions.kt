@@ -94,8 +94,8 @@ private suspend fun Call.await(callStack: Array<StackTraceElement>): Response {
         val callback =
             object : Callback {
                 override fun onResponse(call: Call, response: Response) {
-                    continuation.resume(response) {
-                        response.body.close()
+                    continuation.resume(response) { _, res, _ ->
+                        res.body.close()
                     }
                 }
 
@@ -137,10 +137,20 @@ suspend fun Call.awaitSuccess(): Response {
     return response
 }
 
-fun OkHttpClient.newCachelessCallWithProgress(request: Request, listener: ProgressListener): Call {
+/**
+ * @param callTimeoutMinutes whole-call cap. The 30-hour default keeps the historical
+ *   "effectively never" behaviour for large media (anime episodes, update APKs). Small
+ *   single-file payloads like manga page images should pass a tighter cap: one stalled
+ *   connection otherwise blocks the caller (a page loader worker) indefinitely.
+ */
+fun OkHttpClient.newCachelessCallWithProgress(
+    request: Request,
+    listener: ProgressListener,
+    callTimeoutMinutes: Long = DEFAULT_CACHELESS_CALL_TIMEOUT_MINUTES,
+): Call {
     val progressClient = newBuilder()
         .cache(null)
-        .callTimeout(30, java.util.concurrent.TimeUnit.HOURS)
+        .callTimeout(callTimeoutMinutes, java.util.concurrent.TimeUnit.MINUTES)
         .addNetworkInterceptor { chain ->
             val originalResponse = chain.proceed(chain.request())
             originalResponse.newBuilder()
@@ -151,6 +161,38 @@ fun OkHttpClient.newCachelessCallWithProgress(request: Request, listener: Progre
 
     return progressClient.newCall(request)
 }
+
+const val DEFAULT_CACHELESS_CALL_TIMEOUT_MINUTES = 30 * 60L
+
+/**
+ * Cover-sized timeouts for image fetchers. Covers are small and latency-bound;
+ * the shared client's 2-minute call timeout would let one stalled cover pin a
+ * Coil fetcher slot (and a UI placeholder) far too long.
+ *
+ * Derives from [this] via [OkHttpClient.newBuilder], so connection pool,
+ * interceptors (Cloudflare bypass, cover recovery), DoH routing and cookies
+ * of the source-specific client are preserved. Each timeout becomes
+ * min(current, budget): unset/infinite values (0) adopt the budget, and a
+ * source client with deliberately tighter limits keeps them.
+ */
+fun OkHttpClient.withCoverTimeouts(
+    callTimeoutMs: Long = COVER_CALL_TIMEOUT_MS,
+    connectTimeoutMs: Long = COVER_CONNECT_TIMEOUT_MS,
+    readTimeoutMs: Long = COVER_READ_TIMEOUT_MS,
+): OkHttpClient {
+    fun pickBudget(currentMs: Int, budgetMs: Long): Long =
+        if (currentMs in 1..budgetMs) currentMs.toLong() else budgetMs
+
+    return newBuilder()
+        .callTimeout(pickBudget(callTimeoutMillis, callTimeoutMs), java.util.concurrent.TimeUnit.MILLISECONDS)
+        .connectTimeout(pickBudget(connectTimeoutMillis, connectTimeoutMs), java.util.concurrent.TimeUnit.MILLISECONDS)
+        .readTimeout(pickBudget(readTimeoutMillis, readTimeoutMs), java.util.concurrent.TimeUnit.MILLISECONDS)
+        .build()
+}
+
+private const val COVER_CALL_TIMEOUT_MS = 25_000L
+private const val COVER_CONNECT_TIMEOUT_MS = 10_000L
+private const val COVER_READ_TIMEOUT_MS = 20_000L
 
 inline fun <reified T> Response.parseAs(json: Json = defaultJsonParser): T {
     return decodeFromJsonResponse(

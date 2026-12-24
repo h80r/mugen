@@ -820,7 +820,6 @@
     <string name="action_replace_repo_title">A impressão digital da chave de assinatura já existe</string>
     <string name="action_replace_repo_message">O repositório %1$s tem a mesma impressão digital da chave de assinatura que %2$s.
 \nSe isso for esperado, %2$s será substituído, caso contrário, entre em contato com o mantenedor do repositório.</string>
-    <string name="pref_display_profile">Perfil de exibição personalizado</string>
     <string name="action_view_upcoming">Exibir as próximas atualizações</string>
     <string name="upcoming_guide">Guia de próximos lançamentos</string>
     <string name="upcoming_calendar_next">Próximo mês</string>
@@ -948,6 +947,13 @@
     <string name="achievement_night_owl_title">Coruja noturna</string>
     <string name="achievement_no_achievements">Nenhuma conquista</string>
     <string name="achievement_no_activity">Nenhuma atividade</string>
+    <string name="achievement_heatmap_title">Atividade</string>
+    <string name="achievement_heatmap_period">365 dias</string>
+    <string name="achievement_heatmap_less">Menos</string>
+    <string name="achievement_heatmap_more">Mais</string>
+    <string name="achievement_summary_active_days">Dias ativos</string>
+    <string name="achievement_summary_current_streak">Sequência atual</string>
+    <string name="achievement_summary_best_streak">Melhor sequência</string>
     <string name="achievement_no_data">Sem dados</string>
     <string name="achievement_perfect_balance_desc">Leia 1.000 capítulos e assista 1.000 episódios</string>
     <string name="achievement_perfect_balance_title">Equilíbrio perfeito</string>

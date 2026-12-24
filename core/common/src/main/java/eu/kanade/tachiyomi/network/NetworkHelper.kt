@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.network
 
+import android.app.ActivityManager
 import android.content.Context
 import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import eu.kanade.tachiyomi.network.interceptor.CoverRecoveryInterceptor
@@ -26,7 +27,14 @@ class NetworkHelper(
         (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
     }
 
+    private val isLowRamDevice: Boolean by lazy {
+        runCatching {
+            (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+        }.getOrDefault(false)
+    }
+
     private val clientBuilder: OkHttpClient.Builder = run {
+        val lowRam = isLowRamDevice
         val builder = OkHttpClient.Builder()
             .cookieJar(cookieJar)
             .connectTimeout(30, TimeUnit.SECONDS)
@@ -34,14 +42,16 @@ class NetworkHelper(
             .callTimeout(2, TimeUnit.MINUTES)
             .dispatcher(
                 okhttp3.Dispatcher().apply {
-                    maxRequests = 64
-                    maxRequestsPerHost = 8
+                    maxRequests = if (lowRam) 32 else 64
+                    // Cover grids hammer a single CDN host; 8 serialized
+                    // http/1.1 connections per host was the throughput ceiling on normal devices.
+                    maxRequestsPerHost = if (lowRam) 8 else 16
                 },
             )
             .connectionPool(
                 okhttp3.ConnectionPool(
-                    maxIdleConnections = 15,
-                    keepAliveDuration = 5,
+                    maxIdleConnections = if (lowRam) 8 else 15,
+                    keepAliveDuration = if (lowRam) 3 else 5,
                     timeUnit = TimeUnit.MINUTES,
                 ),
             )
@@ -101,5 +111,35 @@ class NetworkHelper(
     @Suppress("UNUSED")
     val cloudflareClient: OkHttpClient = client
 
-    fun defaultUserAgentProvider() = preferences.defaultUserAgent().get().trim()
+    fun defaultUserAgentProvider(): String {
+        val configured = preferences.defaultUserAgent().get().trim()
+        if (preferences.defaultUserAgent().isSet() && configured.isNotBlank()) {
+            return configured
+        }
+        // Unset preference: mirror the device WebView fingerprint instead of the hardcoded
+        // fallback. Sessions and cf_clearance cookies are bound to the agent that earned them,
+        // so every client (plugin fetches, covers, hidden solves, manual WebView) must share
+        // one. NovelUpdates kills the login session when the same cookies arrive from two
+        // different agents within minutes (plugin fetches used the device agent while covers
+        // used the hardcoded one) - LnReader uses a single agent everywhere and holds login.
+        return deviceWebViewUserAgent.ifBlank { configured }
+    }
+
+    /**
+     * User agent for the JS plugin runtime fetches.
+     *
+     * Same value as [defaultUserAgentProvider]: one agent everywhere keeps cf_clearance cookies
+     * (bound to the agent that earned them) valid across WebViews and OkHttp and keeps login
+     * sessions alive on hosts that bind them to the agent (NovelUpdates).
+     */
+    fun pluginUserAgentProvider(): String = defaultUserAgentProvider()
+
+    private val deviceWebViewUserAgent: String by lazy {
+        // Genuine device WebView user agent: matches the system WebView and Android Conscrypt TLS stack.
+        // Stripping the Version marker to pretend to be standalone desktop Chrome creates a TLS/UA mismatch
+        // that triggers bot detection (Cloudflare) and invalidates agent-bound sessions.
+        runCatching { android.webkit.WebSettings.getDefaultUserAgent(context) }
+            .getOrDefault("")
+            .trim()
+    }
 }

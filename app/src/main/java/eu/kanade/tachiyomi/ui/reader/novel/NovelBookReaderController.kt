@@ -1,13 +1,19 @@
 package eu.kanade.tachiyomi.ui.reader.novel
 
+import eu.kanade.presentation.reader.novel.parseNovelBookNativeSection
 import eu.kanade.tachiyomi.ui.reader.novel.replace.applyReplaceRulesToHtml
 import eu.kanade.tachiyomi.ui.reader.novel.replace.applyReplaceRulesToNativeBlocks
 import eu.kanade.tachiyomi.ui.reader.novel.replace.replaceRulesFingerprint
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.novel.tts.NovelTtsChapterRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +59,7 @@ internal interface NovelBookReaderHost {
     )
     fun bookAdoptBookModeChapter(chapterId: Long)
     fun bookEnqueueProgressPersistence(update: PendingProgressPersistence)
+    fun onNovelCompletedWitnessed(chapter: NovelChapter)
     fun bookApplyBookSectionTranslation(chapterId: Long, bodyHtml: String): String
     fun bookGeminiTranslationVisible(): Boolean
     fun bookGoogleTranslationVisible(): Boolean
@@ -72,6 +79,8 @@ internal class NovelBookReaderController(
     private val novelReaderPreferences: NovelReaderPreferences = Injekt.get(),
     private val getNovelBookState: tachiyomi.domain.book.novel.interactor.GetNovelBookState = Injekt.get(),
     private val setNovelBookProgress: SetNovelBookProgress = Injekt.get(),
+    internal val clock: () -> Long = System::currentTimeMillis,
+    private val mainDispatcher: CoroutineDispatcher? = null,
 ) {
 
     /**
@@ -154,15 +163,51 @@ internal class NovelBookReaderController(
     var artifactSource: NovelBookArtifactSource? = null
         private set
 
-    /** Pre-compiled native blocks of a book section, or null when this book has none. */
-    fun nativeBookBlocksForSection(sectionIndex: Int): List<NovelRichContentBlock>? =
-        artifactSource
-            ?.anchoredNativeBlocksFor(sectionIndex)
-            ?.let { blocks ->
-                applyReplaceRulesToNativeBlocks(blocks, novelReaderPreferences.enabledReplaceRules())
+    /** Pre-compiled native blocks of a book section, or translated/HTML fallback when translated or absent. */
+    suspend fun nativeBookBlocksForSection(sectionIndex: Int): List<NovelRichContentBlock>? =
+        withContext(Dispatchers.Default) {
+            val showHeadings = novelReaderPreferences.bookModeShowChapterHeadings().get()
+            val isTranslated = bookTranslationVariant() != "raw"
+            if (!isTranslated) {
+                val precompiled = artifactSource
+                    ?.anchoredNativeBlocksFor(sectionIndex)
+                    ?.let { blocks ->
+                        applyReplaceRulesToNativeBlocks(blocks, novelReaderPreferences.enabledReplaceRules())
+                    }
+                    ?.toAnchoredRichContentBlocks(includeChapterHeadings = showHeadings)
+                    ?.takeIf { it.isNotEmpty() }
+                if (precompiled != null) return@withContext precompiled
             }
-            ?.toAnchoredRichContentBlocks()
-            ?.takeIf { it.isNotEmpty() }
+            bookSectionHtml(sectionIndex)?.let { html ->
+                parseNovelBookNativeSection(html, showChapterHeadings = showHeadings)
+            }
+        }
+
+    private var showChapterHeadingsJob: Job? = null
+
+    private fun startHeadingsWatcher() {
+        showChapterHeadingsJob?.cancel()
+        showChapterHeadingsJob = host.bookScope.launch {
+            novelReaderPreferences.bookModeShowChapterHeadings().changes()
+                .distinctUntilChanged()
+                .collect {
+                    if (!bookModeRuntime.isActive) return@collect
+                    onBookHeadingsPreferenceChanged()
+                }
+        }
+    }
+
+    internal fun onBookHeadingsPreferenceChanged() {
+        if (!bookModeRuntime.isActive) return
+        bookModeRuntime.invalidatePreparedSections()
+        val resident = bookWindowState.value.residentSections
+        if (resident.isNotEmpty()) {
+            resident.forEach { sectionIndex ->
+                bumpBookSectionRevision(sectionIndex)
+            }
+            refreshBookWindow()
+        }
+    }
 
     /** Content revision per section, bumped when a mounted section's markup changed. */
     private val bookSectionRevisions = mutableMapOf<Int, Long>()
@@ -209,12 +254,16 @@ internal class NovelBookReaderController(
      * the only pipeline step left to run here.
      */
     internal suspend fun bookSectionHtml(sectionIndex: Int): String? {
-        if (!bookModeRuntime.isActive) return null
-        val html = runCatching { bookModeRuntime.sectionHtml(sectionIndex) }
-            .onFailure { error -> logBookModeFailure("load section $sectionIndex", error) }
-            .getOrNull()
-            ?: return null
-        val artifact = artifactSource ?: return html
+        val artifact = artifactSource ?: return null
+        val html = (
+            if (bookModeRuntime.isActive) {
+                runCatching { bookModeRuntime.sectionHtml(sectionIndex) }
+                    .onFailure { error -> logBookModeFailure("load section $sectionIndex", error) }
+                    .getOrNull()
+            } else {
+                null
+            }
+            ) ?: artifact.documentFor(sectionIndex)?.html ?: return null
         return runCatching {
             sectionRepository.applyArtifactTranslations(
                 html = html,
@@ -251,6 +300,7 @@ internal class NovelBookReaderController(
         // paused until the renderer applies the move.
         readMarkAnchorCharOffset = artifact?.let { it.chapterStartAt(it.charOffsetOf(location)) }
         bookSeekInFlight = true
+        bookSeekRequestedAtMs = clock()
         lastBookSeekRequestId += 1
         bookSeekRequestState.value = BookSeekRequest(
             id = lastBookSeekRequestId,
@@ -340,6 +390,9 @@ internal class NovelBookReaderController(
     /** True while a seek is requested but not yet applied by the renderer; read marking pauses. */
     private var bookSeekInFlight = false
 
+    /** When the in-flight seek was requested; a never-acked seek goes stale and stops blocking. */
+    private var bookSeekRequestedAtMs = 0L
+
     private var lastBookModeFailureLogAtMs = 0L
 
     /** Idle delay before a book-mode position is written through the progress pipeline. */
@@ -428,6 +481,8 @@ internal class NovelBookReaderController(
                     if (isBookModeEnabled()) {
                         maybeStartBookMode(host.bookCurrentChapter() ?: loadedChapter)
                     } else {
+                        showChapterHeadingsJob?.cancel()
+                        showChapterHeadingsJob = null
                         bookEnginePrefetchJob?.cancel()
                         lastBookEnginePrefetchSectionIndex = -1
                         bookModeRuntime.stop()
@@ -518,6 +573,8 @@ internal class NovelBookReaderController(
         scheduleNativeBookStreamUpgrade()
         if (!isBookModeEnabled()) {
             if (bookModeRuntime.isActive) {
+                showChapterHeadingsJob?.cancel()
+                showChapterHeadingsJob = null
                 bookEnginePrefetchJob?.cancel()
                 lastBookEnginePrefetchSectionIndex = -1
                 bookModeRuntime.stop()
@@ -573,6 +630,7 @@ internal class NovelBookReaderController(
                 artifact.documentFor(sectionKey.toInt())?.html.orEmpty()
             },
         )
+        startHeadingsWatcher()
         bookEnginePrefetchJob?.cancel()
         lastBookEnginePrefetchSectionIndex = -1
         bookSectionRevisions.clear()
@@ -770,7 +828,16 @@ internal class NovelBookReaderController(
         if (!bookModeRuntime.isActive) return
         // While an explicit seek is in flight the renderer may still report pre-seek positions;
         // marking chapters from those would count chapters the reader jumped over (or back) as read.
-        if (bookSeekInFlight) return
+        if (bookSeekInFlight) {
+            // A renderer that never acks (crashed section, WebView reload that dropped the request)
+            // used to pause read marking for the rest of the session; treat an unacked seek older
+            // than the ack timeout as stale, recover the flag and let marking resume.
+            if (clock() - bookSeekRequestedAtMs < BOOK_SEEK_ACK_TIMEOUT_MS) return
+            logBookModeTrace {
+                "seek in flight for over ${BOOK_SEEK_ACK_TIMEOUT_MS}ms without ack; clearing stale flag"
+            }
+            bookSeekInFlight = false
+        }
         val alreadyRead = buildSet {
             addAll(bookModeMarkedReadChapterIds)
             host.bookChapterOrderList().forEach { if (it.read) add(it.id) }
@@ -817,6 +884,16 @@ internal class NovelBookReaderController(
             bookModeMarkedReadChapterIds += chapterId
             val becameRead = !chapter.read
             host.bookMarkChapterReadInMemory(chapterId)
+            // "Novel completed" has to check the whole novel: the resident window is anchored
+            // to the entry chapter and does not slide like the chapter reader's window, so a
+            // window-only check would fire long before a long book is actually finished.
+            val emitNovelCompleted = becameRead &&
+                host.bookFullChapterOrderList()
+                    .ifEmpty { host.bookChapterOrderList() }
+                    .all { it.read }
+            if (emitNovelCompleted) {
+                host.onNovelCompletedWitnessed(chapter)
+            }
             host.bookEnqueueProgressPersistence(
                 PendingProgressPersistence(
                     chapterId = chapter.id,
@@ -827,13 +904,7 @@ internal class NovelBookReaderController(
                     // the chapter-by-chapter reader, and book mode resumes from its own locator.
                     lastPageRead = chapter.lastPageRead,
                     emitReadEvent = becameRead,
-                    // "Novel completed" has to check the whole novel: the resident window is anchored
-                    // to the entry chapter and does not slide like the chapter reader's window, so a
-                    // window-only check would fire long before a long book is actually finished.
-                    emitNovelCompleted = becameRead &&
-                        host.bookFullChapterOrderList()
-                            .ifEmpty { host.bookChapterOrderList() }
-                            .all { it.read },
+                    emitNovelCompleted = emitNovelCompleted,
                     sessionReadDurationMs = 0L,
                 ),
             )
@@ -930,7 +1001,10 @@ internal class NovelBookReaderController(
         val novelId = host.bookCurrentNovel()?.id ?: return
         val charOffset = artifact.charOffsetOf(bookModeRuntime.location)
         val locator = artifact.locatorOf(charOffset)
-        host.bookScope.launch {
+        // NonCancellable: the final flush runs from the screen model's disposal, and a write
+        // launched on the about-to-be-cancelled scope died before reaching the database - losing
+        // exactly the progress flushAndStop() exists to save. Detached writes are idempotent.
+        host.bookScope.launch(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
             setNovelBookProgress.await(
                 novelId = novelId,
                 // Whole-book offset stays stored for the progress bar and the library; the locator
@@ -996,19 +1070,26 @@ internal class NovelBookReaderController(
         bookPreparedChapterCount = 0
         bookPrepareRunning = true
         refreshBookModeState()
+        val targetMainDispatcher = mainDispatcher ?: Dispatchers.Main.immediate
         bookPrepareJob = host.bookScope.launch(Dispatchers.IO) {
             try {
                 sections.forEach { section ->
+                    currentCoroutineContext().ensureActive()
                     runCatching { bookModeRuntime.prepareSection(section.loaderKey) }
                         .onFailure { error ->
+                            if (error is CancellationException) throw error
                             logBookModeFailure("prepare section ${section.index}", error)
                         }
                     bookPreparedChapterCount += 1
-                    refreshBookModeState()
+                    withContext(targetMainDispatcher) {
+                        refreshBookModeState()
+                    }
                 }
             } finally {
-                bookPrepareRunning = false
-                refreshBookModeState()
+                withContext(NonCancellable + targetMainDispatcher) {
+                    bookPrepareRunning = false
+                    refreshBookModeState()
+                }
             }
         }
     }
@@ -1019,6 +1100,8 @@ internal class NovelBookReaderController(
      * window of reading progress, and chapters the reader scrolled past would never be marked read.
      */
     fun flushAndStop() {
+        showChapterHeadingsJob?.cancel()
+        showChapterHeadingsJob = null
         readingModeJob?.cancel()
         readingModeJob = null
         if (bookModeRuntime.isActive) {
@@ -1050,6 +1133,12 @@ internal class NovelBookReaderController(
          * app-wide log.
          */
         const val BOOK_MODE_LOG_TAG = "NovelBook"
+
+        /**
+         * How long an unacked book seek may pause read marking before the flag is treated as
+         * stale (renderer crashed/reloaded without applying the request).
+         */
+        private const val BOOK_SEEK_ACK_TIMEOUT_MS = 30_000L
 
         /**
          * Share of a chapter that has to be passed before book mode marks it read.

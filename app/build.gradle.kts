@@ -1,4 +1,5 @@
 import mihon.buildlogic.Config
+import mihon.buildlogic.GenerateShortcutsTask
 import mihon.buildlogic.generatedBuildDir
 import mihon.buildlogic.getBuildTime
 import mihon.buildlogic.getCommitCount
@@ -26,7 +27,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.h80r.mugen"
-        versionCode = 354
+        versionCode = 357
 
         versionName = "0.72.81"
 
@@ -197,6 +198,22 @@ android {
     }
 }
 
+androidComponents {
+    onVariants { variant ->
+        val variantName = variant.name.replaceFirstChar { it.uppercaseChar() }
+        val generateShortcutsTask = tasks.register<GenerateShortcutsTask>(
+            "generate${variantName}Shortcuts",
+        ) {
+            templateFile.set(layout.projectDirectory.file("shortcuts.xml"))
+            applicationId.set(variant.applicationId)
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(
+            generateShortcutsTask,
+            GenerateShortcutsTask::outputDir,
+        )
+    }
+}
+
 val localesConfigTask = getLocalesConfigTask(
     generatedBuildDir.resolve("android/res"),
     listOf(
@@ -241,6 +258,7 @@ dependencies {
     implementation(projects.i18nAniyomi)
     implementation(projects.core.archive)
     implementation(projects.core.common)
+    implementation(projects.core.subscaleview)
     implementation(projects.coreMetadata)
     implementation(projects.sourceApi)
     implementation(projects.sourceLocal)
@@ -262,7 +280,8 @@ dependencies {
     debugImplementation(compose.ui.tooling)
     implementation(compose.ui.tooling.preview)
     implementation(compose.ui.util)
-    implementation(compose.haze)
+    implementation(compose.haze.core)
+    implementation(compose.haze.blur)
 
     implementation(androidx.interpolator)
 
@@ -330,9 +349,6 @@ dependencies {
     // Image loading
     implementation(platform(libs.coil.bom))
     implementation(libs.bundles.coil)
-    implementation(libs.subsamplingscaleimageview) {
-        exclude(module = "image-decoder")
-    }
     implementation(libs.image.decoder)
 
     // UI libraries
@@ -384,17 +400,23 @@ dependencies {
     testImplementation(kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.sqldelight.sqlite.driver)
-    testImplementation("androidx.test:core:1.6.1")
-    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation(androidx.test.core)
+    testImplementation(androidx.test.junit)
 
     androidTestImplementation(platform(compose.bom))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.compose.ui:ui-test-manifest")
-    androidTestImplementation("androidx.test:core:1.6.1")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation(androidx.test.core)
+    androidTestImplementation(androidx.test.junit)
 
     // mpv-android
     implementation(aniyomilibs.aniyomi.mpv)
+    // ExoPlayer for the short-video (Reels) feed player
+    implementation(libs.media3.exoplayer)
+    // HLS support (Bunny-CDN playlist.m3u8 feeds), resolved by DefaultMediaSourceFactory
+    implementation(libs.media3.exoplayer.hls)
+    // OkHttp-backed media data source so reels use the app network stack (cookies/DoH/proxy)
+    implementation(libs.media3.datasource.okhttp)
     // FFmpeg-kit
     implementation(aniyomilibs.ffmpeg.kit)
     implementation(aniyomilibs.arthenica.smartexceptions)
@@ -416,14 +438,10 @@ configurations.configureEach {
 }
 
 androidComponents {
-    beforeVariants { variantBuilder ->
-        // Disables standardBenchmark
-        if (variantBuilder.buildType == "benchmark") {
-            variantBuilder.enable = variantBuilder.productFlavors.containsAll(
-                listOf("default" to "dev"),
-            )
-        }
-    }
+    // Upstream guard removed: it enabled the benchmark variant only for a "default/dev" product
+    // flavor combination, but this app declares no flavors at all - the variant was permanently
+    // disabled and :macrobenchmark silently fell back to installing the UNSIGNED release APK
+    // (INSTALL_PARSE_FAILED_NO_CERTIFICATES). The benchmark build type is self-contained.
     onVariants(selector().withFlavor("default" to "standard")) {
         // Only excluding in standard flavor because this breaks
         // Layout Inspector's Compose tree

@@ -35,10 +35,11 @@ class NovelRichContentParserTest {
         result.blocks shouldHaveSize 1
         assertFalse(result.unsupportedFeaturesDetected)
         val paragraph = result.blocks.first() as NovelRichContentBlock.Paragraph
-        paragraph.segments.map { it.text.trim() }.filter { it.isNotEmpty() } shouldBe listOf("Bold", "Italic", "Link")
-        paragraph.segments[0].style.bold shouldBe true
-        paragraph.segments[1].style.italic shouldBe true
-        paragraph.segments[2].linkUrl shouldBe "https://example.com"
+        val meaningfulSegments = paragraph.segments.filter { it.text.isNotBlank() }
+        meaningfulSegments[0].style.bold shouldBe true
+        meaningfulSegments[1].style.italic shouldBe true
+        meaningfulSegments[2].linkUrl shouldBe "https://example.com"
+        paragraph.segments.joinToString(separator = "") { it.text } shouldBe "Bold Italic Link"
     }
 
     @Test
@@ -116,6 +117,27 @@ class NovelRichContentParserTest {
         result.blocks shouldHaveSize 3
         (result.blocks[0] as NovelRichContentBlock.Paragraph).segments.single().text shouldBe "Before"
         (result.blocks[1] as NovelRichContentBlock.Image).url shouldBe "https://img.lnori.com/insert.jpg"
+        (result.blocks[2] as NovelRichContentBlock.Paragraph).segments.single().text shouldBe "After"
+    }
+
+    @Test
+    fun `parser keeps webtoepub illustration wrapped in figure inside image container`() {
+        // WordPress/webtoepub chapters wrap illustrations as div.wp-block-image > figure > img.
+        // The wrapper is neither an image tag nor a paragraph container, so the inline path used
+        // to swallow the img and the rich renderer lost every illustration of such books.
+        val html = """
+            <p>Before</p>
+            <div class="wp-block-image">
+            <figure class="aligncenter size-large"><img src="../Images/0004.jpg" alt="" /></figure>
+            </div>
+            <p>After</p>
+        """.trimIndent()
+
+        val result = parseNovelRichContent(html)
+
+        result.blocks shouldHaveSize 3
+        (result.blocks[0] as NovelRichContentBlock.Paragraph).segments.single().text shouldBe "Before"
+        (result.blocks[1] as NovelRichContentBlock.Image).url shouldBe "../Images/0004.jpg"
         (result.blocks[2] as NovelRichContentBlock.Paragraph).segments.single().text shouldBe "After"
     }
 
@@ -305,6 +327,89 @@ class NovelRichContentParserTest {
     }
 
     @Test
+    fun `parser splits a plain text pre block into paragraphs on blank lines`() {
+        // What LocalNovelSource's escapePlainTextToHtml produces for an imported .txt file:
+        // the whole chapter in one <pre> with its original line structure.
+        val html = "<html><body><pre style=\"white-space: pre-wrap; font-family: inherit;\">" +
+            "Line one of the first paragraph.\n" +
+            "Wrapped line of the same paragraph.\n" +
+            "\n" +
+            "Second paragraph." +
+            "</pre></body></html>"
+
+        val result = parseNovelRichContent(html)
+
+        result.blocks shouldHaveSize 2
+        val first = result.blocks[0] as NovelRichContentBlock.Paragraph
+        first.segments.joinToString(separator = "") { it.text } shouldBe
+            "Line one of the first paragraph.\nWrapped line of the same paragraph."
+        val second = result.blocks[1] as NovelRichContentBlock.Paragraph
+        second.segments.joinToString(separator = "") { it.text } shouldBe "Second paragraph."
+    }
+
+    @Test
+    fun `parser splits a pre block nested in a chapter section`() {
+        val html = "<section class=\"nb-chapter\"><p>Intro</p><pre>First\n\nSecond</pre></section>"
+
+        val result = parseNovelRichContent(html)
+
+        result.blocks shouldHaveSize 3
+        (result.blocks[0] as NovelRichContentBlock.Paragraph)
+            .segments.joinToString(separator = "") { it.text } shouldBe "Intro"
+        (result.blocks[1] as NovelRichContentBlock.Paragraph)
+            .segments.joinToString(separator = "") { it.text } shouldBe "First"
+        (result.blocks[2] as NovelRichContentBlock.Paragraph)
+            .segments.joinToString(separator = "") { it.text } shouldBe "Second"
+    }
+
+    @Test
+    fun `parser normalizes crlf line endings inside a pre block`() {
+        val html = "<pre>a\r\nb\r\n\r\nc</pre>"
+
+        val result = parseNovelRichContent(html)
+
+        result.blocks shouldHaveSize 2
+        (result.blocks[0] as NovelRichContentBlock.Paragraph)
+            .segments.joinToString(separator = "") { it.text } shouldBe "a\nb"
+        (result.blocks[1] as NovelRichContentBlock.Paragraph)
+            .segments.joinToString(separator = "") { it.text } shouldBe "c"
+    }
+
+    @Test
+    fun `parser converts a br inside a pre block into a line break`() {
+        val html = "<pre>a<br>b</pre>"
+
+        val result = parseNovelRichContent(html)
+
+        result.blocks shouldHaveSize 1
+        (result.blocks.first() as NovelRichContentBlock.Paragraph)
+            .segments.joinToString(separator = "") { it.text } shouldBe "a\nb"
+    }
+
+    @Test
+    fun `parser drops whitespace-only pre content but keeps following blocks`() {
+        val html = "<pre>\n \t \n</pre><p>After</p>"
+
+        val result = parseNovelRichContent(html)
+
+        result.blocks shouldHaveSize 1
+        (result.blocks.first() as NovelRichContentBlock.Paragraph)
+            .segments.joinToString(separator = "") { it.text } shouldBe "After"
+    }
+
+    @Test
+    fun `parser keeps first line indentation inside a pre paragraph`() {
+        val html = "<pre>    Indented opening line.\nPlain next line.</pre>"
+
+        val result = parseNovelRichContent(html)
+
+        result.blocks shouldHaveSize 1
+        (result.blocks.first() as NovelRichContentBlock.Paragraph)
+            .segments.joinToString(separator = "") { it.text } shouldBe
+            "    Indented opening line.\nPlain next line."
+    }
+
+    @Test
     fun `parser flags unsupported structures for webview fallback`() {
         val html = """
             <table><tr><td>Complex layout</td></tr></table>
@@ -313,5 +418,88 @@ class NovelRichContentParserTest {
         val result = parseNovelRichContent(html)
 
         assertTrue(result.unsupportedFeaturesDetected)
+    }
+
+    @Test
+    fun `parser reads data-o data-l and nb-title`() {
+        val html = """
+            <h2 class="nb-title" data-an-b="1:0" data-o="0" data-l="10">Title</h2>
+            <p data-an-b="1:1" data-o="10" data-l="20">Paragraph</p>
+            <blockquote data-an-b="1:2" data-o="30" data-l="15">Quote</blockquote>
+            <hr data-an-b="1:3" data-o="45" data-l="1" />
+            <img src="https://example.com/img.png" data-an-b="1:4" data-o="46" data-l="1" />
+        """.trimIndent()
+
+        val blocks = parseNovelRichContent(html).blocks
+        blocks shouldHaveSize 5
+
+        val heading = blocks[0] as NovelRichContentBlock.Heading
+        heading.isBookChapterHeading shouldBe true
+        heading.bookRange shouldBe NovelBookSourceRange(0, 10)
+
+        val paragraph = blocks[1] as NovelRichContentBlock.Paragraph
+        paragraph.bookRange shouldBe NovelBookSourceRange(10, 20)
+
+        val quote = blocks[2] as NovelRichContentBlock.BlockQuote
+        quote.bookRange shouldBe NovelBookSourceRange(30, 15)
+
+        val hr = blocks[3] as NovelRichContentBlock.HorizontalRule
+        hr.bookRange shouldBe NovelBookSourceRange(45, 1)
+
+        val img = blocks[4] as NovelRichContentBlock.Image
+        img.bookRange shouldBe NovelBookSourceRange(46, 1)
+    }
+
+    @Test
+    fun `parser leaves bookRange null for ordinary markup without data attributes`() {
+        val html = """
+            <h2>Ordinary Title</h2>
+            <p>Ordinary Paragraph</p>
+        """.trimIndent()
+
+        val blocks = parseNovelRichContent(html).blocks
+        blocks shouldHaveSize 2
+        val heading = blocks[0] as NovelRichContentBlock.Heading
+        heading.isBookChapterHeading shouldBe false
+        heading.bookRange shouldBe null
+        blocks[1].bookRange shouldBe null
+    }
+
+    @Test
+    fun `parser collapses raw html formatting newlines inside paragraph with nbsp indent`() {
+        val html = "<p>&nbsp;My hour shift,\nconsists of me cutting\nbamboo\n  vertically.</p>"
+
+        val result = parseNovelRichContent(html)
+
+        result.blocks shouldHaveSize 1
+        val paragraph = result.blocks.first() as NovelRichContentBlock.Paragraph
+        paragraph.firstLineIndentEm shouldBe null
+        paragraph.segments.joinToString(separator = "") { it.text } shouldBe
+            "\u00A0My hour shift, consists of me cutting bamboo vertically."
+    }
+
+    @Test
+    fun `parser collapses raw html newlines with inferred ideographic indent while keeping br newlines`() {
+        val html = "<p>\u3000\u3000First\nline wraps\nhere<br>Explicit break</p>"
+
+        val result = parseNovelRichContent(html)
+
+        result.blocks shouldHaveSize 1
+        val paragraph = result.blocks.first() as NovelRichContentBlock.Paragraph
+        paragraph.firstLineIndentEm shouldBe 2f
+        paragraph.segments.joinToString(separator = "") { it.text } shouldBe
+            "First line wraps here\nExplicit break"
+    }
+
+    @Test
+    fun `parser trims leading formatting whitespace from paragraph text`() {
+        val html = "<p>\n  <span>  </span>Leading formatting spaces</p>"
+
+        val result = parseNovelRichContent(html)
+
+        result.blocks shouldHaveSize 1
+        val paragraph = result.blocks.first() as NovelRichContentBlock.Paragraph
+        paragraph.firstLineIndentEm shouldBe null
+        paragraph.segments.joinToString(separator = "") { it.text } shouldBe "Leading formatting spaces"
     }
 }

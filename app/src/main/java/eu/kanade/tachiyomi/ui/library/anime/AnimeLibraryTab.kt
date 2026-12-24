@@ -19,6 +19,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -30,9 +31,12 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +51,9 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.outlined.FlipToBack
+import androidx.compose.material.icons.outlined.RemoveDone
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,6 +68,8 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -68,6 +77,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -101,14 +111,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastAll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import dev.h80r.mugen.R
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.UserProfilePreferences
 import eu.kanade.domain.ui.model.EInkProfile
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.category.visualName
@@ -126,16 +138,19 @@ import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenu
 import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenuItem
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
+import eu.kanade.presentation.library.DeleteLibraryEntryType
 import eu.kanade.presentation.library.anime.AnimeLibraryAuroraContent
 import eu.kanade.presentation.library.anime.AnimeLibrarySettingsDialog
 import eu.kanade.presentation.library.manga.MangaLibraryAuroraContent
 import eu.kanade.presentation.library.manga.MangaLibrarySettingsDialog
 import eu.kanade.presentation.library.novel.NovelLibraryAuroraContent
+import eu.kanade.presentation.library.novel.NovelLibraryItem
 import eu.kanade.presentation.library.novel.NovelLibrarySettingsDialog
 import eu.kanade.presentation.library.novel.components.AddToSeriesDialog
 import eu.kanade.presentation.library.novel.components.CreateSeriesDialog
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
 import eu.kanade.presentation.theme.AuroraTheme
+import eu.kanade.presentation.theme.LocalLiveBackdropBlurEnabled
 import eu.kanade.presentation.theme.auroraHeaderIconSurface
 import eu.kanade.presentation.util.LocalBottomNavVisibilityController
 import eu.kanade.presentation.util.Tab
@@ -162,23 +177,26 @@ import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryScreenModel
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibrarySettingsScreenModel
 import eu.kanade.tachiyomi.ui.library.novel.NovelLibraryScreenModel
+import eu.kanade.tachiyomi.ui.library.resolveAnimeBulkUpdateSelection
 import eu.kanade.tachiyomi.ui.library.resolveLibraryImmersiveChromeState
+import eu.kanade.tachiyomi.ui.library.resolveMangaBulkUpdateSelection
+import eu.kanade.tachiyomi.ui.library.resolveNovelBulkUpdateSelection
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderScreen
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderPreferences
+import eu.kanade.tachiyomi.ui.series.anime.AnimeSeriesScreen
 import eu.kanade.tachiyomi.ui.series.manga.MangaSeriesScreen
 import eu.kanade.tachiyomi.ui.series.novel.NovelSeriesScreen
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.category.model.Category
@@ -187,6 +205,7 @@ import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.library.manga.LibraryManga
+import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -199,11 +218,14 @@ import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 import tachiyomi.presentation.core.util.showSoftKeyboard
 import tachiyomi.source.local.entries.anime.isLocal
 import tachiyomi.source.local.entries.manga.isLocal
+import tachiyomi.source.local.entries.novel.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 import java.text.NumberFormat
 import java.util.Locale
+import eu.kanade.presentation.library.anime.components.AddToSeriesDialog as AnimeAddToSeriesDialog
+import eu.kanade.presentation.library.anime.components.CreateSeriesDialog as AnimeCreateSeriesDialog
 import eu.kanade.presentation.library.manga.components.AddToSeriesDialog as MangaAddToSeriesDialog
 import tachiyomi.domain.items.novelchapter.model.NovelChapter as DomainNovelChapter
 
@@ -217,7 +239,12 @@ data object AnimeLibraryTab : Tab {
 
     private var lastAuroraSection: Section = Section.Anime
 
-    private const val AURORA_LIBRARY_IDLE_PRELOAD_DELAY_MS = 300L
+    /** One-shot restore of the persisted section on the first composition after process death. */
+    private var lastAuroraSectionRestored = false
+
+    private val userProfilePreferences: UserProfilePreferences by injectLazy()
+
+    private const val AURORA_LIBRARY_IDLE_PRELOAD_DELAY_MS = 2000L
 
     @OptIn(ExperimentalAnimationGraphicsApi::class)
     override val options: TabOptions
@@ -239,6 +266,39 @@ data object AnimeLibraryTab : Tab {
         requestOpenSettingsSheet()
     }
 
+    // J1: tab-held screen models. The composition-scoped rememberScreenModel died on EVERY
+    // navigator push (Voyager disposes the home tab tree when another screen covers it), so
+    // returning from an entry screen re-created all section models: a full-screen spinner,
+    // three DB pipelines re-run (+300 ms preload), and silent loss of search and selection.
+    // Tab objects live for the whole process; the models now survive pushes, and their
+    // pipelines are gated by the composition-lifetime DisposableEffect in Content (I21).
+    private val sharedAnimeScreenModel: AnimeLibraryScreenModel by lazy { AnimeLibraryScreenModel() }
+    private val sharedMangaScreenModel: MangaLibraryScreenModel by lazy {
+        MangaLibraryScreenModel(startActive = false)
+    }
+    private val sharedAnimeSettingsScreenModel: AnimeLibrarySettingsScreenModel by lazy {
+        AnimeLibrarySettingsScreenModel()
+    }
+    private val sharedMangaSettingsScreenModel: MangaLibrarySettingsScreenModel by lazy {
+        MangaLibrarySettingsScreenModel()
+    }
+    private val sharedNovelScreenModel: NovelLibraryScreenModel by lazy {
+        NovelLibraryScreenModel(startActive = false)
+    }
+
+    // H15: scroll-position retention for the Aurora pagers - section pages beyond ±1 (and
+    // category pages beyond ±1 inside them) are disposed; the map survives that AND navigator
+    // pushes (composition-level retention died with the content on every push).
+    private val auroraScrollPositions =
+        mutableMapOf<Triple<Section, Long, LibraryDisplayMode>, Pair<Int, Int>>()
+
+    // H19-S2: holders for cross-section UI state that used to live in the Content scope as
+    // mutableStateOf - every write (continue tap, novel picker dialog open) invalidated the
+    // whole screen. Plain/snapshot state in object holders scopes the invalidation to the
+    // actual readers.
+    private val continueActionGuard = ContinueActionGuard()
+    private val novelPickerDialogState = NovelPickerDialogState()
+
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
@@ -247,16 +307,19 @@ data object AnimeLibraryTab : Tab {
         val scope = rememberCoroutineScope()
         val haptic = LocalHapticFeedback.current
 
-        val screenModel = rememberScreenModel { AnimeLibraryScreenModel() }
-        val mangaScreenModel = rememberScreenModel { MangaLibraryScreenModel(startActive = false) }
-        val settingsScreenModel = rememberScreenModel { AnimeLibrarySettingsScreenModel() }
-        val mangaSettingsScreenModel = rememberScreenModel { MangaLibrarySettingsScreenModel() }
-        val state by screenModel.state.collectAsStateWithLifecycle()
-        val mangaState by mangaScreenModel.state.collectAsStateWithLifecycle()
+        val screenModel = sharedAnimeScreenModel
+        val mangaScreenModel = sharedMangaScreenModel
+        val settingsScreenModel = sharedAnimeSettingsScreenModel
+        val mangaSettingsScreenModel = sharedMangaSettingsScreenModel
+        val animeStateHolder = screenModel.state.collectAsStateWithLifecycle()
+        val mangaStateHolder = mangaScreenModel.state.collectAsStateWithLifecycle()
         val novelReaderPreferences = remember { Injekt.get<NovelReaderPreferences>() }
         val isNovelTranslatorEnabled by novelReaderPreferences.geminiEnabled().collectAsStateWithLifecycle()
 
         val uiPreferences = remember { Injekt.get<UiPreferences>() }
+        val theme by uiPreferences.appTheme().collectAsStateWithLifecycle()
+        // mugen ships only the Aurora UI; kept as a constant to stay close to upstream.
+        val isAurora = true
         val showAnimeSection by uiPreferences.showAnimeSection().collectAsStateWithLifecycle()
         val showMangaSection by uiPreferences.showMangaSection().collectAsStateWithLifecycle()
         val showNovelSection by uiPreferences.showNovelSection().collectAsStateWithLifecycle()
@@ -297,7 +360,27 @@ data object AnimeLibraryTab : Tab {
             Section.Novel.takeIf { showNovelSection },
         )
         val auroraPageCount = availableSections.size.coerceAtLeast(1)
-        val initialAuroraPage = availableSections.indexOf(lastAuroraSection)
+        // Restore the section the user actually worked in (survives process death); fall back
+        // to the first enabled one when the stored value is missing or now hidden.
+        // C9: resolve the restored section WITHOUT writing the tab-level globals during
+        // composition - a discarded speculative composition used to consume the one-shot
+        // restore flag; the globals are updated in the effect below instead.
+        val restoredSection = remember {
+            if (!lastAuroraSectionRestored) {
+                val stored = userProfilePreferences.libraryLastSection().get()
+                Section.entries.firstOrNull { it.name.equals(stored, ignoreCase = true) }
+                    ?: lastAuroraSection
+            } else {
+                lastAuroraSection
+            }
+        }
+        val initialSection = restoredSection.takeIf { it in availableSections }
+            ?: resolveFallbackAuroraLibrarySection(availableSections)
+        LaunchedEffect(Unit) {
+            lastAuroraSection = initialSection
+            lastAuroraSectionRestored = true
+        }
+        val initialAuroraPage = availableSections.indexOf(initialSection)
             .takeIf { it >= 0 }
             ?.coerceIn(0, auroraPageCount - 1)
             ?: 0
@@ -305,49 +388,125 @@ data object AnimeLibraryTab : Tab {
         val sectionAtPage: (Int) -> Section? = { index ->
             resolveAuroraLibrarySection(availableSections, index)
         }
+        // H18-refined: the section UI (pills, category row, search routing) follows currentPage
+        // - settledPage only updates once the pager settles, so the header visibly lagged the
+        // posters during the switch animation. Settled page stays the source for the two
+        // conservative actions: persisting lastAuroraSection and clearing the leaving
+        // section's selection (an aborted swipe must not double-write or drop selections).
         val auroraCurrentSection = sectionAtPage(auroraPagerState.currentPage.coerceAtMost(auroraPageCount - 1))
-        val novelScreenModel = if (showNovelSection) {
-            rememberScreenModel { NovelLibraryScreenModel(startActive = false) }
+        val novelScreenModel = if (showNovelSection) sharedNovelScreenModel else null
+        val emptyNovelState = remember { NovelLibraryScreenModel.State(isLoading = false) }
+        val novelStateHolder: State<NovelLibraryScreenModel.State> = if (novelScreenModel != null) {
+            novelScreenModel.state.collectAsStateWithLifecycle()
         } else {
-            null
+            remember { mutableStateOf(emptyNovelState) }
         }
-        val novelState = novelScreenModel?.state?.collectAsStateWithLifecycle()?.value ?: NovelLibraryScreenModel.State(
-            isLoading = false,
-        )
-        LaunchedEffect(auroraCurrentSection, showMangaSection, showNovelSection, novelScreenModel) {
+        // I21: with the J1 tab-held models the pipelines outlive composition - STOP everything
+        // when the library leaves composition. Before, activation was one-way (there was not a
+        // single setLibraryPipelineActive(false) call site repo-wide) and every visited library
+        // recomputed its full O(N log N) pipeline on every DB/pref change for the rest of the
+        // process. The holders are referenced directly (not the composition-local nullable
+        // vals) so toggling section visibility can not leave a pipeline running after dispose.
+        DisposableEffect(Unit) {
+            onDispose {
+                sharedAnimeScreenModel.setLibraryPipelineActive(false)
+                sharedMangaScreenModel.setLibraryPipelineActive(false)
+                sharedNovelScreenModel.setLibraryPipelineActive(false)
+            }
+        }
+        LaunchedEffect(isAurora, auroraCurrentSection, showMangaSection, showNovelSection, novelScreenModel) {
+            screenModel.setLibraryPipelineActive(true)
             if (showMangaSection && auroraCurrentSection == Section.Manga) {
                 mangaScreenModel.setLibraryPipelineActive(true)
             }
             if (showNovelSection && auroraCurrentSection == Section.Novel) {
                 novelScreenModel?.setLibraryPipelineActive(true)
             }
-
+        }
+        // Idle preload of the neighbour sections. Deliberately NOT keyed on auroraCurrentSection:
+        // the old single effect restarted on every section change, so a swipe cancelled the
+        // pending delay before it could warm anything. The neighbours then stayed on
+        // isLoading = true for the whole session and every first visit to a section paid the full
+        // pipeline cost (behind a spinner) under the user's finger. Only section visibility
+        // restarts it, so a real idle window is finally reachable.
+        LaunchedEffect(isAurora, showMangaSection, showNovelSection) {
+            if (!isAurora) return@LaunchedEffect
             delay(AURORA_LIBRARY_IDLE_PRELOAD_DELAY_MS)
             if (showMangaSection) mangaScreenModel.setLibraryPipelineActive(true)
             if (showNovelSection) novelScreenModel?.setLibraryPipelineActive(true)
         }
-        val animeDisplayMode by remember(useSeparateDisplayModePerMedia) {
+        // G1: PreferenceMutableState registers a permanent preference collector in the screen
+        // model scope per creation, and the classic-content lambdas below used to create a
+        // fresh one on EVERY pager page recomposition (unbounded coroutine/listener leak).
+        // Create them once per tab and hand out the cached instances.
+        val animeDisplayModePref = remember(useSeparateDisplayModePerMedia) {
             screenModel.getDisplayMode(useSeparateDisplayModePerMedia)
         }
-        val mangaDisplayMode by remember(useSeparateDisplayModePerMedia) {
+        val animeDisplayMode by animeDisplayModePref
+        val mangaDisplayModePref = remember(useSeparateDisplayModePerMedia) {
             mangaScreenModel.getDisplayMode(useSeparateDisplayModePerMedia)
         }
-        val animeColumns by remember(isLandscape) {
-            screenModel.getColumnsPreferenceForCurrentOrientation(isLandscape)
+        // H15: the novel section resolves its display mode inside NovelLibraryAuroraContent;
+        // the tab needs the same value to key the retained scroll states.
+        val novelDisplayModePref = remember(useSeparateDisplayModePerMedia) {
+            if (useSeparateDisplayModePerMedia) {
+                screenModel.libraryPreferences.novelDisplayMode()
+            } else {
+                screenModel.libraryPreferences.displayMode()
+            }
         }
-        val mangaColumns by remember(isLandscape) {
-            mangaScreenModel.getColumnsPreferenceForCurrentOrientation(isLandscape)
+        val novelDisplayMode by novelDisplayModePref.changes()
+            .collectAsStateWithLifecycle(initialValue = novelDisplayModePref.get())
+        val mangaDisplayMode by mangaDisplayModePref
+        val animeColumnsPortraitPref = remember {
+            screenModel.getColumnsPreferenceForCurrentOrientation(false)
         }
+        val animeColumnsLandscapePref = remember {
+            screenModel.getColumnsPreferenceForCurrentOrientation(true)
+        }
+        val animeColumns by if (isLandscape) animeColumnsLandscapePref else animeColumnsPortraitPref
+        val mangaColumnsPortraitPref = remember {
+            mangaScreenModel.getColumnsPreferenceForCurrentOrientation(false)
+        }
+        val mangaColumnsLandscapePref = remember {
+            mangaScreenModel.getColumnsPreferenceForCurrentOrientation(true)
+        }
+        val mangaColumns by if (isLandscape) mangaColumnsLandscapePref else mangaColumnsPortraitPref
 
         val snackbarHostState = remember { SnackbarHostState() }
+        // H15: scroll positions are retained in the object-level auroraScrollPositions map -
+        // they survive both page-slot disposal and navigator pushes.
         val epubImportLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenDocument(),
+            contract = ActivityResultContracts.OpenMultipleDocuments(),
+            onResult = { uris ->
+                if (!uris.isNullOrEmpty()) {
+                    val activeNovelScreenModel = novelScreenModel ?: return@rememberLauncherForActivityResult
+                    scope.launchIO {
+                        val (succeeded, total) = activeNovelScreenModel.importLocalBooks(uris)
+                        snackbarHostState.showSnackbar(
+                            context.stringResource(
+                                if (succeeded > 0) {
+                                    AYMR.strings.novel_library_import_result
+                                } else {
+                                    AYMR.strings.novel_library_import_failed
+                                },
+                                succeeded,
+                                total,
+                            ),
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }
+            },
+        )
+        val folderImportLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocumentTree(),
             onResult = { uri ->
                 if (uri != null) {
                     val activeNovelScreenModel = novelScreenModel ?: return@rememberLauncherForActivityResult
                     scope.launchIO {
                         try {
-                            activeNovelScreenModel.importEpub(uri)
+                            activeNovelScreenModel.importLocalBookFolder(uri)
                             snackbarHostState.showSnackbar(
                                 context.stringResource(AYMR.strings.novel_library_import_success),
                                 duration = SnackbarDuration.Short,
@@ -362,30 +521,32 @@ data object AnimeLibraryTab : Tab {
                 }
             },
         )
-        var showNovelBatchDownloadDialog by remember { mutableStateOf(false) }
-        var showNovelBatchChapterPickerDialog by remember { mutableStateOf(false) }
-        var novelBatchPickerChapters by remember { mutableStateOf<List<DomainNovelChapter>>(emptyList()) }
-        var showNovelTranslatedDownloadDialog by remember { mutableStateOf(false) }
-        var showNovelTranslatedChapterPickerDialog by remember { mutableStateOf(false) }
-        var novelTranslatedPickerFormat by remember { mutableStateOf(NovelTranslatedDownloadFormat.TXT) }
-        var novelTranslatedPickerChapters by remember { mutableStateOf<List<DomainNovelChapter>>(emptyList()) }
-        var pendingNovelSearchQuery by remember { mutableStateOf<String?>(null) }
         val updatingAnimeMessage = context.stringResource(AYMR.strings.aurora_updating_anime)
         val updatingMangaMessage = context.stringResource(AYMR.strings.aurora_updating_manga)
         val updatingNovelMessage = context.stringResource(MR.strings.updating_library)
         val updateAlreadyRunningMessage = context.stringResource(MR.strings.update_already_running)
         val hideThresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
         var immersiveChromeState by remember { mutableStateOf(LibraryImmersiveChromeState()) }
-        val forceChromeVisible = state.searchQuery != null ||
-            mangaState.searchQuery != null ||
-            novelState.searchQuery != null ||
-            state.selectionMode ||
-            mangaState.selectionMode ||
-            novelState.selectionMode ||
-            showNovelBatchDownloadDialog ||
-            showNovelBatchChapterPickerDialog ||
-            showNovelTranslatedDownloadDialog ||
-            showNovelTranslatedChapterPickerDialog
+        // H19-S1: the widest cross-section coupling - reading this in the Content scope
+        // subscribed the whole screen to every section's searchQuery/selection. derivedStateOf
+        // narrows the subscription to the chrome remember/LE below.
+        val forceChromeVisible by remember(animeStateHolder, mangaStateHolder, novelStateHolder) {
+            derivedStateOf {
+                val state = animeStateHolder.value
+                val mangaState = mangaStateHolder.value
+                val novelState = novelStateHolder.value
+                state.searchQuery != null ||
+                    mangaState.searchQuery != null ||
+                    novelState.searchQuery != null ||
+                    state.selectionMode ||
+                    mangaState.selectionMode ||
+                    novelState.selectionMode ||
+                    novelPickerDialogState.showBatchDownload ||
+                    novelPickerDialogState.showBatchChapterPicker ||
+                    novelPickerDialogState.showTranslatedDownload ||
+                    novelPickerDialogState.showTranslatedChapterPicker
+            }
+        }
 
         val immersiveScrollConnection = remember(immersiveModeEnabled, forceChromeVisible, hideThresholdPx) {
             object : NestedScrollConnection {
@@ -423,26 +584,88 @@ data object AnimeLibraryTab : Tab {
             }
         }
 
+        val liveBlurEnabled = LocalLiveBackdropBlurEnabled.current == true
+        val libraryHazeState = remember { HazeState() }
+
         fun showLibraryUpdateFeedback(started: Boolean, startedMessage: String) {
             val message = if (started) startedMessage else updateAlreadyRunningMessage
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            return
+
+            scope.launch {
+                val message = if (started) {
+                    startedMessage
+                } else {
+                    context.stringResource(MR.strings.update_already_running)
+                }
+                snackbarHostState.showSnackbar(message)
+            }
         }
 
-        val onClickRefresh: (Category?) -> Boolean = { category ->
+        // I15: startNow is suspend - the enqueue guard queries WorkManager (blocking IPC).
+        val onClickRefresh: suspend (Category?) -> Boolean = { category ->
             val started = AnimeLibraryUpdateJob.startNow(context, category)
             showLibraryUpdateFeedback(started, updatingAnimeMessage)
             started
         }
 
-        val onClickRefreshManga: (Category?) -> Boolean = { category ->
+        val onClickRefreshManga: suspend (Category?) -> Boolean = { category ->
             val started = MangaLibraryUpdateJob.startNow(context, category)
             showLibraryUpdateFeedback(started, updatingMangaMessage)
             started
         }
-        val onClickRefreshNovel: () -> Boolean = {
-            val started = NovelLibraryUpdateJob.startNow(context)
+        val onClickRefreshNovel: suspend (Category?) -> Boolean = { category ->
+            val started = NovelLibraryUpdateJob.startNow(context, category?.id)
             showLibraryUpdateFeedback(started, updatingNovelMessage)
             started
+        }
+        val onUpdateSelectedAnime: (LongArray) -> Unit = { entryIds ->
+            if (entryIds.isNotEmpty()) {
+                scope.launch {
+                    val started = AnimeLibraryUpdateJob.startNow(context, entryIds)
+                    if (started) screenModel.clearSelection()
+                    showLibraryUpdateFeedback(
+                        started = started,
+                        startedMessage = context.pluralStringResource(
+                            AYMR.plurals.updating_selected_entries,
+                            entryIds.size,
+                            entryIds.size,
+                        ),
+                    )
+                }
+            }
+        }
+        val onUpdateSelectedManga: (LongArray) -> Unit = { entryIds ->
+            if (entryIds.isNotEmpty()) {
+                scope.launch {
+                    val started = MangaLibraryUpdateJob.startNow(context, entryIds)
+                    if (started) mangaScreenModel.clearSelection()
+                    showLibraryUpdateFeedback(
+                        started = started,
+                        startedMessage = context.pluralStringResource(
+                            AYMR.plurals.updating_selected_entries,
+                            entryIds.size,
+                            entryIds.size,
+                        ),
+                    )
+                }
+            }
+        }
+        val onUpdateSelectedNovel: (LongArray) -> Unit = { entryIds ->
+            if (entryIds.isNotEmpty()) {
+                scope.launch {
+                    val started = NovelLibraryUpdateJob.startNow(context, entryIds)
+                    if (started) novelScreenModel?.clearSelection()
+                    showLibraryUpdateFeedback(
+                        started = started,
+                        startedMessage = context.pluralStringResource(
+                            AYMR.plurals.updating_selected_entries,
+                            entryIds.size,
+                            entryIds.size,
+                        ),
+                    )
+                }
+            }
         }
 
         suspend fun openEpisode(episode: Episode) {
@@ -451,22 +674,32 @@ data object AnimeLibraryTab : Tab {
             MainActivity.startPlayerActivity(context, episode.animeId, episode.id, extPlayer)
         }
 
+        val defaultTitle = stringResource(AYMR.strings.label_anime_library)
+        val animeCategoryCount by remember(animeStateHolder) {
+            derivedStateOf { animeStateHolder.value.categories.size }
+        }
+        val mangaCategoryCount by remember(mangaStateHolder) {
+            derivedStateOf { mangaStateHolder.value.categories.size }
+        }
+        val novelCategoryCount by remember(novelStateHolder) {
+            derivedStateOf { novelStateHolder.value.categories.size }
+        }
         val animeCategoryIndex = coerceAuroraLibraryCategoryIndex(
             requestedIndex = screenModel.activeCategoryIndex,
-            categoryCount = state.categories.size,
+            categoryCount = animeCategoryCount,
         )
         val mangaCategoryIndex = coerceAuroraLibraryCategoryIndex(
             requestedIndex = mangaScreenModel.activeCategoryIndex,
-            categoryCount = mangaState.categories.size,
+            categoryCount = mangaCategoryCount,
         )
         val novelCategoryIndex = coerceAuroraLibraryCategoryIndex(
             requestedIndex = novelScreenModel?.activeCategoryIndex ?: 0,
-            categoryCount = novelState.categories.size,
+            categoryCount = novelCategoryCount,
         )
 
-        LaunchedEffect(state.categories.size, animeCategoryIndex) {
+        LaunchedEffect(animeCategoryCount, animeCategoryIndex) {
             if (shouldSyncAuroraLibraryCategoryIndex(
-                    categoryCount = state.categories.size,
+                    categoryCount = animeCategoryCount,
                     currentIndex = screenModel.activeCategoryIndex,
                     targetIndex = animeCategoryIndex,
                 )
@@ -474,9 +707,9 @@ data object AnimeLibraryTab : Tab {
                 screenModel.activeCategoryIndex = animeCategoryIndex
             }
         }
-        LaunchedEffect(mangaState.categories.size, mangaCategoryIndex) {
+        LaunchedEffect(mangaCategoryCount, mangaCategoryIndex) {
             if (shouldSyncAuroraLibraryCategoryIndex(
-                    categoryCount = mangaState.categories.size,
+                    categoryCount = mangaCategoryCount,
                     currentIndex = mangaScreenModel.activeCategoryIndex,
                     targetIndex = mangaCategoryIndex,
                 )
@@ -484,10 +717,10 @@ data object AnimeLibraryTab : Tab {
                 mangaScreenModel.activeCategoryIndex = mangaCategoryIndex
             }
         }
-        LaunchedEffect(novelState.categories.size, novelCategoryIndex) {
+        LaunchedEffect(novelCategoryCount, novelCategoryIndex) {
             val activeNovelScreenModel = novelScreenModel ?: return@LaunchedEffect
             if (shouldSyncAuroraLibraryCategoryIndex(
-                    categoryCount = novelState.categories.size,
+                    categoryCount = novelCategoryCount,
                     currentIndex = activeNovelScreenModel.activeCategoryIndex,
                     targetIndex = novelCategoryIndex,
                 )
@@ -500,6 +733,12 @@ data object AnimeLibraryTab : Tab {
             titleRes = AYMR.strings.label_anime,
             searchEnabled = true,
             content = { contentPadding, _ ->
+                val state by animeStateHolder
+                // Per-section-page gate: a section that has never emitted shows its spinner INSIDE
+                // the page slot, so the pager, header and category row survive the first visit.
+                if (state.isLoading) {
+                    return@TabContent LoadingScreen(Modifier.padding(contentPadding))
+                }
                 val pagerState = rememberPagerState(
                     initialPage = animeCategoryIndex,
                     pageCount = { state.categories.size },
@@ -510,7 +749,9 @@ data object AnimeLibraryTab : Tab {
                 LaunchedEffect(pagerState) {
                     snapshotFlow { pagerState.currentPage to pagerState.isScrollInProgress }
                         .collect { (page, scrolling) ->
-                            if (!scrolling) {
+                            // B3: skip transient empty-category settles (pageCount = 0 right after
+                            // returning from a pushed screen) and redundant rewrites of the same page.
+                            if (!scrolling && pagerState.pageCount > 0 && page != screenModel.activeCategoryIndex) {
                                 screenModel.activeCategoryIndex = page
                             }
                         }
@@ -528,6 +769,29 @@ data object AnimeLibraryTab : Tab {
                     userScrollEnabled = swipeSwitchesCategories && state.categories.size > 1,
                 ) { page ->
                     val items = state.getAnimelibItemsByPage(page)
+                    // H15: retained per-(section, category, display mode) scroll states - the
+                    // page slot dies outside the ±1 window and took the scroll position with it.
+                    val scrollCategoryId = state.categories.getOrNull(page)?.id ?: -1L
+                    val scrollKey = Triple(Section.Anime, scrollCategoryId, animeDisplayMode)
+                    val restoredScroll = auroraScrollPositions[scrollKey]
+                    val retainedListState = remember(scrollKey) {
+                        LazyListState(restoredScroll?.first ?: 0, restoredScroll?.second ?: 0)
+                    }
+                    val retainedGridState = remember(scrollKey) {
+                        LazyGridState(restoredScroll?.first ?: 0, restoredScroll?.second ?: 0)
+                    }
+                    DisposableEffect(scrollKey) {
+                        onDispose {
+                            val (index, offset) = if (animeDisplayMode == LibraryDisplayMode.List) {
+                                retainedListState.firstVisibleItemIndex to
+                                    retainedListState.firstVisibleItemScrollOffset
+                            } else {
+                                retainedGridState.firstVisibleItemIndex to
+                                    retainedGridState.firstVisibleItemScrollOffset
+                            }
+                            auroraScrollPositions[scrollKey] = index to offset
+                        }
+                    }
                     AnimeLibraryAuroraContent(
                         items = items,
                         selection = state.selection,
@@ -537,16 +801,24 @@ data object AnimeLibraryTab : Tab {
                         displayMode = animeDisplayMode,
                         columns = animeColumns,
                         onAnimeClicked = { navigator.push(AnimeScreen(it)) },
+                        onSeriesClicked = { navigator.push(AnimeSeriesScreen(it)) },
                         onToggleSelection = screenModel::toggleSelection,
                         onToggleRangeSelection = {
                             screenModel.toggleRangeSelection(it)
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         },
-                        onTogglePinned = { screenModel.togglePinned(it.libraryAnime) },
+                        onTogglePinned = screenModel::togglePinned,
                         onContinueWatchingClicked = { item: LibraryAnime ->
-                            scope.launchIO {
-                                val episode = screenModel.getNextUnseenEpisode(item.anime)
-                                if (episode != null) openEpisode(episode)
+                            if (!continueActionGuard.inFlight) {
+                                continueActionGuard.inFlight = true
+                                scope.launchIO {
+                                    try {
+                                        val episode = screenModel.getNextUnseenEpisode(item.anime)
+                                        if (episode != null) openEpisode(episode)
+                                    } finally {
+                                        continueActionGuard.inFlight = false
+                                    }
+                                }
                             }
                             Unit
                         }.takeIf { showContinueViewingButton },
@@ -555,6 +827,8 @@ data object AnimeLibraryTab : Tab {
                         },
                         contentPadding = contentPadding,
                         libraryPreferences = screenModel.libraryPreferences,
+                        listState = retainedListState,
+                        gridState = retainedGridState,
                     )
                 }
             },
@@ -563,6 +837,12 @@ data object AnimeLibraryTab : Tab {
             titleRes = AYMR.strings.label_manga,
             searchEnabled = true,
             content = { contentPadding, _ ->
+                val mangaState by mangaStateHolder
+                // Per-section-page gate: a section that has never emitted shows its spinner INSIDE
+                // the page slot, so the pager, header and category row survive the first visit.
+                if (mangaState.isLoading) {
+                    return@TabContent LoadingScreen(Modifier.padding(contentPadding))
+                }
                 val pagerState = rememberPagerState(
                     initialPage = mangaCategoryIndex,
                     pageCount = { mangaState.categories.size },
@@ -571,7 +851,11 @@ data object AnimeLibraryTab : Tab {
                 LaunchedEffect(pagerState) {
                     snapshotFlow { pagerState.currentPage to pagerState.isScrollInProgress }
                         .collect { (page, scrolling) ->
-                            if (!scrolling) {
+                            // B3: skip transient empty-category settles (pageCount = 0 right after
+                            // returning from a pushed screen) and redundant rewrites of the same page.
+                            if (!scrolling && pagerState.pageCount > 0 &&
+                                page != mangaScreenModel.activeCategoryIndex
+                            ) {
                                 mangaScreenModel.activeCategoryIndex = page
                             }
                         }
@@ -588,6 +872,28 @@ data object AnimeLibraryTab : Tab {
                     userScrollEnabled = swipeSwitchesCategories && mangaState.categories.size > 1,
                 ) { page ->
                     val items = mangaState.getLibraryItemsByPage(page)
+                    // H15: retained scroll states (see the anime section page).
+                    val scrollCategoryId = mangaState.categories.getOrNull(page)?.id ?: -1L
+                    val scrollKey = Triple(Section.Manga, scrollCategoryId, mangaDisplayMode)
+                    val restoredScroll = auroraScrollPositions[scrollKey]
+                    val retainedListState = remember(scrollKey) {
+                        LazyListState(restoredScroll?.first ?: 0, restoredScroll?.second ?: 0)
+                    }
+                    val retainedGridState = remember(scrollKey) {
+                        LazyGridState(restoredScroll?.first ?: 0, restoredScroll?.second ?: 0)
+                    }
+                    DisposableEffect(scrollKey) {
+                        onDispose {
+                            val (index, offset) = if (mangaDisplayMode == LibraryDisplayMode.List) {
+                                retainedListState.firstVisibleItemIndex to
+                                    retainedListState.firstVisibleItemScrollOffset
+                            } else {
+                                retainedGridState.firstVisibleItemIndex to
+                                    retainedGridState.firstVisibleItemScrollOffset
+                            }
+                            auroraScrollPositions[scrollKey] = index to offset
+                        }
+                    }
                     MangaLibraryAuroraContent(
                         items = items,
                         selection = mangaState.selection,
@@ -605,16 +911,23 @@ data object AnimeLibraryTab : Tab {
                         },
                         onTogglePinned = mangaScreenModel::togglePinned,
                         onContinueReadingClicked = { item: LibraryManga ->
-                            scope.launchIO {
-                                val chapter = mangaScreenModel.getNextUnreadChapter(item.manga)
-                                if (chapter != null) {
-                                    context.startActivity(
-                                        ReaderActivity.newIntent(context, chapter.mangaId, chapter.id),
-                                    )
-                                } else {
-                                    snackbarHostState.showSnackbar(
-                                        context.stringResource(MR.strings.no_next_chapter),
-                                    )
+                            if (!continueActionGuard.inFlight) {
+                                continueActionGuard.inFlight = true
+                                scope.launchIO {
+                                    try {
+                                        val chapter = mangaScreenModel.getNextUnreadChapter(item.manga)
+                                        if (chapter != null) {
+                                            context.startActivity(
+                                                ReaderActivity.newIntent(context, chapter.mangaId, chapter.id),
+                                            )
+                                        } else {
+                                            snackbarHostState.showSnackbar(
+                                                context.stringResource(MR.strings.no_next_chapter),
+                                            )
+                                        }
+                                    } finally {
+                                        continueActionGuard.inFlight = false
+                                    }
                                 }
                             }
                             Unit
@@ -624,6 +937,8 @@ data object AnimeLibraryTab : Tab {
                         },
                         contentPadding = contentPadding,
                         libraryPreferences = mangaScreenModel.libraryPreferences,
+                        listState = retainedListState,
+                        gridState = retainedGridState,
                     )
                 }
             },
@@ -634,6 +949,12 @@ data object AnimeLibraryTab : Tab {
             content = { contentPadding, _ ->
                 val activeNovelScreenModel = novelScreenModel
                     ?: return@TabContent LoadingScreen(Modifier.padding(contentPadding))
+                val novelState by novelStateHolder
+                // Per-section-page gate: a section that has never emitted shows its spinner INSIDE
+                // the page slot, so the pager, header and category row survive the first visit.
+                if (novelState.isLoading) {
+                    return@TabContent LoadingScreen(Modifier.padding(contentPadding))
+                }
 
                 val pagerState = rememberPagerState(
                     initialPage = novelCategoryIndex,
@@ -643,7 +964,12 @@ data object AnimeLibraryTab : Tab {
                 LaunchedEffect(pagerState) {
                     snapshotFlow { pagerState.currentPage to pagerState.isScrollInProgress }
                         .collect { (page, scrolling) ->
-                            if (!scrolling) {
+                            // B3: skip transient empty-category settles (pageCount = 0 right after
+                            // returning from a pushed screen) and redundant rewrites of the same page.
+                            if (!scrolling &&
+                                pagerState.pageCount > 0 &&
+                                page != activeNovelScreenModel.activeCategoryIndex
+                            ) {
                                 activeNovelScreenModel.activeCategoryIndex = page
                             }
                         }
@@ -660,6 +986,28 @@ data object AnimeLibraryTab : Tab {
                     userScrollEnabled = swipeSwitchesCategories && novelState.categories.size > 1,
                 ) { page ->
                     val items = novelState.getLibraryItemsByPage(page)
+                    // H15: retained scroll states (see the anime section page).
+                    val scrollCategoryId = novelState.categories.getOrNull(page)?.id ?: -1L
+                    val scrollKey = Triple(Section.Novel, scrollCategoryId, novelDisplayMode)
+                    val restoredScroll = auroraScrollPositions[scrollKey]
+                    val retainedListState = remember(scrollKey) {
+                        LazyListState(restoredScroll?.first ?: 0, restoredScroll?.second ?: 0)
+                    }
+                    val retainedGridState = remember(scrollKey) {
+                        LazyGridState(restoredScroll?.first ?: 0, restoredScroll?.second ?: 0)
+                    }
+                    DisposableEffect(scrollKey) {
+                        onDispose {
+                            val (index, offset) = if (novelDisplayMode == LibraryDisplayMode.List) {
+                                retainedListState.firstVisibleItemIndex to
+                                    retainedListState.firstVisibleItemScrollOffset
+                            } else {
+                                retainedGridState.firstVisibleItemIndex to
+                                    retainedGridState.firstVisibleItemScrollOffset
+                            }
+                            auroraScrollPositions[scrollKey] = index to offset
+                        }
+                    }
                     NovelLibraryAuroraContent(
                         items = items,
                         selection = novelState.selection,
@@ -682,16 +1030,23 @@ data object AnimeLibraryTab : Tab {
                         contentPadding = contentPadding,
                         hasActiveFilters = novelState.hasActiveFilters,
                         onFilterClicked = activeNovelScreenModel::showSettingsDialog,
-                        onRefresh = { onClickRefreshNovel() },
-                        onGlobalUpdate = { onClickRefreshNovel() },
+                        onRefresh = {
+                            scope.launch { onClickRefreshNovel(novelState.categories.getOrNull(novelCategoryIndex)) }
+                        },
+                        onGlobalUpdate = { scope.launch { onClickRefreshNovel(null) } },
                         onOpenRandomEntry = {
                             scope.launch {
-                                val randomItem = novelState.items.randomOrNull()
+                                val currentCategory = novelState.categories.getOrNull(novelCategoryIndex)
+                                val items = currentCategory?.let {
+                                    novelState.getLibraryItemsByCategoryId(it.id)
+                                }.orEmpty()
+                                val randomItem = items.randomOrNull()
                                 if (randomItem != null) {
-                                    if (randomItem is eu.kanade.presentation.library.novel.NovelLibraryItem.Series) {
-                                        navigator.push(NovelSeriesScreen(randomItem.librarySeries.id))
-                                    } else {
-                                        navigator.push(NovelScreen(randomItem.id))
+                                    when (randomItem) {
+                                        is NovelLibraryItem.Single ->
+                                            navigator.push(NovelScreen(randomItem.libraryNovel.novel.id))
+                                        is NovelLibraryItem.Series ->
+                                            navigator.push(NovelSeriesScreen(randomItem.librarySeries.id))
                                     }
                                 } else {
                                     snackbarHostState.showSnackbar(
@@ -704,16 +1059,23 @@ data object AnimeLibraryTab : Tab {
                             navigator.push(GlobalNovelSearchScreen(novelState.searchQuery ?: ""))
                         },
                         onContinueReadingClicked = { item: eu.kanade.presentation.library.novel.NovelLibraryItem ->
-                            scope.launch {
-                                val chapter = withContext(Dispatchers.IO) {
-                                    activeNovelScreenModel.getNextUnreadChapter(item)
-                                }
-                                if (chapter != null) {
-                                    navigator.push(NovelReaderScreen(chapter.id))
-                                } else {
-                                    snackbarHostState.showSnackbar(
-                                        context.stringResource(MR.strings.no_next_chapter),
-                                    )
+                            if (!continueActionGuard.inFlight) {
+                                continueActionGuard.inFlight = true
+                                scope.launch {
+                                    try {
+                                        val chapter = withContext(Dispatchers.IO) {
+                                            activeNovelScreenModel.getNextUnreadChapter(item)
+                                        }
+                                        if (chapter != null) {
+                                            navigator.push(NovelReaderScreen(chapter.id))
+                                        } else {
+                                            snackbarHostState.showSnackbar(
+                                                context.stringResource(MR.strings.no_next_chapter),
+                                            )
+                                        }
+                                    } finally {
+                                        continueActionGuard.inFlight = false
+                                    }
                                 }
                             }
                             Unit
@@ -723,8 +1085,13 @@ data object AnimeLibraryTab : Tab {
                                 eu.kanade.domain.entries.novel.LocalNovelBookImport.PICKER_MIME_TYPES,
                             )
                         },
+                        onImportFolder = {
+                            folderImportLauncher.launch(null)
+                        },
                         showInlineHeader = false,
                         libraryPreferences = activeNovelScreenModel.libraryPreferences,
+                        listState = retainedListState,
+                        gridState = retainedGridState,
                     )
                 }
             },
@@ -747,121 +1114,209 @@ data object AnimeLibraryTab : Tab {
             }
         }
 
-        LaunchedEffect(auroraPagerState.currentPage, auroraPageCount) {
-            sectionAtPage(auroraPagerState.currentPage.coerceAtMost(auroraPageCount - 1))?.let {
+        // H18: persist on SETTLED page - an aborted swipe used to write the section pref twice
+        // (flip at 50% + spring-back).
+        LaunchedEffect(auroraPagerState.settledPage, auroraPageCount, isAurora) {
+            sectionAtPage(auroraPagerState.settledPage.coerceAtMost(auroraPageCount - 1))?.let {
                 lastAuroraSection = it
+                userProfilePreferences.libraryLastSection().set(it.name.lowercase(Locale.ROOT))
             }
         }
 
         // Treat a section as empty only after its first library emission has arrived;
         // otherwise a faster-loading current section briefly renders the global empty
         // screen while the other sections are still loading.
-        val isAnimeLibraryEmpty = state.searchQuery.isNullOrEmpty() &&
-            !state.hasActiveFilters &&
-            !state.isLoading &&
-            state.isLibraryEmpty
-        val isMangaLibraryEmpty = mangaState.searchQuery.isNullOrEmpty() &&
-            !mangaState.hasActiveFilters &&
-            !mangaState.isLoading &&
-            mangaState.isLibraryEmpty
-        val isNovelLibraryEmpty =
-            novelState.searchQuery.isNullOrEmpty() &&
-                (!showNovelSection || (novelState.hasLoaded && novelState.isLibraryEmpty))
+        // H19-S1: derivedStateOf - these summaries read other sections' states; without the
+        // wrapper every manga/novel emission invalidated the whole Content scope.
+        val isAnimeLibraryEmptyState = remember(animeStateHolder) {
+            derivedStateOf {
+                val state = animeStateHolder.value
+                state.searchQuery.isNullOrEmpty() &&
+                    !state.hasActiveFilters &&
+                    !state.isLoading &&
+                    state.isLibraryEmpty
+            }
+        }
+        val isAnimeLibraryEmpty by isAnimeLibraryEmptyState
+        val isMangaLibraryEmptyState = remember(mangaStateHolder) {
+            derivedStateOf {
+                val mangaState = mangaStateHolder.value
+                mangaState.searchQuery.isNullOrEmpty() &&
+                    !mangaState.hasActiveFilters &&
+                    !mangaState.isLoading &&
+                    mangaState.isLibraryEmpty
+            }
+        }
+        val isMangaLibraryEmpty by isMangaLibraryEmptyState
+        val isNovelLibraryEmptyState = remember(showNovelSection, novelStateHolder) {
+            derivedStateOf {
+                val novelState = novelStateHolder.value
+                novelState.searchQuery.isNullOrEmpty() &&
+                    (!showNovelSection || (novelState.hasLoaded && novelState.isLibraryEmpty))
+            }
+        }
+        val isNovelLibraryEmpty by isNovelLibraryEmptyState
         val isSectionEmpty: (Section) -> Boolean = { section ->
             when (section) {
-                Section.Anime -> isAnimeLibraryEmpty
-                Section.Manga -> isMangaLibraryEmpty
-                Section.Novel -> isNovelLibraryEmpty
+                Section.Anime -> isAnimeLibraryEmptyState.value
+                Section.Manga -> isMangaLibraryEmptyState.value
+                Section.Novel -> isNovelLibraryEmptyState.value
             }
         }
-        val isLibraryEmpty = sectionTabs.all { (section, _) -> isSectionEmpty(section) }
-        val isNovelLoading = novelState.isLoading
+        val isLibraryEmpty by remember(
+            isAurora,
+            sectionTabs,
+            isAnimeLibraryEmptyState,
+            isMangaLibraryEmptyState,
+            isNovelLibraryEmptyState,
+        ) {
+            derivedStateOf {
+                sectionTabs.all { (section, _) -> isSectionEmpty(section) }
+            }
+        }
+        val isNovelLoadingState = remember(novelStateHolder) {
+            derivedStateOf { novelStateHolder.value.isLoading }
+        }
         val isSectionLoading: (Section) -> Boolean = { section ->
             when (section) {
-                Section.Anime -> state.isLoading
-                Section.Manga -> mangaState.isLoading
-                Section.Novel -> isNovelLoading
+                Section.Anime -> animeStateHolder.value.isLoading
+                Section.Manga -> mangaStateHolder.value.isLoading
+                Section.Novel -> isNovelLoadingState.value
             }
         }
-        val isLoading = auroraCurrentSection?.let(isSectionLoading)
-            ?: sectionTabs.all { (section, _) -> isSectionLoading(section) }
-        val auroraSearchQuery = when (auroraCurrentSection) {
-            Section.Anime -> state.searchQuery
-            Section.Manga -> mangaState.searchQuery
-            Section.Novel -> novelState.searchQuery
-            null -> null
+        val isLoading by remember(
+            isAurora,
+            auroraCurrentSection,
+            sectionTabs,
+            animeStateHolder,
+            mangaStateHolder,
+            isNovelLoadingState,
+        ) {
+            derivedStateOf {
+                auroraCurrentSection?.let(isSectionLoading)
+                    ?: sectionTabs.all { (section, _) -> isSectionLoading(section) }
+            }
+        }
+        val auroraSearchQuery by remember(
+            auroraCurrentSection,
+            animeStateHolder,
+            mangaStateHolder,
+            novelStateHolder,
+        ) {
+            derivedStateOf {
+                when (auroraCurrentSection) {
+                    Section.Anime -> animeStateHolder.value.searchQuery
+                    Section.Manga -> mangaStateHolder.value.searchQuery
+                    Section.Novel -> novelStateHolder.value.searchQuery
+                    null -> null
+                }
+            }
         }
         val onAuroraSearchQueryChange: (String?) -> Unit = { query ->
             when (auroraCurrentSection) {
                 Section.Anime -> screenModel.search(query)
                 Section.Manga -> mangaScreenModel.search(query)
-                Section.Novel -> {
-                    pendingNovelSearchQuery = query
-                    novelScreenModel?.search(query)
-                }
+                Section.Novel -> novelScreenModel?.search(query)
                 null -> Unit
             }
         }
-        val auroraCategories = when (auroraCurrentSection) {
-            Section.Anime -> state.categories
-            Section.Manga -> mangaState.categories
-            Section.Novel -> novelState.categories
-            null -> emptyList()
+        val auroraCategories by remember(
+            auroraCurrentSection,
+            animeStateHolder,
+            mangaStateHolder,
+            novelStateHolder,
+        ) {
+            derivedStateOf {
+                when (auroraCurrentSection) {
+                    Section.Anime -> animeStateHolder.value.categories
+                    Section.Manga -> mangaStateHolder.value.categories
+                    Section.Novel -> novelStateHolder.value.categories
+                    null -> emptyList()
+                }
+            }
         }
-        val auroraCategoryIndex = when (auroraCurrentSection) {
-            Section.Anime -> coerceAuroraLibraryCategoryIndex(
-                requestedIndex = screenModel.activeCategoryIndex,
-                categoryCount = state.categories.size,
-            )
-            Section.Manga -> coerceAuroraLibraryCategoryIndex(
-                requestedIndex = mangaScreenModel.activeCategoryIndex,
-                categoryCount = mangaState.categories.size,
-            )
-            Section.Novel -> coerceAuroraLibraryCategoryIndex(
-                requestedIndex = novelScreenModel?.activeCategoryIndex ?: 0,
-                categoryCount = novelState.categories.size,
-            )
-            null -> 0
+        val auroraCategoryIndex by remember(
+            auroraCurrentSection,
+            novelScreenModel,
+            animeStateHolder,
+            mangaStateHolder,
+            novelStateHolder,
+        ) {
+            derivedStateOf {
+                when (auroraCurrentSection) {
+                    Section.Anime -> coerceAuroraLibraryCategoryIndex(
+                        requestedIndex = screenModel.activeCategoryIndex,
+                        categoryCount = animeStateHolder.value.categories.size,
+                    )
+                    Section.Manga -> coerceAuroraLibraryCategoryIndex(
+                        requestedIndex = mangaScreenModel.activeCategoryIndex,
+                        categoryCount = mangaStateHolder.value.categories.size,
+                    )
+                    Section.Novel -> coerceAuroraLibraryCategoryIndex(
+                        requestedIndex = novelScreenModel?.activeCategoryIndex ?: 0,
+                        categoryCount = novelStateHolder.value.categories.size,
+                    )
+                    null -> 0
+                }
+            }
         }
-        val showAuroraCategoryTabs = when (auroraCurrentSection) {
-            Section.Anime -> shouldShowAuroraLibraryCategoryTabsRow(
-                section = Section.Anime,
-                categoryCount = state.categories.size,
-                showCategoryTabs = state.showCategoryTabs,
-                searchQuery = state.searchQuery,
-            )
-            Section.Manga -> shouldShowAuroraLibraryCategoryTabsRow(
-                section = Section.Manga,
-                categoryCount = mangaState.categories.size,
-                showCategoryTabs = mangaState.showCategoryTabs,
-                searchQuery = mangaState.searchQuery,
-            )
-            Section.Novel -> shouldShowAuroraLibraryCategoryTabsRow(
-                section = Section.Novel,
-                categoryCount = novelState.categories.size,
-                showCategoryTabs = showCategoryTabs,
-                searchQuery = novelState.searchQuery,
-            )
-            null -> false
+        val showAuroraCategoryTabs by remember(
+            auroraCurrentSection,
+            animeStateHolder,
+            mangaStateHolder,
+            novelStateHolder,
+        ) {
+            derivedStateOf {
+                when (auroraCurrentSection) {
+                    Section.Anime -> {
+                        val state = animeStateHolder.value
+                        shouldShowAuroraLibraryCategoryTabsRow(
+                            section = Section.Anime,
+                            categoryCount = state.categories.size,
+                            showCategoryTabs = state.showCategoryTabs,
+                            searchQuery = state.searchQuery,
+                        )
+                    }
+                    Section.Manga -> {
+                        val mangaState = mangaStateHolder.value
+                        shouldShowAuroraLibraryCategoryTabsRow(
+                            section = Section.Manga,
+                            categoryCount = mangaState.categories.size,
+                            showCategoryTabs = mangaState.showCategoryTabs,
+                            searchQuery = mangaState.searchQuery,
+                        )
+                    }
+                    Section.Novel -> {
+                        val novelState = novelStateHolder.value
+                        shouldShowAuroraLibraryCategoryTabsRow(
+                            section = Section.Novel,
+                            categoryCount = novelState.categories.size,
+                            showCategoryTabs = novelState.showCategoryTabs,
+                            searchQuery = novelState.searchQuery,
+                        )
+                    }
+                    null -> false
+                }
+            }
         }
         val onAuroraCategorySelected: (Int) -> Unit = { index ->
             when (auroraCurrentSection) {
                 Section.Anime -> {
                     screenModel.activeCategoryIndex = coerceAuroraLibraryCategoryIndex(
                         requestedIndex = index,
-                        categoryCount = state.categories.size,
+                        categoryCount = animeStateHolder.value.categories.size,
                     )
                 }
                 Section.Manga -> {
                     mangaScreenModel.activeCategoryIndex = coerceAuroraLibraryCategoryIndex(
                         requestedIndex = index,
-                        categoryCount = mangaState.categories.size,
+                        categoryCount = mangaStateHolder.value.categories.size,
                     )
                 }
                 Section.Novel -> {
                     novelScreenModel?.activeCategoryIndex = coerceAuroraLibraryCategoryIndex(
                         requestedIndex = index,
-                        categoryCount = novelState.categories.size,
+                        categoryCount = novelStateHolder.value.categories.size,
                     )
                 }
                 null -> Unit
@@ -873,7 +1328,7 @@ data object AnimeLibraryTab : Tab {
                     screenModel.selectAll(
                         coerceAuroraLibraryCategoryIndex(
                             requestedIndex = index,
-                            categoryCount = state.categories.size,
+                            categoryCount = animeStateHolder.value.categories.size,
                         ),
                     )
                 }
@@ -881,7 +1336,7 @@ data object AnimeLibraryTab : Tab {
                     mangaScreenModel.selectAll(
                         coerceAuroraLibraryCategoryIndex(
                             requestedIndex = index,
-                            categoryCount = mangaState.categories.size,
+                            categoryCount = mangaStateHolder.value.categories.size,
                         ),
                     )
                 }
@@ -889,7 +1344,7 @@ data object AnimeLibraryTab : Tab {
                     novelScreenModel?.selectAll(
                         coerceAuroraLibraryCategoryIndex(
                             requestedIndex = index,
-                            categoryCount = novelState.categories.size,
+                            categoryCount = novelStateHolder.value.categories.size,
                         ),
                     )
                 }
@@ -905,19 +1360,28 @@ data object AnimeLibraryTab : Tab {
             }
         }
         val onAuroraRefreshCurrent: () -> Unit = {
-            when (auroraCurrentSection) {
-                Section.Anime -> onClickRefresh(state.categories.getOrNull(animeCategoryIndex))
-                Section.Manga -> onClickRefreshManga(mangaState.categories.getOrNull(mangaCategoryIndex))
-                Section.Novel -> onClickRefreshNovel()
-                null -> Unit
+            // I15: refresh lambdas are suspend (blocking WM guard) - launch them off MAIN.
+            scope.launch {
+                when (auroraCurrentSection) {
+                    Section.Anime -> onClickRefresh(animeStateHolder.value.categories.getOrNull(animeCategoryIndex))
+                    Section.Manga -> onClickRefreshManga(
+                        mangaStateHolder.value.categories.getOrNull(mangaCategoryIndex),
+                    )
+                    Section.Novel -> onClickRefreshNovel(
+                        novelStateHolder.value.categories.getOrNull(novelCategoryIndex),
+                    )
+                    null -> Unit
+                }
             }
         }
         val onAuroraRefreshGlobal: () -> Unit = {
-            when (auroraCurrentSection) {
-                Section.Anime -> onClickRefresh(null)
-                Section.Manga -> onClickRefreshManga(null)
-                Section.Novel -> onClickRefreshNovel()
-                null -> Unit
+            scope.launch {
+                when (auroraCurrentSection) {
+                    Section.Anime -> onClickRefresh(null)
+                    Section.Manga -> onClickRefreshManga(null)
+                    Section.Novel -> onClickRefreshNovel(null)
+                    null -> Unit
+                }
             }
         }
         val onAuroraOpenRandom: () -> Unit = {
@@ -926,7 +1390,11 @@ data object AnimeLibraryTab : Tab {
                     scope.launch {
                         val randomItem = screenModel.getRandomAnimelibItemForCurrentCategory()
                         if (randomItem != null) {
-                            navigator.push(AnimeScreen(randomItem.libraryAnime.anime.id))
+                            if (randomItem is AnimeLibraryItem.Series) {
+                                navigator.push(AnimeSeriesScreen(randomItem.librarySeries.id))
+                            } else {
+                                navigator.push(AnimeScreen(randomItem.libraryAnime.anime.id))
+                            }
                         } else {
                             snackbarHostState.showSnackbar(
                                 context.stringResource(MR.strings.information_no_entries_found),
@@ -952,12 +1420,16 @@ data object AnimeLibraryTab : Tab {
                 }
                 Section.Novel -> {
                     scope.launch {
-                        val randomItem = novelState.items.randomOrNull()
+                        val novelState = novelStateHolder.value
+                        val currentCategory = novelState.categories.getOrNull(novelCategoryIndex)
+                        val items = currentCategory?.let { novelState.getLibraryItemsByCategoryId(it.id) }.orEmpty()
+                        val randomItem = items.randomOrNull()
                         if (randomItem != null) {
-                            if (randomItem is eu.kanade.presentation.library.novel.NovelLibraryItem.Series) {
-                                navigator.push(NovelSeriesScreen(randomItem.librarySeries.id))
-                            } else {
-                                navigator.push(NovelScreen(randomItem.coverNovel!!.id))
+                            when (randomItem) {
+                                is NovelLibraryItem.Single ->
+                                    navigator.push(NovelScreen(randomItem.libraryNovel.novel.id))
+                                is NovelLibraryItem.Series ->
+                                    navigator.push(NovelSeriesScreen(randomItem.librarySeries.id))
                             }
                         } else {
                             snackbarHostState.showSnackbar(
@@ -973,37 +1445,70 @@ data object AnimeLibraryTab : Tab {
         Scaffold(
             topBar = {},
             bottomBar = {
+                val bottomBarHazeState = libraryHazeState.takeIf { isAurora && liveBlurEnabled }
                 when {
-                    auroraCurrentSection == Section.Anime || auroraCurrentSection == null -> {
+                    !isAurora || auroraCurrentSection == Section.Anime || auroraCurrentSection == null -> {
+                        val state by animeStateHolder
+                        val bulkUpdateSelection = remember(state.selection) {
+                            resolveAnimeBulkUpdateSelection(state.selection)
+                        }
                         LibraryBottomActionMenu(
                             visible = state.selectionMode,
                             onChangeCategoryClicked = screenModel::openChangeCategoryDialog,
-                            onTogglePinnedClicked = { pinned ->
-                                state.selection.forEach { screenModel.setPinned(it, pinned) }
-                            },
+                            onTogglePinnedClicked = screenModel::setPinnedSelection,
                             isPinned = state.selection.fastAll { it.pinned },
                             onMarkAsViewedClicked = { screenModel.markSeenSelection(true) },
                             onMarkAsUnviewedClicked = { screenModel.markSeenSelection(false) },
                             onDownloadClicked = screenModel::runDownloadActionSelection
-                                .takeIf { state.selection.fastAll { !it.anime.isLocal() } },
-                            onMigrateClicked = {
-                                val selectedAnimeIds = state.selection.map { it.anime.id }
-                                screenModel.clearSelection()
-                                navigator.push(AnimeMigrationConfigScreen(selectedAnimeIds))
-                            }.takeIf {
-                                state.selection.isNotEmpty() && state.selection.fastAll { it.anime.id > 0L }
+                                .takeIf {
+                                    state.selection.fastAll { selected ->
+                                        when (selected) {
+                                            is AnimeLibraryItem.Single -> !selected.libraryAnime.anime.isLocal()
+                                            is AnimeLibraryItem.Series -> selected.librarySeries.entries.fastAll {
+                                                !it.anime.isLocal()
+                                            }
+                                        }
+                                    }
+                                },
+                            onUpdateClicked = if (bulkUpdateSelection.hasUpdatable) {
+                                { onUpdateSelectedAnime(bulkUpdateSelection.updatableIds) }
+                            } else {
+                                null
                             },
+                            updatableCount = bulkUpdateSelection.updatableCount,
+                            skippedLocalCount = bulkUpdateSelection.skippedLocalCount,
+                            onMigrateClicked = {
+                                val selectedAnimeIds = state.selection
+                                    .flatMap { selected ->
+                                        when (selected) {
+                                            is AnimeLibraryItem.Single -> listOf(selected.libraryAnime.id)
+                                            is AnimeLibraryItem.Series -> selected.librarySeries.entries.map { it.id }
+                                        }
+                                    }
+                                    .distinct()
+                                screenModel.clearSelection()
+                                if (selectedAnimeIds.isNotEmpty()) {
+                                    navigator.push(AnimeMigrationConfigScreen(selectedAnimeIds))
+                                }
+                            }.takeIf {
+                                state.selection.isNotEmpty()
+                            },
+                            onSeriesClicked = { screenModel.openAddToSeries() },
                             onDeleteClicked = screenModel::openDeleteAnimeDialog,
                             isManga = false,
+                            useAuroraGlass = isAurora,
+                            hazeState = bottomBarHazeState,
                         )
                     }
                     auroraCurrentSection == Section.Manga -> {
+                        val mangaState by mangaStateHolder
+                        val bulkUpdateSelection = remember(mangaState.selection) {
+                            resolveMangaBulkUpdateSelection(mangaState.selection)
+                        }
                         LibraryBottomActionMenu(
                             visible = mangaState.selectionMode,
                             onChangeCategoryClicked = mangaScreenModel::openChangeCategoryDialog,
-                            onTogglePinnedClicked = { pinned ->
-                                mangaState.selection.forEach { mangaScreenModel.setPinned(it, pinned) }
-                            },
+                            onTogglePinnedClicked = mangaScreenModel::setPinnedSelection,
                             isPinned = mangaState.selection.fastAll { it.pinned },
                             onMarkAsViewedClicked = { mangaScreenModel.markReadSelection(true) },
                             onMarkAsUnviewedClicked = { mangaScreenModel.markReadSelection(false) },
@@ -1018,6 +1523,13 @@ data object AnimeLibraryTab : Tab {
                                         }
                                     }
                                 },
+                            onUpdateClicked = if (bulkUpdateSelection.hasUpdatable) {
+                                { onUpdateSelectedManga(bulkUpdateSelection.updatableIds) }
+                            } else {
+                                null
+                            },
+                            updatableCount = bulkUpdateSelection.updatableCount,
+                            skippedLocalCount = bulkUpdateSelection.skippedLocalCount,
                             onMigrateClicked = {
                                 val selectionIds = mangaState.selection
                                     .flatMap { selected ->
@@ -1035,41 +1547,86 @@ data object AnimeLibraryTab : Tab {
                             onSeriesClicked = { mangaScreenModel.openAddToSeries() },
                             onDeleteClicked = mangaScreenModel::openDeleteMangaDialog,
                             isManga = true,
+                            useAuroraGlass = isAurora,
+                            hazeState = bottomBarHazeState,
                         )
                     }
                     auroraCurrentSection == Section.Novel -> {
+                        val novelState by novelStateHolder
+                        val bulkUpdateSelection = remember(novelState.selection) {
+                            resolveNovelBulkUpdateSelection(novelState.selection)
+                        }
+                        val hasDownloadableSelection = novelState.selection.any { !it.isLocal() }
                         LibraryBottomActionMenu(
                             visible = novelState.selectionMode,
                             onChangeCategoryClicked = { novelScreenModel?.openChangeCategoryDialog() },
                             onTogglePinnedClicked = { pinned ->
-                                novelScreenModel?.let { screenModel ->
-                                    novelState.selection.forEach { screenModel.setPinned(it, pinned) }
-                                }
+                                novelScreenModel?.setPinnedSelection(pinned)
                             },
                             isPinned = novelState.selection.fastAll { it.pinned },
                             onMarkAsViewedClicked = { novelScreenModel?.markReadSelection(true) },
                             onMarkAsUnviewedClicked = { novelScreenModel?.markReadSelection(false) },
                             onDownloadClicked = null,
-                            onOpenDownloadDialog = { showNovelBatchDownloadDialog = true },
+                            onOpenDownloadDialog = if (hasDownloadableSelection) {
+                                { novelPickerDialogState.showBatchDownload = true }
+                            } else {
+                                null
+                            },
+                            onUpdateClicked = if (bulkUpdateSelection.hasUpdatable) {
+                                { onUpdateSelectedNovel(bulkUpdateSelection.updatableIds) }
+                            } else {
+                                null
+                            },
+                            updatableCount = bulkUpdateSelection.updatableCount,
+                            skippedLocalCount = bulkUpdateSelection.skippedLocalCount,
                             onMigrateClicked = {
-                                val selectionIds = novelState.selection.map { it.id }
+                                val selectionIds = novelState.selection
+                                    .flatMap { selected ->
+                                        when (selected) {
+                                            is NovelLibraryItem.Single -> listOf(selected.id)
+                                            is NovelLibraryItem.Series -> selected.librarySeries.entries.map { it.id }
+                                        }
+                                    }
+                                    .distinct()
                                 novelScreenModel?.clearSelection()
-                                navigator.push(NovelMigrationConfigScreen(selectionIds))
+                                if (selectionIds.isNotEmpty()) {
+                                    navigator.push(NovelMigrationConfigScreen(selectionIds))
+                                }
                             }.takeIf { novelState.selection.isNotEmpty() },
-                            onTranslatedDownloadClicked = {
-                                showNovelTranslatedDownloadDialog = true
-                            }.takeIf { isNovelTranslatorEnabled },
+                            onTranslatedDownloadClicked = if (hasDownloadableSelection && isNovelTranslatorEnabled) {
+                                { novelPickerDialogState.showTranslatedDownload = true }
+                            } else {
+                                null
+                            },
                             onSeriesClicked = { novelScreenModel?.openAddToSeries() },
                             onDeleteClicked = { novelScreenModel?.openDeleteNovelsDialog() },
                             isManga = true,
+                            useAuroraGlass = isAurora,
+                            hazeState = bottomBarHazeState,
                         )
                     }
                 }
             },
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = {
+                // The Aurora bottom nav is a floating glass pill drawn over tab
+                // content; lift snackbars above it or they render underneath.
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = 80.dp),
+                )
+            },
         ) { contentPadding ->
             when {
-                isLoading -> LoadingScreen(Modifier.padding(contentPadding))
+                // Aurora gates loading per SECTION PAGE (see the content lambdas below): a
+                // full-screen spinner here replaced the whole TabbedScreenAurora, and because
+                // auroraCurrentSection follows PagerState.currentPage - which flips before a
+                // swipe gesture ends - the first visit to any section tore the pager down
+                // mid-drag, killed the gesture and flashed background -> spinner -> content.
+                // Warm sections never take that path, which is why only the first visit flickered.
+                shouldShowAuroraLibraryFullScreenLoading(isAurora, isLoading) ->
+                    LoadingScreen(Modifier.padding(contentPadding))
                 isLibraryEmpty -> {
                     val handler = LocalUriHandler.current
                     EmptyScreen(
@@ -1086,11 +1643,19 @@ data object AnimeLibraryTab : Tab {
                 }
                 else -> {
                     TabbedScreenAurora(
-                        modifier = if (immersiveModeEnabled) {
-                            Modifier.nestedScroll(immersiveScrollConnection)
-                        } else {
-                            Modifier
-                        },
+                        modifier = (
+                            if (immersiveModeEnabled) {
+                                Modifier.nestedScroll(immersiveScrollConnection)
+                            } else {
+                                Modifier
+                            }
+                            ).then(
+                            if (liveBlurEnabled) {
+                                Modifier.hazeSource(libraryHazeState)
+                            } else {
+                                Modifier
+                            },
+                        ),
                         titleRes = null,
                         tabs = auroraTabs,
                         state = auroraPagerState,
@@ -1099,9 +1664,58 @@ data object AnimeLibraryTab : Tab {
                         showTabs = false,
                         instantTabSwitching = false,
                         extraHeaderContent = {
+                            val activeSelectionHeader = when (auroraCurrentSection) {
+                                Section.Anime -> {
+                                    val s = animeStateHolder.value
+                                    val activeCat = s.categories.getOrNull(animeCategoryIndex)
+                                    val catItems = activeCat?.let {
+                                        s.getAnimelibItemsByCategoryId(it.id)
+                                    }.orEmpty()
+                                    val selInCat = catItems.count { it.id in s.selectedIds }
+                                    AuroraLibrarySelectionHeaderState(
+                                        selectionCount = s.selection.size,
+                                        selectedInCurrentCategoryCount = selInCat,
+                                        currentCategoryTotalCount = catItems.size,
+                                        currentCategoryName = activeCat?.visualName,
+                                    )
+                                }
+                                Section.Manga -> {
+                                    val s = mangaStateHolder.value
+                                    val activeCat = s.categories.getOrNull(mangaCategoryIndex)
+                                    val catItems = activeCat?.let { s.getLibraryItemsByCategoryId(it.id) }
+                                        ?.filterIsInstance<MangaLibraryItem.Single>()
+                                        .orEmpty()
+                                    val selInCat = catItems.count { it.id in s.selectedIds }
+                                    AuroraLibrarySelectionHeaderState(
+                                        selectionCount = s.selection.size,
+                                        selectedInCurrentCategoryCount = selInCat,
+                                        currentCategoryTotalCount = catItems.size,
+                                        currentCategoryName = activeCat?.visualName,
+                                    )
+                                }
+                                Section.Novel -> {
+                                    val s = novelStateHolder.value
+                                    val activeCat = s.categories.getOrNull(novelCategoryIndex)
+                                    val catItems = if (activeCat == null) {
+                                        s.items
+                                    } else {
+                                        s.getLibraryItemsByCategoryId(activeCat.id).orEmpty()
+                                    }
+                                    val selInCat = catItems.count { it.id in s.selectedIds }
+                                    AuroraLibrarySelectionHeaderState(
+                                        selectionCount = s.selection.size,
+                                        selectedInCurrentCategoryCount = selInCat,
+                                        currentCategoryTotalCount = catItems.size,
+                                        currentCategoryName = activeCat?.visualName,
+                                    )
+                                }
+                                null -> AuroraLibrarySelectionHeaderState()
+                            }
                             AuroraLibraryPinnedHeader(
                                 title = stringResource(AYMR.strings.label_titles),
                                 tabs = auroraTabs,
+                                // H18-refined: currentPage keeps the pill highlight in sync
+                                // with the sliding posters (settledPage lagged them).
                                 selectedSectionIndex = auroraPagerState.currentPage.coerceIn(
                                     0,
                                     (auroraTabs.size - 1).coerceAtLeast(0),
@@ -1114,7 +1728,8 @@ data object AnimeLibraryTab : Tab {
                                 searchQuery = auroraSearchQuery,
                                 onSearchQueryChange = onAuroraSearchQueryChange,
                                 onFilterClick = onAuroraFilterClick,
-                                topChromeVisible = immersiveChromeState.isVisible,
+                                topChromeVisible = immersiveChromeState.isVisible ||
+                                    activeSelectionHeader.selectionCount > 0,
                                 onRefreshCurrent = onAuroraRefreshCurrent,
                                 onRefreshGlobal = onAuroraRefreshGlobal,
                                 onOpenRandomEntry = onAuroraOpenRandom,
@@ -1127,6 +1742,13 @@ data object AnimeLibraryTab : Tab {
                                 } else {
                                     null
                                 },
+                                onImportFolder = if (shouldShowLibraryBookImport(auroraCurrentSection)) {
+                                    {
+                                        folderImportLauncher.launch(null)
+                                    }
+                                } else {
+                                    null
+                                },
                                 categories = auroraCategories,
                                 selectedCategoryIndex = auroraCategoryIndex,
                                 showCategories = showAuroraCategoryTabs,
@@ -1134,17 +1756,9 @@ data object AnimeLibraryTab : Tab {
                                 onCategoryLongSelected = onAuroraCategoryLongSelected,
                                 getCountForCategory = { category ->
                                     when (auroraCurrentSection) {
-                                        Section.Anime -> state.getAnimeCountForCategory(category)
-                                        Section.Manga -> mangaState.getMangaCountForCategory(category)
-                                        Section.Novel -> {
-                                            if (showCategoryNumberOfItems ||
-                                                !novelState.searchQuery.isNullOrEmpty()
-                                            ) {
-                                                novelState.library[category]?.size ?: 0
-                                            } else {
-                                                null
-                                            }
-                                        }
+                                        Section.Anime -> animeStateHolder.value.getAnimeCountForCategory(category)
+                                        Section.Manga -> mangaStateHolder.value.getMangaCountForCategory(category)
+                                        Section.Novel -> novelStateHolder.value.getNovelCountForCategory(category)
                                         null -> null
                                     }
                                 },
@@ -1155,6 +1769,50 @@ data object AnimeLibraryTab : Tab {
                                         groupDigits = groupCategoryNumberOfItems,
                                     )
                                 },
+                                selectionHeader = activeSelectionHeader,
+                                onClearSelection = {
+                                    when (auroraCurrentSection) {
+                                        Section.Anime -> screenModel.clearSelection()
+                                        Section.Manga -> mangaScreenModel.clearSelection()
+                                        Section.Novel -> novelScreenModel?.clearSelection()
+                                        null -> Unit
+                                    }
+                                },
+                                onToggleSelectAllInCategory = {
+                                    val allSelected = activeSelectionHeader.allInCurrentCategorySelected
+                                    when (auroraCurrentSection) {
+                                        Section.Anime -> {
+                                            if (allSelected) {
+                                                screenModel.deselectAll(animeCategoryIndex)
+                                            } else {
+                                                screenModel.selectAll(animeCategoryIndex)
+                                            }
+                                        }
+                                        Section.Manga -> {
+                                            if (allSelected) {
+                                                mangaScreenModel.deselectAll(mangaCategoryIndex)
+                                            } else {
+                                                mangaScreenModel.selectAll(mangaCategoryIndex)
+                                            }
+                                        }
+                                        Section.Novel -> {
+                                            if (allSelected) {
+                                                novelScreenModel?.deselectAll(novelCategoryIndex)
+                                            } else {
+                                                novelScreenModel?.selectAll(novelCategoryIndex)
+                                            }
+                                        }
+                                        null -> Unit
+                                    }
+                                },
+                                onInvertSelectionInCategory = {
+                                    when (auroraCurrentSection) {
+                                        Section.Anime -> screenModel.invertSelection(animeCategoryIndex)
+                                        Section.Manga -> mangaScreenModel.invertSelection(mangaCategoryIndex)
+                                        Section.Novel -> novelScreenModel?.invertSelection(novelCategoryIndex)
+                                        null -> Unit
+                                    }
+                                },
                             )
                         },
                         disablePagerScroll = swipeSwitchesCategories,
@@ -1164,13 +1822,14 @@ data object AnimeLibraryTab : Tab {
         }
 
         val onDismissRequest = screenModel::closeDialog
-        when (val dialog = state.dialog) {
-            is AnimeLibraryScreenModel.Dialog.SettingsSheet -> run {
-                val category = state.categories.getOrNull(screenModel.activeCategoryIndex)
-                if (category == null) {
-                    onDismissRequest()
-                    return@run
-                }
+        val animeDialog by remember(animeStateHolder) {
+            derivedStateOf { animeStateHolder.value.dialog }
+        }
+        when (val dialog = animeDialog) {
+            is AnimeLibraryScreenModel.Dialog.SettingsSheet -> {
+                val categories = animeStateHolder.value.categories
+                val category = categories.getOrNull(screenModel.activeCategoryIndex)
+                    ?: categories.firstOrNull()
                 AnimeLibrarySettingsDialog(
                     onDismissRequest = onDismissRequest,
                     screenModel = settingsScreenModel,
@@ -1197,23 +1856,38 @@ data object AnimeLibraryTab : Tab {
                     containsLocalEntry = dialog.anime.any(Anime::isLocal),
                     onDismissRequest = onDismissRequest,
                     onConfirm = { deleteAnime, deleteEpisode ->
-                        screenModel.removeAnimes(dialog.anime, deleteAnime, deleteEpisode)
+                        screenModel.removeAnimes(dialog.anime, deleteAnime, deleteEpisode, dialog.seriesIds)
                         screenModel.clearSelection()
                     },
-                    isManga = false,
+                    entryType = DeleteLibraryEntryType.Anime,
+                )
+            }
+            AnimeLibraryScreenModel.Dialog.CreateSeries -> {
+                AnimeCreateSeriesDialog(
+                    onDismissRequest = onDismissRequest,
+                    onCreate = screenModel::createSeries,
+                )
+            }
+            is AnimeLibraryScreenModel.Dialog.AddToSeries -> {
+                AnimeAddToSeriesDialog(
+                    onDismissRequest = onDismissRequest,
+                    series = dialog.series,
+                    onSelect = screenModel::addSelectionToSeries,
+                    onCreateSeries = screenModel::openCreateSeries,
                 )
             }
             null -> {}
         }
 
         val onDismissMangaRequest = mangaScreenModel::closeDialog
-        when (val dialog = mangaState.dialog) {
-            is MangaLibraryScreenModel.Dialog.SettingsSheet -> run {
-                val category = mangaState.categories.getOrNull(mangaScreenModel.activeCategoryIndex)
-                if (category == null) {
-                    onDismissMangaRequest()
-                    return@run
-                }
+        val mangaDialog by remember(mangaStateHolder) {
+            derivedStateOf { mangaStateHolder.value.dialog }
+        }
+        when (val dialog = mangaDialog) {
+            is MangaLibraryScreenModel.Dialog.SettingsSheet -> {
+                val categories = mangaStateHolder.value.categories
+                val category = categories.getOrNull(mangaScreenModel.activeCategoryIndex)
+                    ?: categories.firstOrNull()
                 MangaLibrarySettingsDialog(
                     onDismissRequest = onDismissMangaRequest,
                     screenModel = mangaSettingsScreenModel,
@@ -1241,10 +1915,10 @@ data object AnimeLibraryTab : Tab {
                     containsLocalEntry = dialog.manga.any(Manga::isLocal),
                     onDismissRequest = onDismissMangaRequest,
                     onConfirm = { deleteManga, deleteChapter ->
-                        mangaScreenModel.removeMangas(dialog.manga, deleteManga, deleteChapter)
+                        mangaScreenModel.removeMangas(dialog.manga, deleteManga, deleteChapter, dialog.seriesIds)
                         mangaScreenModel.clearSelection()
                     },
-                    isManga = true,
+                    entryType = DeleteLibraryEntryType.Manga,
                 )
             }
             MangaLibraryScreenModel.Dialog.CreateSeries -> {
@@ -1264,8 +1938,11 @@ data object AnimeLibraryTab : Tab {
             null -> {}
         }
 
+        val novelDialog by remember(novelStateHolder) {
+            derivedStateOf { novelStateHolder.value.dialog }
+        }
         novelScreenModel?.let { activeNovelScreenModel ->
-            when (val dialog = novelState.dialog) {
+            when (val dialog = novelDialog) {
                 NovelLibraryScreenModel.Dialog.Settings -> {
                     NovelLibrarySettingsDialog(
                         onDismissRequest = activeNovelScreenModel::closeDialog,
@@ -1289,13 +1966,21 @@ data object AnimeLibraryTab : Tab {
                 }
                 is NovelLibraryScreenModel.Dialog.DeleteNovels -> {
                     DeleteLibraryEntryDialog(
-                        containsLocalEntry = false,
+                        // H1: was hardcoded false - imported local EPUB/FB2 novels always offered
+                        // the "delete downloaded" checkbox the other two sections suppress for
+                        // local entries; the copy was manga-flavored (isManga = true).
+                        containsLocalEntry = dialog.novels.any { it.isLocal() },
                         onDismissRequest = activeNovelScreenModel::closeDialog,
                         onConfirm = { deleteFromLibrary, deleteChapters ->
-                            activeNovelScreenModel.removeNovels(dialog.novels, deleteFromLibrary, deleteChapters)
+                            activeNovelScreenModel.removeNovels(
+                                dialog.novels,
+                                deleteFromLibrary,
+                                deleteChapters,
+                                dialog.seriesIds,
+                            )
                             activeNovelScreenModel.clearSelection()
                         },
-                        isManga = true,
+                        entryType = DeleteLibraryEntryType.Novel,
                     )
                 }
                 NovelLibraryScreenModel.Dialog.CreateSeries -> {
@@ -1316,155 +2001,75 @@ data object AnimeLibraryTab : Tab {
             }
         }
 
-        if (showNovelBatchDownloadDialog && novelScreenModel != null) {
-            val activeNovelScreenModel = novelScreenModel
-            NovelBatchDownloadDialog(
-                onDismissRequest = { showNovelBatchDownloadDialog = false },
-                onSelectChapters = {
-                    scope.launch {
-                        val candidates = activeNovelScreenModel.getSingleSelectionDownloadCandidates(
-                            onlyNotDownloaded = true,
-                        )
-                        if (candidates.isEmpty()) {
-                            snackbarHostState.showSnackbar(
-                                message = context.stringResource(AYMR.strings.novel_download_no_available),
-                                duration = SnackbarDuration.Short,
-                            )
-                            return@launch
-                        }
-                        novelBatchPickerChapters = candidates
-                        showNovelBatchDownloadDialog = false
-                        showNovelBatchChapterPickerDialog = true
-                    }
-                },
-                onActionSelected = { action, amount ->
-                    scope.launch {
-                        val added = activeNovelScreenModel.runDownloadActionSelection(action, amount)
-                        val message = if (added > 0) {
-                            context.stringResource(AYMR.strings.novel_download_queue_started_count, added)
-                        } else {
-                            context.stringResource(AYMR.strings.novel_download_no_available)
-                        }
-                        snackbarHostState.showSnackbar(
-                            message = message,
-                            duration = SnackbarDuration.Short,
-                        )
-                    }
-                    showNovelBatchDownloadDialog = false
-                },
+        // H19-S2: the four novel picker dialog trees moved into their own composable - their
+        // flag reads/writes no longer subscribe (or invalidate) the whole Content scope.
+        if (novelScreenModel != null) {
+            NovelPickerDialogs(
+                novelScreenModel = novelScreenModel,
+                dialogs = novelPickerDialogState,
+                snackbarHostState = snackbarHostState,
             )
         }
 
-        if (showNovelBatchChapterPickerDialog && novelScreenModel != null) {
-            val activeNovelScreenModel = novelScreenModel
-            NovelDownloadChapterPickerDialog(
-                title = context.stringResource(AYMR.strings.novel_download_select_chapters_title),
-                chapters = novelBatchPickerChapters,
-                onDismissRequest = { showNovelBatchChapterPickerDialog = false },
-                onConfirm = { chapterIds ->
-                    scope.launch {
-                        val added = activeNovelScreenModel.runDownloadForSingleSelectionChapterIds(chapterIds)
-                        val message = if (added > 0) {
-                            context.stringResource(AYMR.strings.novel_download_queue_started_count, added)
-                        } else {
-                            context.stringResource(AYMR.strings.novel_download_no_available)
-                        }
-                        snackbarHostState.showSnackbar(
-                            message = message,
-                            duration = SnackbarDuration.Short,
-                        )
-                    }
-                    showNovelBatchChapterPickerDialog = false
-                },
-            )
+        // H19-S1: cross-section reads wrapped - the BackHandler below is the only consumer and
+        // it now subscribes through the derived values instead of the Content scope.
+        val hasAnimeSearchQuery by remember(animeStateHolder) {
+            derivedStateOf { animeStateHolder.value.searchQuery != null }
         }
-
-        if (showNovelTranslatedDownloadDialog && novelScreenModel != null) {
-            val activeNovelScreenModel = novelScreenModel
-            NovelTranslatedDownloadDialog(
-                onDismissRequest = { showNovelTranslatedDownloadDialog = false },
-                onSelectChapters = { format ->
-                    scope.launch {
-                        novelTranslatedPickerFormat = format
-                        val candidates = activeNovelScreenModel.getSingleSelectionTranslatedCandidates(
-                            format = format,
-                            onlyNotDownloaded = true,
-                        )
-                        if (candidates.isEmpty()) {
-                            snackbarHostState.showSnackbar(
-                                message = context.stringResource(AYMR.strings.novel_translated_download_no_available),
-                                duration = SnackbarDuration.Short,
-                            )
-                            return@launch
-                        }
-                        novelTranslatedPickerChapters = candidates
-                        showNovelTranslatedDownloadDialog = false
-                        showNovelTranslatedChapterPickerDialog = true
-                    }
-                },
-                onActionSelected = { action, amount, format ->
-                    scope.launch {
-                        val added = activeNovelScreenModel.runTranslatedDownloadActionSelection(
-                            action = action,
-                            amount = amount,
-                            format = format,
-                        )
-                        val message = if (added > 0) {
-                            context.stringResource(AYMR.strings.novel_download_queue_started_count, added)
-                        } else {
-                            context.stringResource(AYMR.strings.novel_translated_download_no_available)
-                        }
-                        snackbarHostState.showSnackbar(
-                            message = message,
-                            duration = SnackbarDuration.Short,
-                        )
-                    }
-                    showNovelTranslatedDownloadDialog = false
-                },
-            )
+        val hasMangaSearchQuery by remember(mangaStateHolder) {
+            derivedStateOf { mangaStateHolder.value.searchQuery != null }
         }
-
-        if (showNovelTranslatedChapterPickerDialog && novelScreenModel != null) {
-            val activeNovelScreenModel = novelScreenModel
-            NovelDownloadChapterPickerDialog(
-                title = context.stringResource(AYMR.strings.novel_translated_download_select_title),
-                chapters = novelTranslatedPickerChapters,
-                onDismissRequest = { showNovelTranslatedChapterPickerDialog = false },
-                onConfirm = { chapterIds ->
-                    scope.launch {
-                        val added = activeNovelScreenModel.runTranslatedDownloadForSingleSelectionChapterIds(
-                            chapterIds = chapterIds,
-                            format = novelTranslatedPickerFormat,
-                        )
-                        val message = if (added > 0) {
-                            context.stringResource(AYMR.strings.novel_download_queue_started_count, added)
-                        } else {
-                            context.stringResource(AYMR.strings.novel_translated_download_no_available)
-                        }
-                        snackbarHostState.showSnackbar(
-                            message = message,
-                            duration = SnackbarDuration.Short,
-                        )
-                    }
-                    showNovelTranslatedChapterPickerDialog = false
-                },
-            )
+        val hasNovelSearchQuery by remember(novelStateHolder) {
+            derivedStateOf { novelStateHolder.value.searchQuery != null }
         }
-
-        val hasAnimeSearchQuery = state.searchQuery != null
-        val hasMangaSearchQuery = mangaState.searchQuery != null
-        val hasNovelSearchQuery = novelState.searchQuery != null
         val currentSection = auroraCurrentSection
-        val currentSelectionMode = resolveAuroraLibrarySelectionMode(
-            section = currentSection,
-            animeSelectionMode = state.selectionMode,
-            mangaSelectionMode = mangaState.selectionMode,
-            novelSelectionMode = novelState.selectionMode,
-        )
-
-        BackHandler(
-            enabled = currentSelectionMode || hasAnimeSearchQuery || hasMangaSearchQuery || hasNovelSearchQuery,
+        val currentSelectionMode by remember(
+            isAurora,
+            currentSection,
+            animeStateHolder,
+            mangaStateHolder,
+            novelStateHolder,
         ) {
+            derivedStateOf {
+                resolveAuroraLibrarySelectionMode(
+                    section = currentSection,
+                    animeSelectionMode = animeStateHolder.value.selectionMode,
+                    mangaSelectionMode = mangaStateHolder.value.selectionMode,
+                    novelSelectionMode = novelStateHolder.value.selectionMode,
+                )
+            }
+        }
+
+        // Q8/D6: leaving a section clears its selection - a hidden multi-select used to survive
+        // section switches: the bottom nav reappeared and back exited the library while bulk
+        // actions were still armed in the other section. Keyed on the SETTLED page so an
+        // aborted swipe clears nothing.
+        val settledSection = sectionAtPage(auroraPagerState.settledPage.coerceAtMost(auroraPageCount - 1))
+        var previousSettledSection by remember { mutableStateOf(settledSection) }
+        LaunchedEffect(settledSection) {
+            val previous = previousSettledSection
+            previousSettledSection = settledSection
+            if (previous == null || previous == settledSection) return@LaunchedEffect
+            when (previous) {
+                Section.Anime -> if (screenModel.state.value.selectionMode) screenModel.clearSelection()
+                Section.Manga -> if (mangaScreenModel.state.value.selectionMode) mangaScreenModel.clearSelection()
+                Section.Novel -> {
+                    val novelModel = novelScreenModel
+                    if (novelModel != null && novelModel.state.value.selectionMode) novelModel.clearSelection()
+                }
+            }
+        }
+
+        // Q10: back acts on the CURRENT section only. The old fallback branches cleared other
+        // sections' invisible searches, eating a back press with no visible effect; the C1
+        // route-intent makes cross-section invisible queries unreachable anyway.
+        val currentSectionHasSearch = when (currentSection) {
+            Section.Anime -> hasAnimeSearchQuery
+            Section.Manga -> hasMangaSearchQuery
+            Section.Novel -> hasNovelSearchQuery
+            null -> false
+        }
+        BackHandler(enabled = currentSelectionMode || currentSectionHasSearch) {
             when {
                 currentSelectionMode -> {
                     when (currentSection) {
@@ -1475,19 +2080,34 @@ data object AnimeLibraryTab : Tab {
                     }
                 }
                 else -> {
-                    when {
-                        currentSection == Section.Novel && hasNovelSearchQuery -> novelScreenModel?.search(null)
-                        currentSection == Section.Manga && hasMangaSearchQuery -> mangaScreenModel.search(null)
-                        currentSection == Section.Anime && hasAnimeSearchQuery -> screenModel.search(null)
-                        hasNovelSearchQuery -> novelScreenModel?.search(null)
-                        hasMangaSearchQuery -> mangaScreenModel.search(null)
-                        hasAnimeSearchQuery -> screenModel.search(null)
+                    when (currentSection) {
+                        Section.Anime -> screenModel.search(null)
+                        Section.Manga -> mangaScreenModel.search(null)
+                        Section.Novel -> novelScreenModel?.search(null)
+                        null -> Unit
                     }
                 }
             }
         }
 
-        LaunchedEffect(currentSelectionMode, state.dialog, mangaState.dialog, currentSection) {
+        // H19-S1: keyed on the CURRENT section's dialog only - anime/manga dialogs used to
+        // re-run this effect (re-posting showBottomNav) while another section was visible.
+        val currentSectionDialog: Any? by remember(
+            currentSection,
+            animeStateHolder,
+            mangaStateHolder,
+            novelStateHolder,
+        ) {
+            derivedStateOf {
+                when (currentSection) {
+                    Section.Anime -> animeStateHolder.value.dialog
+                    Section.Manga -> mangaStateHolder.value.dialog
+                    Section.Novel -> novelStateHolder.value.dialog
+                    null -> null
+                }
+            }
+        }
+        LaunchedEffect(currentSelectionMode, currentSectionDialog, currentSection, isAurora) {
             HomeScreen.showBottomNav(!currentSelectionMode)
         }
 
@@ -1497,53 +2117,300 @@ data object AnimeLibraryTab : Tab {
             }
         }
 
+        // C7: read the routing inputs through rememberUpdatedState - the LaunchedEffect(Unit)
+        // closure would otherwise capture first-composition values (stale section indices).
+        val currentIsAurora by rememberUpdatedState(isAurora)
+        val currentSectionTabs by rememberUpdatedState(sectionTabs)
+        val currentAuroraPageCount by rememberUpdatedState(auroraPageCount)
         LaunchedEffect(Unit) {
-            launch { queryEvent.receiveAsFlow().collect(screenModel::search) }
-            launch {
-                novelQueryEvent.receiveAsFlow().collect { query ->
-                    pendingNovelSearchQuery = query
-                    novelScreenModel?.search(query)
+            routeIntent.collect { intent ->
+                intent ?: return@collect
+                // Stale emission: superseded while an earlier apply was in flight - the newer
+                // value gets its own emission.
+                if (routeIntent.value !== intent) return@collect
+                applyThenConsume(routeIntent, intent) { applied ->
+                    val targetSection = applied.section
+                    if (targetSection != null && currentIsAurora) {
+                        val targetPage = currentSectionTabs.indexOfFirst { it.first == targetSection }
+                        if (targetPage in 0 until currentAuroraPageCount) {
+                            if (auroraPagerState.currentPage != targetPage) {
+                                auroraPagerState.scrollToPage(targetPage)
+                            }
+                            // Persist the routed section immediately: in the SHORTCUT_MANGA flow
+                            // the library is covered by the MangaScreen push right after routing
+                            // and the composition can die before the settled-page effect (H18)
+                            // runs - the restore path reads lastAuroraSection.
+                            lastAuroraSection = targetSection
+                            userProfilePreferences.libraryLastSection()
+                                .set(targetSection.name.lowercase(Locale.ROOT))
+                        }
+                    }
+
+                    val query = applied.query
+                    if (query != null) {
+                        when (targetSection) {
+                            Section.Anime -> screenModel.search(query)
+                            Section.Manga -> mangaScreenModel.search(query)
+                            Section.Novel -> novelScreenModel?.search(query)
+                            null -> Unit
+                        }
+                    }
+
+                    if (applied.openSettings) {
+                        // C4: reselect used to always open the ANIME settings sheet even while a
+                        // Manga/Novel section was visible; resolve the section actually on screen.
+                        val visibleSection = if (currentIsAurora) {
+                            resolveAuroraLibrarySection(
+                                currentSectionTabs.map { it.first },
+                                auroraPagerState.settledPage,
+                            )
+                        } else {
+                            Section.Anime
+                        }
+                        when (visibleSection) {
+                            Section.Anime -> screenModel.showSettingsDialog()
+                            Section.Manga -> mangaScreenModel.showSettingsDialog()
+                            Section.Novel -> novelScreenModel?.showSettingsDialog()
+                            null -> screenModel.showSettingsDialog()
+                        }
+                    }
                 }
             }
-            launch { requestSettingsSheetEvent.receiveAsFlow().collectLatest { screenModel.showSettingsDialog() } }
-            launch {
-                requestSectionEvent.receiveAsFlow().collectLatest { section ->
-                    val targetPage = when (section) {
-                        Section.Anime -> sectionTabs.indexOfFirst { it.first == Section.Anime }
-                        Section.Manga -> sectionTabs.indexOfFirst { it.first == Section.Manga }
-                        Section.Novel -> novelTabIndex
-                    }
-                    if (targetPage in 0 until auroraPageCount && auroraPagerState.currentPage != targetPage) {
-                        auroraPagerState.scrollToPage(targetPage)
-                    }
-                }
-            }
-        }
-        LaunchedEffect(novelScreenModel, pendingNovelSearchQuery) {
-            val query = pendingNovelSearchQuery ?: return@LaunchedEffect
-            val activeNovelScreenModel = novelScreenModel ?: return@LaunchedEffect
-            activeNovelScreenModel.search(query)
-            pendingNovelSearchQuery = null
         }
     }
 
-    // For invoking search from other screen
-    private val queryEvent = Channel<String>()
-    suspend fun search(query: String) = queryEvent.send(query)
-    private val novelQueryEvent = Channel<String>(capacity = Channel.BUFFERED)
+    /**
+     * One-shot routing intent (C1/C5/C6): section switch + search query + settings request,
+     * applied atomically by the collector in [Content]. Replaces the rendezvous/buffered channel
+     * zoo whose sends were silently lost when the tab was not composed (rendezvous with no
+     * receiver), raced each other (section and query traveled separate channels), or applied
+     * twice (pendingNovelSearchQuery + direct search). The StateFlow keeps at most one pending
+     * intent (last wins); the collector applies it first and only then consumes it
+     * ([applyThenConsume]) so an intent can not be swallowed by a composition killed mid-apply.
+     */
+    private data class LibraryRouteIntent(
+        val section: Section? = null,
+        val query: String? = null,
+        val openSettings: Boolean = false,
+    )
+
+    private val routeIntent = MutableStateFlow<LibraryRouteIntent?>(null)
+
+    // For invoking search from other screens
+    suspend fun search(query: String) {
+        routeIntent.value = LibraryRouteIntent(section = Section.Anime, query = query)
+    }
+
+    suspend fun searchManga(query: String) {
+        routeIntent.value = LibraryRouteIntent(section = Section.Manga, query = query)
+    }
+
     suspend fun searchNovel(query: String) {
-        requestSection(Section.Novel)
-        novelQueryEvent.send(query)
+        routeIntent.value = LibraryRouteIntent(section = Section.Novel, query = query)
     }
 
-    private val requestSectionEvent = Channel<Section>(capacity = Channel.BUFFERED)
-    suspend fun requestSection(section: Section) = requestSectionEvent.send(section)
+    suspend fun requestSection(section: Section) {
+        routeIntent.value = LibraryRouteIntent(section = section)
+    }
+
     suspend fun showNovelSection() = requestSection(Section.Novel)
     suspend fun showMangaSection() = requestSection(Section.Manga)
 
-    // For opening settings sheet in LibraryController
-    private val requestSettingsSheetEvent = Channel<Unit>()
-    private suspend fun requestOpenSettingsSheet() = requestSettingsSheetEvent.send(Unit)
+    // For opening settings sheet in LibraryController (onReselect)
+    private suspend fun requestOpenSettingsSheet() {
+        routeIntent.value = LibraryRouteIntent(openSettings = true)
+    }
+}
+
+/**
+ * Apply-then-consume for the one-shot AnimeLibraryTab.LibraryRouteIntent (fix for the lost
+ * "switch to the Manga section" route in the SHORTCUT_MANGA flow: back from the manga page
+ * landed on the stale Anime section because the intent was already consumed). The previous
+ * consume-first CAS let a composition killed mid-apply (the push covers the library in the
+ * same turn) swallow the intent permanently. Cancelling [apply] mid-flight leaves the intent
+ * pending for the next composition; an intent superseded during the apply survives because the
+ * CAS expects exactly the applied instance. Re-applying after a cancelled partial apply is
+ * idempotent (same page scroll, same query, same settings sheet). Contract pinned by
+ * LibraryRouteIntentConsumptionTest.
+ */
+internal suspend fun <T> applyThenConsume(
+    pendingIntents: MutableStateFlow<T?>,
+    intent: T,
+    apply: suspend (T) -> Unit,
+) {
+    apply(intent)
+    pendingIntents.compareAndSet(intent, null)
+}
+
+// H19-S2: holder for the D7 single-flight continue guard - shared by all three section
+// lambdas and the classic branch; plain field, no composition subscription.
+private class ContinueActionGuard {
+    var inFlight = false
+}
+
+// H19-S2: snapshot-state holder for the novel batch/translated picker dialogs - writes from
+// section lambdas and reads inside NovelPickerDialogs stay scoped to their own readers
+// instead of invalidating the whole library Content scope.
+private class NovelPickerDialogState {
+    var showBatchDownload by mutableStateOf(false)
+    var showBatchChapterPicker by mutableStateOf(false)
+    var batchPickerChapters by mutableStateOf<List<DomainNovelChapter>>(emptyList())
+    var showTranslatedDownload by mutableStateOf(false)
+    var showTranslatedChapterPicker by mutableStateOf(false)
+    var translatedPickerFormat by mutableStateOf(NovelTranslatedDownloadFormat.TXT)
+    var translatedPickerChapters by mutableStateOf<List<DomainNovelChapter>>(emptyList())
+}
+
+@Composable
+private fun NovelPickerDialogs(
+    novelScreenModel: NovelLibraryScreenModel,
+    dialogs: NovelPickerDialogState,
+    snackbarHostState: SnackbarHostState,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    if (dialogs.showBatchDownload) {
+        NovelBatchDownloadDialog(
+            onDismissRequest = { dialogs.showBatchDownload = false },
+            onSelectChapters = {
+                scope.launch {
+                    val candidates = novelScreenModel.getSingleSelectionDownloadCandidates(
+                        onlyNotDownloaded = true,
+                    )
+                    if (candidates.isEmpty()) {
+                        snackbarHostState.showSnackbar(
+                            message = context.stringResource(AYMR.strings.novel_download_no_available),
+                            duration = SnackbarDuration.Short,
+                        )
+                        return@launch
+                    }
+                    dialogs.batchPickerChapters = candidates
+                    dialogs.showBatchDownload = false
+                    dialogs.showBatchChapterPicker = true
+                }
+            },
+            onActionSelected = { action, amount ->
+                scope.launch {
+                    val added = novelScreenModel.runDownloadActionSelection(action, amount)
+                    val message = if (added > 0) {
+                        context.stringResource(AYMR.strings.novel_download_queue_started_count, added)
+                    } else {
+                        context.stringResource(AYMR.strings.novel_download_no_available)
+                    }
+                    snackbarHostState.showSnackbar(
+                        message = message,
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+                dialogs.showBatchDownload = false
+            },
+        )
+    }
+
+    if (dialogs.showBatchChapterPicker) {
+        NovelDownloadChapterPickerDialog(
+            title = context.stringResource(AYMR.strings.novel_download_select_chapters_title),
+            chapters = dialogs.batchPickerChapters,
+            onDismissRequest = { dialogs.showBatchChapterPicker = false },
+            onConfirm = { chapterIds ->
+                scope.launch {
+                    val added = novelScreenModel.runDownloadForSingleSelectionChapterIds(chapterIds)
+                    val message = if (added > 0) {
+                        context.stringResource(AYMR.strings.novel_download_queue_started_count, added)
+                    } else {
+                        context.stringResource(AYMR.strings.novel_download_no_available)
+                    }
+                    snackbarHostState.showSnackbar(
+                        message = message,
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+                dialogs.showBatchChapterPicker = false
+            },
+        )
+    }
+
+    if (dialogs.showTranslatedDownload) {
+        NovelTranslatedDownloadDialog(
+            onDismissRequest = { dialogs.showTranslatedDownload = false },
+            onSelectChapters = { format ->
+                scope.launch {
+                    dialogs.translatedPickerFormat = format
+                    val candidates = novelScreenModel.getSingleSelectionTranslatedCandidates(
+                        format = format,
+                        onlyNotDownloaded = true,
+                    )
+                    if (candidates.isEmpty()) {
+                        snackbarHostState.showSnackbar(
+                            message = context.stringResource(AYMR.strings.novel_translated_download_no_available),
+                            duration = SnackbarDuration.Short,
+                        )
+                        return@launch
+                    }
+                    dialogs.translatedPickerChapters = candidates
+                    dialogs.showTranslatedDownload = false
+                    dialogs.showTranslatedChapterPicker = true
+                }
+            },
+            onActionSelected = { action, amount, format ->
+                scope.launch {
+                    val added = novelScreenModel.runTranslatedDownloadActionSelection(
+                        action = action,
+                        amount = amount,
+                        format = format,
+                    )
+                    val message = if (added > 0) {
+                        context.stringResource(AYMR.strings.novel_download_queue_started_count, added)
+                    } else {
+                        context.stringResource(AYMR.strings.novel_translated_download_no_available)
+                    }
+                    snackbarHostState.showSnackbar(
+                        message = message,
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+                dialogs.showTranslatedDownload = false
+            },
+        )
+    }
+
+    if (dialogs.showTranslatedChapterPicker) {
+        NovelDownloadChapterPickerDialog(
+            title = context.stringResource(AYMR.strings.novel_translated_download_select_title),
+            chapters = dialogs.translatedPickerChapters,
+            onDismissRequest = { dialogs.showTranslatedChapterPicker = false },
+            onConfirm = { chapterIds ->
+                scope.launch {
+                    val added = novelScreenModel.runTranslatedDownloadForSingleSelectionChapterIds(
+                        chapterIds = chapterIds,
+                        format = dialogs.translatedPickerFormat,
+                    )
+                    val message = if (added > 0) {
+                        context.stringResource(AYMR.strings.novel_download_queue_started_count, added)
+                    } else {
+                        context.stringResource(AYMR.strings.novel_translated_download_no_available)
+                    }
+                    snackbarHostState.showSnackbar(
+                        message = message,
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+                dialogs.showTranslatedChapterPicker = false
+            },
+        )
+    }
+}
+
+internal data class AuroraLibrarySelectionHeaderState(
+    val selectionCount: Int = 0,
+    val selectedInCurrentCategoryCount: Int = 0,
+    val currentCategoryTotalCount: Int = 0,
+    val currentCategoryName: String? = null,
+) {
+    val isSelectionMode: Boolean get() = selectionCount > 0
+    val allInCurrentCategorySelected: Boolean
+        get() = currentCategoryTotalCount > 0 && selectedInCurrentCategoryCount >= currentCategoryTotalCount
 }
 
 @Composable
@@ -1560,6 +2427,8 @@ private fun AuroraLibraryPinnedHeader(
     onRefreshGlobal: () -> Unit,
     onOpenRandomEntry: () -> Unit,
     onImportEpub: (() -> Unit)?,
+    onImportFolder: (() -> Unit)?,
+    includeRefresh: Boolean = true,
     categories: List<Category>,
     selectedCategoryIndex: Int,
     showCategories: Boolean,
@@ -1567,12 +2436,16 @@ private fun AuroraLibraryPinnedHeader(
     onCategoryLongSelected: ((Int) -> Unit)? = null,
     getCountForCategory: (Category) -> Int?,
     formatCountForCategory: (Int) -> String,
+    selectionHeader: AuroraLibrarySelectionHeaderState = AuroraLibrarySelectionHeaderState(),
+    onClearSelection: () -> Unit = {},
+    onToggleSelectAllInCategory: () -> Unit = {},
+    onInvertSelectionInCategory: () -> Unit = {},
 ) {
     val colors = AuroraTheme.colors
     val appHaptics = LocalAppHaptics.current
     var isSearchExpanded by remember(selectedSectionIndex) { mutableStateOf(searchQuery != null) }
     var previousSearchQuery by remember(selectedSectionIndex) { mutableStateOf(searchQuery) }
-    val isSearchActive = shouldShowAuroraSearchField(
+    val isSearchActive = !selectionHeader.isSelectionMode && shouldShowAuroraSearchField(
         isSearchExpanded = isSearchExpanded,
         searchQuery = searchQuery,
     )
@@ -1602,7 +2475,120 @@ private fun AuroraLibraryPinnedHeader(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (isSearchActive) {
+                    if (selectionHeader.isSelectionMode) {
+                        val homeHazeState = eu.kanade.tachiyomi.ui.home.LocalHomeHazeState.current
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
+                                onClick = onClearSelection,
+                                icon = Icons.Filled.Close,
+                                contentDescription = stringResource(MR.strings.action_cancel),
+                                hazeState = homeHazeState,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(
+                                        AYMR.strings.library_selection_count,
+                                        selectionHeader.selectionCount,
+                                    ),
+                                    color = colors.textPrimary,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val categoryName = selectionHeader.currentCategoryName
+                                if (selectionHeader.currentCategoryTotalCount > 0 && !categoryName.isNullOrBlank()) {
+                                    Text(
+                                        text = stringResource(
+                                            AYMR.strings.library_selection_category_progress,
+                                            categoryName,
+                                            selectionHeader.selectedInCurrentCategoryCount,
+                                            selectionHeader.currentCategoryTotalCount,
+                                        ),
+                                        color = colors.textSecondary,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val allSelected = selectionHeader.allInCurrentCategorySelected
+                            val pillBackground = when {
+                                colors.isEInk && allSelected -> colors.textPrimary
+                                colors.isEInk -> colors.surface
+                                allSelected -> colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+                                else -> colors.cardBackground
+                            }
+                            val pillBorderColor = when {
+                                colors.isEInk -> colors.textPrimary
+                                allSelected -> colors.accent.copy(alpha = 0.56f)
+                                else -> colors.divider
+                            }
+                            val pillContentColor = when {
+                                colors.isEInk && allSelected -> colors.background
+                                colors.isEInk -> colors.textPrimary
+                                allSelected -> colors.accent
+                                else -> colors.textPrimary
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .height(44.dp)
+                                    .clip(CircleShape)
+                                    .background(pillBackground, CircleShape)
+                                    .border(BorderStroke(1.dp, pillBorderColor), CircleShape)
+                                    .clickable {
+                                        appHaptics.tap()
+                                        onToggleSelectAllInCategory()
+                                    }
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (allSelected) {
+                                        Icons.Outlined.RemoveDone
+                                    } else {
+                                        Icons.Outlined.SelectAll
+                                    },
+                                    contentDescription = stringResource(MR.strings.action_select_all),
+                                    tint = pillContentColor,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (allSelected) {
+                                            AYMR.strings.library_selection_clear_short
+                                        } else {
+                                            AYMR.strings.library_selection_all_short
+                                        },
+                                    ),
+                                    color = pillContentColor,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                            }
+
+                            eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
+                                onClick = onInvertSelectionInCategory,
+                                icon = Icons.Outlined.FlipToBack,
+                                contentDescription = stringResource(MR.strings.action_select_inverse),
+                                hazeState = homeHazeState,
+                            )
+                        }
+                    } else if (isSearchActive) {
                         TextField(
                             value = searchQuery.orEmpty(),
                             onValueChange = { onSearchQueryChange(it.ifBlank { null }) },
@@ -1656,61 +2642,39 @@ private fun AuroraLibraryPinnedHeader(
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                         )
 
-                        Row {
-                            IconButton(
+                        val homeHazeState = eu.kanade.tachiyomi.ui.home.LocalHomeHazeState.current
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
                                 onClick = {
-                                    appHaptics.tap()
                                     isSearchExpanded = true
                                 },
-                                modifier = Modifier
-                                    .auroraHeaderIconSurface(colors)
-                                    .size(44.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Search,
-                                    contentDescription = stringResource(MR.strings.action_search),
-                                    tint = colors.textPrimary,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            IconButton(
-                                onClick = {
-                                    appHaptics.tap()
-                                    onFilterClick()
-                                },
-                                modifier = Modifier
-                                    .auroraHeaderIconSurface(colors)
-                                    .size(44.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.FilterList,
-                                    contentDescription = null,
-                                    tint = colors.textPrimary,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
+                                icon = Icons.Filled.Search,
+                                contentDescription = stringResource(MR.strings.action_search),
+                                hazeState = homeHazeState,
+                            )
+                            eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
+                                onClick = onFilterClick,
+                                icon = Icons.Filled.FilterList,
+                                contentDescription = null,
+                                hazeState = homeHazeState,
+                            )
                             androidx.compose.foundation.layout.Box {
-                                IconButton(
+                                eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
                                     onClick = {
-                                        appHaptics.tap()
                                         showMenu = true
                                     },
-                                    modifier = Modifier
-                                        .auroraHeaderIconSurface(colors)
-                                        .size(44.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.MoreVert,
-                                        contentDescription = null,
-                                        tint = colors.textPrimary,
-                                    )
-                                }
+                                    icon = Icons.Filled.MoreVert,
+                                    contentDescription = null,
+                                    hazeState = homeHazeState,
+                                )
                                 AuroraEntryDropdownMenu(
                                     expanded = showMenu,
                                     onDismissRequest = { showMenu = false },
                                 ) {
                                     auroraLibraryPinnedHeaderMenuItems(
                                         includeImportEpub = onImportEpub != null,
+                                        includeImportFolder = onImportFolder != null,
+                                        includeRefresh = includeRefresh,
                                     ).forEach { item ->
                                         AuroraEntryDropdownMenuItem(
                                             text = when (item) {
@@ -1722,6 +2686,8 @@ private fun AuroraLibraryPinnedHeader(
                                                     stringResource(MR.strings.action_open_random_manga)
                                                 AuroraLibraryPinnedHeaderMenuItem.ImportEpub ->
                                                     stringResource(AYMR.strings.novel_library_import_epub)
+                                                AuroraLibraryPinnedHeaderMenuItem.ImportFolder ->
+                                                    stringResource(AYMR.strings.novel_library_import_folder)
                                             },
                                             leadingIcon = when (item) {
                                                 AuroraLibraryPinnedHeaderMenuItem.RefreshCurrent,
@@ -1731,6 +2697,9 @@ private fun AuroraLibraryPinnedHeader(
                                                     Icons.Filled.Shuffle
                                                 }
                                                 AuroraLibraryPinnedHeaderMenuItem.ImportEpub -> {
+                                                    Icons.Filled.Add
+                                                }
+                                                AuroraLibraryPinnedHeaderMenuItem.ImportFolder -> {
                                                     Icons.Filled.Add
                                                 }
                                             },
@@ -1748,6 +2717,9 @@ private fun AuroraLibraryPinnedHeader(
                                                     AuroraLibraryPinnedHeaderMenuItem.ImportEpub -> {
                                                         onImportEpub?.invoke()
                                                     }
+                                                    AuroraLibraryPinnedHeaderMenuItem.ImportFolder -> {
+                                                        onImportFolder?.invoke()
+                                                    }
                                                 }
                                                 showMenu = false
                                             },
@@ -1759,13 +2731,14 @@ private fun AuroraLibraryPinnedHeader(
                     }
                 }
 
-                if (tabs.size > 1) {
+                if (tabs.size > 1 && !selectionHeader.isSelectionMode) {
                     Spacer(modifier = Modifier.height(12.dp))
                     AuroraTabRow(
                         tabs = tabs.toImmutableList(),
                         selectedIndex = selectedSectionIndex,
                         onTabSelected = onSectionSelected,
                         scrollable = false,
+                        horizontalPadding = 0.dp,
                     )
                 }
             }
@@ -1790,17 +2763,25 @@ internal enum class AuroraLibraryPinnedHeaderMenuItem {
     RefreshGlobal,
     OpenRandomEntry,
     ImportEpub,
+    ImportFolder,
 }
 
 internal fun auroraLibraryPinnedHeaderMenuItems(
     includeImportEpub: Boolean,
+    includeImportFolder: Boolean,
+    includeRefresh: Boolean = true,
 ): List<AuroraLibraryPinnedHeaderMenuItem> {
     return buildList {
-        add(AuroraLibraryPinnedHeaderMenuItem.RefreshCurrent)
-        add(AuroraLibraryPinnedHeaderMenuItem.RefreshGlobal)
+        if (includeRefresh) {
+            add(AuroraLibraryPinnedHeaderMenuItem.RefreshCurrent)
+            add(AuroraLibraryPinnedHeaderMenuItem.RefreshGlobal)
+        }
         add(AuroraLibraryPinnedHeaderMenuItem.OpenRandomEntry)
         if (includeImportEpub) {
             add(AuroraLibraryPinnedHeaderMenuItem.ImportEpub)
+        }
+        if (includeImportFolder) {
+            add(AuroraLibraryPinnedHeaderMenuItem.ImportFolder)
         }
     }
 }
@@ -1835,15 +2816,22 @@ private fun AuroraLibraryCategoryTabs(
     var containerWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
 
-    val animTabWidths = remember(categories) { mutableStateMapOf<Int, Float>() }
-    val animTabHeights = remember(categories) { mutableStateMapOf<Int, Float>() }
-    val animTabPositionsX = remember(categories) { mutableStateMapOf<Int, Float>() }
-    val animTabPositionsY = remember(categories) { mutableStateMapOf<Int, Float>() }
+    // NOT keyed on `categories`: this row is shared by every library section, and the maps are
+    // re-measured in the same layout pass that composes the new section's tabs. Keying them on the
+    // list re-created them empty on every section switch, so the indicator targets fell back to
+    // 0f and the pill visibly collapsed into the left corner before flying back out.
+    val animTabWidths = remember { mutableStateMapOf<Int, Float>() }
+    val animTabHeights = remember { mutableStateMapOf<Int, Float>() }
+    val animTabPositionsX = remember { mutableStateMapOf<Int, Float>() }
+    val animTabPositionsY = remember { mutableStateMapOf<Int, Float>() }
 
     val activeWidth = animTabWidths[coercedSelected] ?: 0f
     val activeHeight = animTabHeights[coercedSelected] ?: 0f
     val activeX = animTabPositionsX[coercedSelected] ?: 0f
     val activeY = animTabPositionsY[coercedSelected] ?: 0f
+    // Only meaningful once the selected tab has been laid out at least once; before that the
+    // targets above are all 0f and drawing would animate the pill into the row origin.
+    val selectionMeasured = activeWidth > 0f && activeHeight > 0f
 
     val activeLeft = activeX
     val activeRight = activeX + activeWidth
@@ -1952,7 +2940,8 @@ private fun AuroraLibraryCategoryTabs(
                 .horizontalScroll(scrollState)
                 .padding(6.dp)
                 .drawBehind {
-                    if (animatedRight > animatedLeft &&
+                    if (selectionMeasured &&
+                        animatedRight > animatedLeft &&
                         animatedHeight > 0f &&
                         colors.eInkProfile != EInkProfile.MONOCHROME
                     ) {
@@ -2105,6 +3094,24 @@ internal fun resolveAuroraLibrarySelectionMode(
     }
 }
 
+/**
+ * Where the "section is still loading" spinner belongs.
+ *
+ * Classic (non-Aurora) mode has a single section, so a full-screen spinner above the content is
+ * correct and cheap. Aurora composes one pager page per section and tracks the current section by
+ * [androidx.compose.foundation.pager.PagerState.currentPage] - a value that flips while a swipe is
+ * still in flight. Gating the WHOLE [eu.kanade.presentation.components.TabbedScreenAurora] on it
+ * therefore tore down the pager, header and background mid-gesture on the first visit to any
+ * section (background -> spinner -> content flash, gesture killed). The Aurora spinner is rendered
+ * inside the section page instead, so the surrounding chrome survives the first visit.
+ */
+internal fun shouldShowAuroraLibraryFullScreenLoading(
+    isAurora: Boolean,
+    isCurrentSectionLoading: Boolean,
+): Boolean {
+    return !isAurora && isCurrentSectionLoading
+}
+
 internal fun shouldShowAuroraLibraryCategoryTabs(section: AnimeLibraryTab.Section?): Boolean {
     return section == AnimeLibraryTab.Section.Anime ||
         section == AnimeLibraryTab.Section.Manga ||
@@ -2234,10 +3241,18 @@ internal fun formatAuroraLibraryCategoryBadgeCount(
         return "$AURORA_LIBRARY_CATEGORY_BADGE_LIMIT+"
     }
     if (!groupDigits) return count.toString()
-    return NumberFormat.getIntegerInstance(locale).format(count)
+    return auroraBadgeNumberFormat(locale).format(count)
 }
 
 private const val AURORA_LIBRARY_CATEGORY_BADGE_LIMIT = 99
+
+// H16: NumberFormat.getIntegerInstance is an expensive java.text factory; the badge formatter
+// ran it per category tab on every header recomposition. Main-thread (composition) access only.
+private val auroraBadgeNumberFormatsByLocale = HashMap<Locale, NumberFormat>()
+
+private fun auroraBadgeNumberFormat(locale: Locale): NumberFormat {
+    return auroraBadgeNumberFormatsByLocale.getOrPut(locale) { NumberFormat.getIntegerInstance(locale) }
+}
 
 /**
  * Decides whether the Aurora library should propagate a category index back to the section's
@@ -2252,4 +3267,19 @@ internal fun shouldSyncAuroraLibraryCategoryIndex(
 ): Boolean {
     if (categoryCount <= 0) return false
     return currentIndex != targetIndex
+}
+
+private fun NovelLibraryItem.isLocal(): Boolean {
+    return when (this) {
+        is NovelLibraryItem.Single -> libraryNovel.novel.isLocal()
+        is NovelLibraryItem.Series -> librarySeries.entries.all { it.novel.isLocal() }
+    }
+}
+
+internal fun resolveFallbackAuroraLibrarySection(
+    availableSections: List<AnimeLibraryTab.Section>,
+): AnimeLibraryTab.Section {
+    return AnimeLibraryTab.Section.Anime.takeIf { it in availableSections }
+        ?: availableSections.firstOrNull()
+        ?: AnimeLibraryTab.Section.Anime
 }

@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -36,6 +35,7 @@ import androidx.compose.material3.TabRowDefaults.SecondaryIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,13 +46,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import eu.kanade.presentation.entries.manga.components.aurora.FullscreenPosterBackground
 import eu.kanade.presentation.entries.manga.components.aurora.MangaChapterCardCompact
 import eu.kanade.presentation.series.components.SeriesCategoryDialog
@@ -61,6 +59,7 @@ import eu.kanade.presentation.series.manga.components.MangaSeriesEntryCard
 import eu.kanade.presentation.series.manga.components.MangaSeriesHeader
 import eu.kanade.presentation.series.manga.components.MangaSeriesReadingActionRow
 import eu.kanade.presentation.theme.AuroraTheme
+import eu.kanade.presentation.theme.auroraHeaderIconSurface
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
 import eu.kanade.tachiyomi.ui.series.manga.MangaSeriesScreenModel
@@ -77,6 +76,7 @@ import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.LocalAppHaptics
 import tachiyomi.presentation.core.util.plus
 
 private const val MANGA_SERIES_TITLE_LIST_START_INDEX = 3
@@ -100,14 +100,18 @@ fun MangaSeriesAuroraContent(
     val colors = AuroraTheme.colors
     val heroManga = series.selectedCoverManga ?: series.activeManga
     val customCoverFile = state.customCoverFile.takeIf { series.series.coverMode == SeriesCoverMode.CUSTOM }
-    val readingTarget = remember(series, state.chapters) {
+    val readingTarget = remember(series, state.chapters, state.resumeChapterId) {
         resolveMangaSeriesReadingTarget(
             series = series,
             chapters = state.chapters,
+            resumeChapterId = state.resumeChapterId,
         )
     }
 
     val lazyListState = rememberLazyListState()
+    val hazeState = remember { HazeState() }
+    val scrollOffsetState = remember { derivedStateOf { lazyListState.firstVisibleItemScrollOffset } }
+    val firstVisibleItemIndexState = remember { derivedStateOf { lazyListState.firstVisibleItemIndex } }
 
     var showRenameDialog by remember { mutableStateOf(false) }
     var showCategoryDialog by remember { mutableStateOf(false) }
@@ -127,6 +131,7 @@ fun MangaSeriesAuroraContent(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Crossfade(
+            modifier = Modifier.hazeSource(hazeState),
             targetState = heroManga,
             animationSpec = tween(durationMillis = 450),
             label = "series_hero_background",
@@ -134,8 +139,8 @@ fun MangaSeriesAuroraContent(
             manga?.let {
                 FullscreenPosterBackground(
                     manga = it,
-                    scrollOffset = lazyListState.firstVisibleItemScrollOffset,
-                    firstVisibleItemIndex = lazyListState.firstVisibleItemIndex,
+                    scrollOffsetState = scrollOffsetState,
+                    firstVisibleItemIndexState = firstVisibleItemIndexState,
                     minimumBlurOverlayAlpha = 0.40f,
                     posterScrimAlpha = 0.40f,
                     resolvedCoverUrl = customCoverFile?.absolutePath,
@@ -163,6 +168,7 @@ fun MangaSeriesAuroraContent(
                         icon = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = null,
                         onClick = onBackClicked,
+                        hazeState = hazeState,
                     )
 
                     Spacer(modifier = Modifier.weight(1f))
@@ -171,6 +177,7 @@ fun MangaSeriesAuroraContent(
                         icon = Icons.Default.Edit,
                         contentDescription = null,
                         onClick = { showRenameDialog = true },
+                        hazeState = hazeState,
                     )
 
                     Spacer(modifier = Modifier.width(12.dp))
@@ -179,6 +186,7 @@ fun MangaSeriesAuroraContent(
                         icon = Icons.Default.Image,
                         contentDescription = null,
                         onClick = onCoverClicked,
+                        hazeState = hazeState,
                     )
 
                     Spacer(modifier = Modifier.width(12.dp))
@@ -187,6 +195,7 @@ fun MangaSeriesAuroraContent(
                         icon = Icons.Default.Folder,
                         contentDescription = null,
                         onClick = { showCategoryDialog = true },
+                        hazeState = hazeState,
                     )
 
                     Spacer(modifier = Modifier.width(12.dp))
@@ -196,6 +205,7 @@ fun MangaSeriesAuroraContent(
                         contentDescription = null,
                         onClick = { showDeleteDialog = true },
                         iconTint = colors.accent,
+                        hazeState = hazeState,
                     )
                 }
             },
@@ -317,6 +327,7 @@ fun MangaSeriesAuroraContent(
                                 onRemove = { onRemoveEntryClicked(manga.id) },
                                 onClick = { onMangaClicked(manga) },
                                 modifier = Modifier.padding(vertical = 4.dp),
+                                hazeState = hazeState,
                             )
                         }
                     }
@@ -342,6 +353,7 @@ fun MangaSeriesAuroraContent(
                                 onLongClick = {},
                                 onChapterSwipe = {},
                                 onDownloadChapter = null,
+                                hazeState = hazeState,
                             )
                         }
                     }
@@ -434,37 +446,24 @@ private fun AuroraSeriesActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconTint: Color? = null,
+    hazeState: HazeState? = null,
 ) {
     val colors = AuroraTheme.colors
+    val appHaptics = LocalAppHaptics.current
     val tint = iconTint ?: colors.accent.copy(alpha = 0.95f)
 
     Box(
         modifier = modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        colors.surface.copy(alpha = 0.9f),
-                        colors.surface.copy(alpha = 0.6f),
-                    ),
-                    center = Offset(0.3f, 0.3f),
-                    radius = 0.8f,
-                ),
+            .auroraHeaderIconSurface(
+                colors = colors,
+                hazeState = hazeState,
+                isPosterMode = true,
             )
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            colors.accent.copy(alpha = 0.15f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(size.width * 0.3f, size.height * 0.3f),
-                        radius = size.width * 0.6f,
-                    ),
-                )
-            }
-            .clickable(onClick = onClick),
+            .size(44.dp)
+            .clickable(onClick = {
+                appHaptics.tap()
+                onClick()
+            }),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

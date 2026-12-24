@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.runtime.Composable
@@ -34,6 +35,8 @@ fun NovelStatsCard(
     nextUpdate: Instant?,
     sourceName: String,
     modifier: Modifier = Modifier,
+    showAuthor: Boolean = true,
+    onSourceClick: (() -> Unit)? = null,
 ) {
     val nextUpdateDays = rememberNovelNextUpdateDays(nextUpdate)
     val nextUpdateDayLabel = nextUpdateDays
@@ -101,6 +104,19 @@ fun NovelStatsCard(
                 }
             }
 
+            if (showAuthor) {
+                QuietSectionDivider()
+
+                QuietMetricTile(
+                    label = stringResource(MR.strings.author),
+                    value = novel.displayAuthor?.takeIf { it.isNotBlank() }
+                        ?: stringResource(MR.strings.unknown_author),
+                    leadingIcon = Icons.Filled.PersonOutline,
+                    valueMaxLines = Int.MAX_VALUE,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
             QuietSectionDivider()
 
             Row(
@@ -112,6 +128,7 @@ fun NovelStatsCard(
                     label = stringResource(AYMR.strings.aurora_source),
                     value = sourceName,
                     modifier = Modifier.weight(1f),
+                    onClick = onSourceClick,
                 )
                 QuietMetricTile(
                     label = stringResource(AYMR.strings.aurora_status),

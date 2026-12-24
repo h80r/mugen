@@ -1,21 +1,24 @@
 package eu.kanade.tachiyomi.ui.browse.manga.source.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -26,17 +29,23 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -44,11 +53,13 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.core.util.ifMangaSourcesLoaded
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.browse.RemoveEntryDialog
+import eu.kanade.presentation.browse.components.chromeAccentDetails
 import eu.kanade.presentation.browse.manga.BrowseSourceContent
 import eu.kanade.presentation.browse.manga.MissingSourceScreen
 import eu.kanade.presentation.browse.manga.components.BrowseMangaSourceToolbar
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.components.DuplicateEntryDialog
+import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.core.common.Constants
@@ -63,10 +74,6 @@ import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
 import mihon.presentation.core.util.collectAsLazyPagingItems
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.source.manga.model.StubMangaSource
@@ -77,6 +84,7 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.util.LocalAppHaptics
 import tachiyomi.source.local.entries.manga.LocalMangaSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -86,6 +94,10 @@ data class BrowseMangaSourceScreen(
     private val listingQuery: String?,
     private val savedSearchId: Long? = null,
     private val parentScreen: cafe.adriel.voyager.core.screen.Screen? = null,
+    // RESH-B1: genre requests travel as constructor args of a fresh instance (the GlobalSearch
+    // query pattern) instead of the removed static queryEvent channel.
+    private val genreQuery: String? = null,
+    private val genresQuery: List<String>? = null,
 ) : Screen(), AssistContentScreen {
 
     private var assistUrl: String? = null
@@ -150,13 +162,11 @@ data class BrowseMangaSourceScreen(
             assistUrl = (screenModel.source as? HttpSource)?.getHomeUrl()
         }
 
-        var topBarHeight by remember { mutableIntStateOf(0) }
         Scaffold(
             topBar = {
                 Column(
                     modifier = Modifier
-                        .background(MaterialTheme.colorScheme.surface)
-                        .onSizeChanged { topBarHeight = it.height },
+                        .background(MaterialTheme.colorScheme.surface),
                 ) {
                     BrowseMangaSourceToolbar(
                         searchQuery = state.toolbarQuery,
@@ -164,87 +174,71 @@ data class BrowseMangaSourceScreen(
                         source = screenModel.source,
                         displayMode = screenModel.displayMode,
                         onDisplayModeChange = { screenModel.displayMode = it },
-                        navigateUp = navigator::pop,
+                        // BRM-3: was navigator::pop - the smart navigateUp above (clears the
+                        // toolbar query first when it is a non-user listing query) was dead
+                        // code; the anime/novel toolbars use their smart variants.
+                        navigateUp = navigateUp,
                         onWebViewClick = onWebViewClick,
                         onHelpClick = onHelpClick,
                         onSettingsClick = {
                             navigator.push(MangaSourcePreferencesScreen(sourceId))
                         },
-                        onSearch = { filterQuery -> scope.launch { queryEvent.send(SearchType.Text(filterQuery)) } },
-                        useAuroraAppBarActions = false,
+                        onSearch = { filterQuery ->
+                            // BRM-4/RESH-B1: direct SM call (anime/novel etalon) - the static
+                            // channel round-trip could suspend with no receiver and raced the
+                            // pager screen's second collector.
+                            screenModel.search(filterQuery)
+                        },
                     )
 
+                    // Sticky чип-бар листинга (прототип каталога): стеклянные плашки-пилюли
+                    // с верхним димом; бар закреплён над списком как часть topBar.
                     Row(
                         modifier = Modifier
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = MaterialTheme.padding.small),
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FilterChip(
+                        SourceListingChip(
+                            text = stringResource(MR.strings.popular),
+                            icon = Icons.Outlined.Favorite,
                             selected = state.listing == Listing.Popular,
                             onClick = {
                                 screenModel.resetFilters()
                                 screenModel.setListing(Listing.Popular)
                             },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Favorite,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(FilterChipDefaults.IconSize),
-                                )
-                            },
-                            label = {
-                                Text(text = stringResource(MR.strings.popular))
-                            },
                         )
                         if ((screenModel.source as CatalogueSource).supportsLatest) {
-                            FilterChip(
+                            SourceListingChip(
+                                text = stringResource(MR.strings.latest),
+                                icon = Icons.Outlined.NewReleases,
                                 selected = state.listing == Listing.Latest,
                                 onClick = {
                                     screenModel.resetFilters()
                                     screenModel.setListing(Listing.Latest)
                                 },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.NewReleases,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(FilterChipDefaults.IconSize),
-                                    )
-                                },
-                                label = {
-                                    Text(text = stringResource(MR.strings.latest))
-                                },
                             )
                         }
                         if (state.filters.isNotEmpty()) {
-                            FilterChip(
+                            // Бейдж числа активных фильтров: стейт не отдаёт счётчик —
+                            // по требованию прототипа бейдж скрыт, пока count недоступен.
+                            SourceListingChip(
+                                text = stringResource(MR.strings.action_filter),
+                                icon = Icons.Outlined.FilterList,
                                 selected = state.listing is Listing.Search,
                                 onClick = screenModel::openFilterSheet,
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.FilterList,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(FilterChipDefaults.IconSize),
-                                    )
-                                },
-                                label = {
-                                    Text(text = stringResource(MR.strings.action_filter))
-                                },
                             )
                         }
                         state.savedSearches.forEach { (search, isActive) ->
-                            FilterChip(
+                            SourceListingChip(
+                                text = search.name,
                                 selected = isActive,
                                 onClick = { screenModel.openSavedSearch(search) },
-                                label = { Text(text = search.name) },
                             )
                         }
                     }
 
-                    HorizontalDivider()
+                    TopBarGlowDivider()
                 }
             },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -255,8 +249,6 @@ data class BrowseMangaSourceScreen(
                 mangaList = pagingManga,
                 favoriteMangaUrls = favoriteMangaUrls,
                 columns = screenModel.getColumnsPreference(LocalConfiguration.current.orientation),
-                entries = screenModel.getColumnsPreferenceForCurrentOrientation(LocalConfiguration.current.orientation),
-                topBarHeight = topBarHeight,
                 displayMode = screenModel.displayMode,
                 snackbarHostState = snackbarHostState,
                 contentPadding = paddingValues,
@@ -266,19 +258,26 @@ data class BrowseMangaSourceScreen(
                 onMangaClick = { manga ->
                     if (Injekt.get<SourcePreferences>().titleCarouselEnabled().get()) {
                         val snapshot = (0 until pagingManga.itemCount).mapNotNull { index -> pagingManga[index]?.id }
-                        val index = snapshot.indexOf(manga.id).coerceAtLeast(0)
-                        navigator.push(
-                            TitleCarouselScreen(
-                                type = TitleCarouselType.Manga,
-                                sourceId = screenModel.source.id,
-                                initialTitleIds = snapshot,
-                                initialIndex = index,
-                                listingQuery = state.listing.query,
-                                filtersJson = state.filters
-                                    .takeIf { it.isNotEmpty() }
-                                    ?.let { screenModel.serializeFilters(it) },
-                            ),
-                        )
+                        val index = snapshot.indexOf(manga.id)
+                        // BFEED-17: -1 used to be coerced to 0 - when the clicked title was not
+                        // in the loaded snapshot the carousel opened on an UNRELATED first
+                        // title; fall back to the plain entry screen instead.
+                        if (index < 0) {
+                            navigator.push(MangaScreen(manga.id, true))
+                        } else {
+                            navigator.push(
+                                TitleCarouselScreen(
+                                    type = TitleCarouselType.Manga,
+                                    sourceId = screenModel.source.id,
+                                    initialTitleIds = snapshot,
+                                    initialIndex = index,
+                                    listingQuery = state.listing.query,
+                                    filtersJson = state.filters
+                                        .takeIf { it.isNotEmpty() }
+                                        ?.let { screenModel.serializeFilters(it) },
+                                ),
+                            )
+                        }
                     } else {
                         navigator.push(MangaScreen(manga.id, true))
                     }
@@ -313,6 +312,8 @@ data class BrowseMangaSourceScreen(
                     onReset = screenModel::resetFilters,
                     onFilter = { screenModel.search(filters = state.filters) },
                     onUpdate = screenModel::setFilters,
+                    // BRN-20: state.value inside composition bypasses snapshot observation -
+                    // the saved-search list could render stale; use the collected state.
                     savedSearches = state.savedSearches,
                     onSaveSearch = screenModel::openSaveSearchDialog,
                     onOpenSavedSearch = screenModel::openSavedSearch,
@@ -339,7 +340,11 @@ data class BrowseMangaSourceScreen(
                 MigrateMangaDialog(
                     oldManga = dialog.oldManga,
                     newManga = dialog.newManga,
-                    screenModel = MigrateMangaDialogScreenModel(),
+                    // BRM-1: was constructed INLINE - every recomposition of this when-scope
+                    // (any browse state emission, rotation) recreated the SM mid-migration:
+                    // isMigrating reset to false, a second tap started a PARALLEL migration of
+                    // the same pair while the old coroutine kept running.
+                    screenModel = rememberScreenModel { MigrateMangaDialogScreenModel() },
                     onDismissRequest = onDismissRequest,
                     onClickTitle = { navigator.push(MangaScreen(dialog.oldManga.id)) },
                     onPopScreen = {
@@ -386,34 +391,14 @@ data class BrowseMangaSourceScreen(
             else -> {}
         }
 
+        // RESH-B1 (BRM-4/BGS-5): the static queryEvent Channel is gone. Its send() suspended
+        // forever when no browse screen was composed, the pager screen's isVisible(current||
+        // target) semantics allowed TWO collectors competing for one event, and a re-created
+        // collector could replay nothing (rendezvous). Genre requests are constructor args of a
+        // fresh screen instance now, applied exactly once per screen model - like listingQuery.
         LaunchedEffect(Unit) {
-            queryEvent.receiveAsFlow()
-                .collectLatest {
-                    when (it) {
-                        is SearchType.Genre -> screenModel.searchGenre(it.txt)
-                        is SearchType.Text -> screenModel.search(it.txt)
-                        is SearchType.Genres -> screenModel.searchGenres(it.txts)
-                    }
-                }
+            screenModel.initGenreSearch(genreQuery, genresQuery)
         }
-    }
-
-    suspend fun search(query: String) = queryEvent.send(SearchType.Text(query))
-    suspend fun searchGenre(name: String) = queryEvent.send(SearchType.Genre(name))
-    suspend fun searchGenres(names: List<String>) {
-        if (names.isNotEmpty()) {
-            queryEvent.send(SearchType.Genres(names))
-        }
-    }
-
-    companion object {
-        private val queryEvent = Channel<SearchType>()
-    }
-
-    sealed interface SearchType {
-        data class Text(val txt: String) : SearchType
-        data class Genre(val txt: String) : SearchType
-        data class Genres(val txts: List<String>) : SearchType
     }
 }
 
@@ -463,4 +448,126 @@ private fun DeleteSavedSearchDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(MR.strings.action_cancel)) }
         },
     )
+}
+
+/**
+ * Плашка-пилюля чип-бара каталога (prototype_source_catalog.html): стеклянная
+ * пилюля (verticalGradient white .07→.03 dark / .60→.42 light), rim 1dp и
+ * верхний дим 2dp; активная — accent-градиент + кромка accent .65 + белый текст.
+ */
+@Composable
+private fun SourceListingChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    val colors = AuroraTheme.colors
+    val chrome = chromeAccentDetails()
+    val shape = RoundedCornerShape(999.dp)
+    val contentColor = if (selected) Color.White else colors.textSecondary
+    val appHaptics = LocalAppHaptics.current
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .clip(shape)
+                .background(
+                    brush = if (selected) {
+                        Brush.linearGradient(
+                            listOf(
+                                colors.accent.copy(alpha = 0.45f),
+                                lerp(colors.accent, Color.Black, 0.45f).copy(alpha = 0.50f),
+                            ),
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            if (colors.isDark) {
+                                listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.03f))
+                            } else {
+                                listOf(Color.White.copy(alpha = 0.60f), Color.White.copy(alpha = 0.42f))
+                            },
+                        )
+                    },
+                    shape = shape,
+                )
+                .border(
+                    width = 1.dp,
+                    color = when {
+                        selected -> colors.accent.copy(alpha = 0.65f)
+                        colors.isDark -> Color.White.copy(alpha = 0.10f)
+                        else -> Color.Black.copy(alpha = 0.08f)
+                    },
+                    shape = shape,
+                )
+                .clickable {
+                    appHaptics.tap()
+                    onClick()
+                }
+                .padding(horizontal = 13.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+            )
+        }
+        // Верхний дим плашки (цитатный язык): 2dp, гаснущий к краям.
+        Box(modifier = Modifier.matchParentSize().clip(shape)) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                if (selected) chrome.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.35f),
+                                Color.Transparent,
+                            ),
+                        ),
+                    ),
+            )
+        }
+    }
+}
+
+/** Светящийся двухслойный разделитель под чип-баром (язык Browse-хаба). */
+@Composable
+private fun TopBarGlowDivider() {
+    val chrome = chromeAccentDetails()
+    Column {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color.Transparent, chrome.copy(alpha = 0.12f), Color.Transparent),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color.Transparent, chrome.copy(alpha = 0.45f), Color.Transparent),
+                    ),
+                ),
+        )
+    }
 }

@@ -10,6 +10,8 @@ import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.util.system.hasMiuiPackageInstaller
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
 import eu.kanade.tachiyomi.util.system.toast
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import kotlin.time.Duration.Companion.seconds
@@ -61,6 +63,18 @@ class AnimeExtensionInstallActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        maybeCheckIgnoredMiuiResult()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The ignored MIUI result may arrive while the activity is merely paused (not stopped),
+        // in which case onStart does not fire again — re-check on every resume instead.
+        // (Ported from MangaExtensionInstallActivity.)
+        maybeCheckIgnoredMiuiResult()
+    }
+
+    private fun maybeCheckIgnoredMiuiResult() {
         if (hasIgnoredResult) {
             hasIgnoredResult = false
             Handler(Looper.getMainLooper()).postDelayed({
@@ -86,7 +100,14 @@ class AnimeExtensionInstallActivity : Activity() {
                 }
                 InstallStep.Installed
             }
-            RESULT_CANCELED -> InstallStep.Idle
+            RESULT_CANCELED -> {
+                val pkgName = intent.extras?.getString(AnimeExtensionInstaller.EXTRA_PACKAGE_NAME)
+                logcat(LogPriority.WARN) {
+                    "System installer returned RESULT_CANCELED (dismissed or APK rejected) " +
+                        "for package=$pkgName download=$downloadId"
+                }
+                InstallStep.Idle
+            }
             else -> InstallStep.Error
         }
         extensionManager.updateInstallStep(downloadId, newStep)

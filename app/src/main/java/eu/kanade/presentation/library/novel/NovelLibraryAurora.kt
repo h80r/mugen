@@ -18,7 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -52,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,13 +65,17 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AuroraCard
 import eu.kanade.presentation.components.AuroraTabRow
 import eu.kanade.presentation.components.LocalTabState
+import eu.kanade.presentation.components.buildAuroraCoverImageRequest
 import eu.kanade.presentation.components.rememberAuroraCoverPlaceholderPainter
+import eu.kanade.presentation.components.rememberCoverReloadTick
 import eu.kanade.presentation.components.resolveAuroraCardOverlaySpec
-import eu.kanade.presentation.components.resolveAuroraCoverModel
 import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenu
 import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenuItem
 import eu.kanade.presentation.entries.components.aurora.rememberAuroraPosterColorFilter
 import eu.kanade.presentation.library.AURORA_LARGE_GRID_PERFORMANCE_THRESHOLD
+import eu.kanade.presentation.library.components.AuroraLibraryListBadgeData
+import eu.kanade.presentation.library.components.AuroraLibraryListRow
+import eu.kanade.presentation.library.components.AuroraLibraryListRowDivider
 import eu.kanade.presentation.library.components.EntryCompactGridItem
 import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.presentation.library.components.GlowContourLibraryGridItem
@@ -79,8 +88,10 @@ import eu.kanade.presentation.library.components.containsAtLeastMatches
 import eu.kanade.presentation.library.components.idsToHashSet
 import eu.kanade.presentation.library.components.resolveGlowContourCornerIndicatorState
 import eu.kanade.presentation.library.components.resolveGlowContourLibraryTextSpec
+import eu.kanade.presentation.library.components.shouldShowContinueViewingAction
 import eu.kanade.presentation.library.novel.components.SeriesStackedCoverCard
 import eu.kanade.presentation.library.novel.resolveNovelLibraryBadgeState
+import eu.kanade.presentation.library.resolveAuroraLibraryListRowMetrics
 import eu.kanade.presentation.library.resolveNovelLibraryCardProgressPercent
 import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.theme.aurora.adaptive.auroraCenteredMaxWidth
@@ -89,8 +100,10 @@ import eu.kanade.tachiyomi.source.model.SManga
 import tachiyomi.domain.entries.novel.model.NovelCover
 import tachiyomi.domain.entries.novel.model.asNovelCover
 import tachiyomi.domain.library.model.AuroraLibraryCardStyle
+import tachiyomi.domain.library.model.AuroraLibraryListStyle
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.series.model.SeriesCoverMode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.Badge
@@ -104,7 +117,7 @@ import tachiyomi.presentation.core.util.plus
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.lazy.itemsIndexed as listItemsIndexed
 
 @Composable
 fun NovelLibraryAuroraContent(
@@ -125,10 +138,14 @@ fun NovelLibraryAuroraContent(
     onOpenRandomEntry: () -> Unit,
     onGlobalSearchClicked: () -> Unit,
     onImportEpub: () -> Unit = {},
+    onImportFolder: () -> Unit = {},
     onLongClickNovel: ((NovelLibraryItem) -> Unit)? = null,
     onContinueReadingClicked: ((NovelLibraryItem) -> Unit)? = null,
     showInlineHeader: Boolean = true,
     libraryPreferences: LibraryPreferences,
+    // H15: caller-retained scroll states (the Aurora pager disposes pages beyond ±1).
+    listState: LazyListState = rememberLazyListState(),
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val configuration = LocalConfiguration.current
     val useSeparateDisplayModePerMedia by libraryPreferences
@@ -151,7 +168,16 @@ fun NovelLibraryAuroraContent(
     }
     val columns by columnPreference.collectAsStateWithLifecycle()
     val safeColumns = columns.coerceAtLeast(0)
-    val auroraCardStyle by libraryPreferences.auroraLibraryCardStyle().collectAsStateWithLifecycle()
+    val auroraCardStyle by remember(libraryPreferences) { libraryPreferences.auroraLibraryCardStyle() }
+        .collectAsStateWithLifecycle()
+    val auroraListStyle by remember(libraryPreferences) { libraryPreferences.auroraLibraryListStyle() }
+        .collectAsStateWithLifecycle()
+    val auroraListSize by remember(libraryPreferences) { libraryPreferences.auroraLibraryListSize() }
+        .collectAsStateWithLifecycle()
+    val isBannerList = auroraListStyle == AuroraLibraryListStyle.Banner
+    val listRowMetrics = remember(auroraListStyle, auroraListSize) {
+        resolveAuroraLibraryListRowMetrics(style = auroraListStyle, sizeSetting = auroraListSize)
+    }
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     val enabledAuras by uiPreferences.enabledAuras().collectAsStateWithLifecycle()
     val useGlowContourCards = auroraCardStyle == AuroraLibraryCardStyle.GlowContour
@@ -209,6 +235,7 @@ fun NovelLibraryAuroraContent(
                     onGlobalUpdate = onGlobalUpdate,
                     onOpenRandomEntry = onOpenRandomEntry,
                     onImportEpub = onImportEpub,
+                    onImportFolder = onImportFolder,
                     modifier = Modifier
                         .fillMaxWidth()
                         .auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp),
@@ -238,12 +265,17 @@ fun NovelLibraryAuroraContent(
     ) {
         if (displaySpec.isList) {
             FastScrollLazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = contentPadding + PaddingValues(
-                    horizontal = auroraAdaptiveSpec.contentHorizontalPaddingDp.dp,
-                    vertical = 12.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = if (isBannerList) {
+                    contentPadding + PaddingValues(
+                        horizontal = auroraAdaptiveSpec.contentHorizontalPaddingDp.dp,
+                        vertical = 12.dp,
+                    )
+                } else {
+                    contentPadding + PaddingValues(vertical = 8.dp)
+                },
+                verticalArrangement = if (isBannerList) Arrangement.spacedBy(12.dp) else Arrangement.Top,
             ) {
                 if (showInlineHeader) {
                     item {
@@ -261,7 +293,16 @@ fun NovelLibraryAuroraContent(
                             onGlobalUpdate = onGlobalUpdate,
                             onOpenRandomEntry = onOpenRandomEntry,
                             onImportEpub = onImportEpub,
-                            modifier = Modifier.auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp),
+                            onImportFolder = onImportFolder,
+                            modifier = Modifier
+                                .auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp)
+                                .then(
+                                    if (isBannerList) {
+                                        Modifier
+                                    } else {
+                                        Modifier.padding(horizontal = auroraAdaptiveSpec.contentHorizontalPaddingDp.dp)
+                                    },
+                                ),
                         )
                     }
                 }
@@ -271,7 +312,14 @@ fun NovelLibraryAuroraContent(
                         GlobalSearchItem(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp),
+                                .auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp)
+                                .then(
+                                    if (isBannerList) {
+                                        Modifier
+                                    } else {
+                                        Modifier.padding(horizontal = auroraAdaptiveSpec.contentHorizontalPaddingDp.dp)
+                                    },
+                                ),
                             searchQuery = searchQuery,
                             onClick = onGlobalSearchClicked,
                         )
@@ -283,16 +331,23 @@ fun NovelLibraryAuroraContent(
                         PinnedSectionHeader(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp),
+                                .auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp)
+                                .then(
+                                    if (isBannerList) {
+                                        Modifier
+                                    } else {
+                                        Modifier.padding(horizontal = auroraAdaptiveSpec.contentHorizontalPaddingDp.dp)
+                                    },
+                                ),
                         )
                     }
                 }
 
-                listItems(
+                listItemsIndexed(
                     items = items,
-                    key = { it.id },
-                    contentType = { "novel_library_aurora_list_item" },
-                ) { item ->
+                    key = { _, item -> item.id },
+                    contentType = { _, _ -> "novel_library_aurora_list_${auroraListStyle.name}" },
+                ) { index, item ->
                     val badgeState = resolveNovelLibraryBadgeState(
                         item = item,
                         showDownloadBadge = showDownloadBadge,
@@ -301,31 +356,105 @@ fun NovelLibraryAuroraContent(
                         showLanguageBadge = showLanguageBadge,
                         sourceLanguage = item.sourceLanguage,
                     )
-                    NovelLibraryAuroraCard(
-                        item = item,
-                        badgeState = badgeState,
-                        showMetadata = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp)
-                            .aspectRatio(2.2f),
-                        coverHeightFraction = 0.62f,
-                        onNovelClicked = { onClickNovelItem(item) },
-                        onLongClick = onLongClickNovelItem?.let { { it(item) } },
-                        onClickContinueReading = onContinueReadingClicked?.let { { it(item) } },
-                        isSelected = selectedIds.contains(item.id),
-
-                        cardStyle = AuroraLibraryCardStyle.Standard,
-                        glowDisplayMode = LibraryDisplayMode.List,
-                        gridColumns = null,
-                        onTogglePinned = onTogglePinned,
-                        enabledAuras = enabledAuras,
-                        performanceMode = useLargeGridPerformanceMode,
-                    )
+                    if (isBannerList) {
+                        NovelLibraryAuroraCard(
+                            item = item,
+                            badgeState = badgeState,
+                            showMetadata = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp)
+                                .aspectRatio(2.2f),
+                            coverHeightFraction = 0.62f,
+                            onNovelClicked = { onClickNovelItem(item) },
+                            onLongClick = onLongClickNovelItem?.let { { it(item) } },
+                            onClickContinueReading = onContinueReadingClicked?.let { { it(item) } },
+                            isSelected = selectedIds.contains(item.id),
+                            cardStyle = AuroraLibraryCardStyle.Standard,
+                            glowDisplayMode = LibraryDisplayMode.List,
+                            gridColumns = null,
+                            onTogglePinned = onTogglePinned,
+                            enabledAuras = enabledAuras,
+                            performanceMode = useLargeGridPerformanceMode,
+                        )
+                    } else {
+                        val subtitle = if (item.totalChapters > 0) {
+                            stringResource(
+                                AYMR.strings.novel_series_chapters_progress,
+                                item.readCount,
+                                item.totalChapters,
+                            )
+                        } else {
+                            null
+                        }
+                        val seriesHeaderText = if (item is NovelLibraryItem.Series) {
+                            stringResource(AYMR.strings.series_caption_label)
+                        } else {
+                            null
+                        }
+                        val coverData = remember(item.coverNovel, item.id) {
+                            item.coverNovel?.asNovelCover() ?: NovelCover(
+                                novelId = item.id,
+                                sourceId = 0,
+                                isNovelFavorite = true,
+                                url = null,
+                                lastModified = 0,
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp),
+                        ) {
+                            if (index > 0) {
+                                AuroraLibraryListRowDivider()
+                            }
+                            AuroraLibraryListRow(
+                                title = item.title,
+                                coverData = coverData,
+                                metrics = listRowMetrics,
+                                seriesHeaderText = seriesHeaderText,
+                                subtitle = subtitle,
+                                progressPercent = if (listRowMetrics.showProgressBar) {
+                                    resolveNovelLibraryCardProgressPercent(
+                                        readCount = item.readCount,
+                                        totalCount = item.totalChapters,
+                                    )
+                                } else {
+                                    null
+                                },
+                                badgeData = AuroraLibraryListBadgeData(
+                                    downloadLabel = if (badgeState.showDownloaded) {
+                                        stringResource(AYMR.strings.aurora_downloaded)
+                                    } else {
+                                        null
+                                    },
+                                    unreadCount = badgeState.unreadCount,
+                                    isLocal = false,
+                                    language = badgeState.language,
+                                ),
+                                isPinned = item.pinned,
+                                isSelected = selectedIds.contains(item.id),
+                                onClick = { onClickNovelItem(item) },
+                                onLongClick = onLongClickNovelItem?.let { { it(item) } },
+                                onClickContinueViewing = if (
+                                    shouldShowContinueViewingAction(
+                                        hasContinueAction = onContinueReadingClicked != null,
+                                        remainingCount = item.unreadCount,
+                                    )
+                                ) {
+                                    { onContinueReadingClicked?.invoke(item) }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    }
                 }
             }
         } else {
             LazyLibraryGrid(
+                state = gridState,
                 modifier = Modifier
                     .fillMaxSize()
                     .auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp),
@@ -349,6 +478,7 @@ fun NovelLibraryAuroraContent(
                             onGlobalUpdate = onGlobalUpdate,
                             onOpenRandomEntry = onOpenRandomEntry,
                             onImportEpub = onImportEpub,
+                            onImportFolder = onImportFolder,
                             modifier = Modifier.auroraCenteredMaxWidth(auroraAdaptiveSpec.listMaxWidthDp),
                         )
                     }
@@ -467,6 +597,18 @@ private fun NovelLibraryCompactGridItem(
         onClick = { onNovelClicked(item) },
         onLongClick = { onLongClickNovel?.invoke(item) },
         isSelected = selectedIds.contains(item.id),
+        customCover = if (item is NovelLibraryItem.Series &&
+            item.librarySeries.series.coverMode == SeriesCoverMode.AUTO
+        ) {
+            {
+                SeriesStackedCoverCard(
+                    covers = item.covers,
+                    isSelected = selectedIds.contains(item.id),
+                )
+            }
+        } else {
+            null
+        },
 
         onClickContinueViewing = if (onClickContinueReading != null && item.unreadCount > 0) {
             { onClickContinueReading(item) }
@@ -542,7 +684,8 @@ private fun NovelLibraryAuroraCard(
         readCount = item.readCount,
         totalCount = item.totalChapters,
     )
-    val textSpec = resolveGlowContourLibraryTextSpec(glowDisplayMode)
+    // H8: was allocated per item; the anime side resolves it once at grid level.
+    val textSpec = remember(glowDisplayMode) { resolveGlowContourLibraryTextSpec(glowDisplayMode) }
     val cornerIndicatorState = resolveGlowContourCornerIndicatorState(
         hasContinueAction = onClickContinueReading != null,
         remainingCount = item.unreadCount,
@@ -573,7 +716,6 @@ private fun NovelLibraryAuroraCard(
             cardAspectRatio = 0.76f,
             cornerIndicatorState = cornerIndicatorState,
             textSpec = textSpec,
-            genres = item.coverNovel?.genre ?: emptyList(),
             enabledAuras = enabledAuras,
             performanceMode = performanceMode,
             badge = if (badgeState.hasBadge()) {
@@ -596,7 +738,9 @@ private fun NovelLibraryAuroraCard(
             isSelected = isSelected,
             gridColumns = gridColumns,
             seriesHeaderText = seriesHeaderText,
-            customCover = if (item is NovelLibraryItem.Series) {
+            customCover = if (item is NovelLibraryItem.Series &&
+                item.librarySeries.series.coverMode == SeriesCoverMode.AUTO
+            ) {
                 { SeriesStackedCoverCard(covers = item.covers, isSelected = isSelected) }
             } else {
                 null
@@ -633,7 +777,9 @@ private fun NovelLibraryAuroraCard(
             titleMaxLines = if (showMetadata) 1 else 2,
             gridColumns = gridColumns,
             seriesHeaderText = seriesHeaderText,
-            customCover = if (item is NovelLibraryItem.Series) {
+            customCover = if (item is NovelLibraryItem.Series &&
+                item.librarySeries.series.coverMode == SeriesCoverMode.AUTO
+            ) {
                 { SeriesStackedCoverCard(covers = item.covers, isSelected = isSelected) }
             } else {
                 null
@@ -655,7 +801,9 @@ private fun NovelLibraryAuroraCard(
             },
             onClick = onNovelClicked,
             onLongClick = onLongClick,
-            customCover = if (item is NovelLibraryItem.Series) {
+            customCover = if (item is NovelLibraryItem.Series &&
+                item.librarySeries.series.coverMode == SeriesCoverMode.AUTO
+            ) {
                 { SeriesStackedCoverCard(covers = item.covers, isSelected = isSelected) }
             } else {
                 null
@@ -702,7 +850,8 @@ private fun NovelAuroraBadgeGroup(
         }
         badgeState.language?.let {
             Badge(
-                text = it.uppercase(),
+                // H12: locale-sensitive uppercase() mangled ISO language codes.
+                text = it.uppercase(java.util.Locale.ROOT),
                 color = badgeContainerColor,
                 textColor = badgeTextColor,
                 shape = RoundedCornerShape(4.dp),
@@ -734,6 +883,7 @@ private fun NovelLibraryAuroraCoverOnlyCard(
         Color(0xFFF8F9FA) // Opaque light surface — elevation shadow separates
     }
     val placeholderPainter = rememberAuroraCoverPlaceholderPainter()
+    val context = LocalContext.current
     Card(
         modifier = modifier.combinedClickable(
             onClick = onClick,
@@ -765,8 +915,16 @@ private fun NovelLibraryAuroraCoverOnlyCard(
             if (customCover != null) {
                 customCover()
             } else {
+                // Same anti-flash contract as GlowContourLibraryCard: buildAuroraCoverImageRequest
+                // sets placeholderMemoryCacheKey, so a cover already in the memory cache is painted
+                // immediately instead of flashing the flat placeholder on every rebind. A raw
+                // AsyncImage(model = ...) carried no such key.
+                val coverReloadTick = rememberCoverReloadTick()
+                val coverRequest = remember(context, coverData, coverReloadTick) {
+                    buildAuroraCoverImageRequest(context, coverData)
+                }
                 AsyncImage(
-                    model = resolveAuroraCoverModel(coverData),
+                    model = coverRequest,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     colorFilter = rememberAuroraPosterColorFilter(),
@@ -802,7 +960,8 @@ private fun NovelLibraryAuroraCoverOnlyCard(
                     }
                     badgeState.language?.let {
                         Badge(
-                            text = it.uppercase(),
+                            // H12: locale-sensitive uppercase() mangled ISO language codes.
+                            text = it.uppercase(java.util.Locale.ROOT),
                             color = colors.accent,
                             textColor = colors.textOnAccent,
                             shape = RoundedCornerShape(4.dp),
@@ -892,6 +1051,7 @@ private fun InlineNovelLibraryHeader(
     onGlobalUpdate: () -> Unit,
     onOpenRandomEntry: () -> Unit,
     onImportEpub: () -> Unit,
+    onImportFolder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = AuroraTheme.colors
@@ -1016,6 +1176,14 @@ private fun InlineNovelLibraryHeader(
                                 leadingIcon = Icons.Filled.Add,
                                 onClick = {
                                     onImportEpub()
+                                    showMenu = false
+                                },
+                            )
+                            AuroraEntryDropdownMenuItem(
+                                text = stringResource(AYMR.strings.novel_library_import_folder),
+                                leadingIcon = Icons.Filled.Add,
+                                onClick = {
+                                    onImportFolder()
                                     showMenu = false
                                 },
                             )

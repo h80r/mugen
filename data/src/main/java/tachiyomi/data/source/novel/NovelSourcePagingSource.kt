@@ -103,15 +103,16 @@ abstract class NovelSourcePagingSource(
     override fun getRefreshKey(state: PagingState<Long, Novel>): Long? {
         return state.anchorPosition?.let { anchorPosition ->
             val anchorPage = state.closestPageToPosition(anchorPosition)
-            anchorPage?.prevKey ?: anchorPage?.nextKey
+            // BRN-21b/BRM-11: upstream formula - adjacent keys, corrected to the anchor page.
+            anchorPage?.prevKey?.plus(1) ?: anchorPage?.nextKey?.minus(1)
         }
     }
 }
 
 private fun SNovel.toDomainNovel(sourceId: Long): Novel {
     return Novel.create().copy(
-        url = url,
-        title = title,
+        url = url.trim(),
+        title = title.trim(),
         author = author,
         description = description?.trim(),
         genre = genre?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() },

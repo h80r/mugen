@@ -13,8 +13,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -43,6 +50,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.novel.tts.NovelReaderTtsUiState
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.padding
@@ -98,6 +106,8 @@ internal fun NovelReaderBottomPanel(
     onDisableTts: () -> Unit,
     onPreviewTtsVoice: (String) -> Unit,
     onStopTtsVoicePreview: () -> Unit,
+    onSetTtsSleepTimer: (Int) -> Unit,
+    onSetTtsSleepTimerEndOfChapter: () -> Unit,
     onOpenPreviousChapterFromReader: () -> Unit,
     onOpenNextChapterFromReader: () -> Unit,
     navigationBarHeightPx: Int,
@@ -133,6 +143,11 @@ internal fun NovelReaderBottomPanel(
                 .background(
                     panelBackgroundColor,
                     RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+                )
+                .windowInsetsPadding(
+                    WindowInsets.displayCutout
+                        .union(WindowInsets.navigationBars)
+                        .only(WindowInsetsSides.Horizontal),
                 ),
         ) {
             if (ttsEnabled) {
@@ -150,6 +165,8 @@ internal fun NovelReaderBottomPanel(
                     onDisableTts = onDisableTts,
                     onPreviewVoice = onPreviewTtsVoice,
                     onStopVoicePreview = onStopTtsVoicePreview,
+                    onSetSleepTimer = onSetTtsSleepTimer,
+                    onSetSleepTimerEndOfChapter = onSetTtsSleepTimerEndOfChapter,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
@@ -185,8 +202,16 @@ internal fun NovelReaderBottomPanel(
                         contentDescription = stringResource(MR.strings.chapters),
                     )
                 }
-                IconButton(onClick = { onOpenWebView(chapterWebUrl ?: chapterUrl ?: novelUrl ?: "") }) {
-                    Icon(imageVector = Icons.Filled.Public, contentDescription = null)
+                // Only ever open a real web page. Local imports keep file names in these urls, and
+                // feeding one to the WebView makes Chromium resolve it as a host
+                // (net::ERR_NAME_NOT_RESOLVED), so bare paths hide the button entirely.
+                val webPageUrl = chapterWebUrl?.takeIf { it.isNotBlank() }
+                    ?: (chapterUrl?.takeIf { it.isNotBlank() } ?: novelUrl?.takeIf { it.isNotBlank() })
+                        ?.takeIf { it.toHttpUrlOrNull() != null }
+                if (webPageUrl != null) {
+                    IconButton(onClick = { onOpenWebView(webPageUrl) }) {
+                        Icon(imageVector = Icons.Filled.Public, contentDescription = null)
+                    }
                 }
                 IconButton(onClick = onOpenSettings) {
                     Icon(imageVector = Icons.Outlined.Settings, contentDescription = null)

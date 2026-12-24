@@ -1,6 +1,8 @@
 package eu.kanade.presentation.components
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -17,12 +19,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -93,6 +95,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -165,7 +168,10 @@ fun TabbedScreenAurora(
     scrollable: Boolean = false,
     animeSearchQuery: String? = null,
     onChangeAnimeSearchQuery: (String?) -> Unit = {},
+    novelSearchQuery: String? = null,
+    onChangeNovelSearchQuery: (String?) -> Unit = {},
     isMangaTab: (Int) -> Boolean = { it % 2 == 1 },
+    isNovelTab: (Int) -> Boolean = { false },
     showCompactHeader: Boolean = false,
     userName: String? = null,
     userAvatar: String? = null,
@@ -180,7 +186,9 @@ fun TabbedScreenAurora(
     extraSearchToActionsGap: Dp = 0.dp,
     extraActionGapAfterTitle: String? = null,
     extraHeaderContent: @Composable () -> Unit = {},
+    backgroundOverlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
     disablePagerScroll: Boolean = false,
+    beyondViewportPageCount: Int = 0,
 ) {
     val auroraAdaptiveSpec = rememberAuroraAdaptiveSpec()
     val contentMaxWidthDp = auroraAdaptiveSpec.updatesMaxWidthDp ?: auroraAdaptiveSpec.entryMaxWidthDp
@@ -200,8 +208,17 @@ fun TabbedScreenAurora(
     }
 
     val isMangaPage = isMangaTab(currentPage)
-    val activeSearchQuery = if (isMangaPage) mangaSearchQuery else animeSearchQuery
-    val onChangeSearchQuery = if (isMangaPage) onChangeMangaSearchQuery else onChangeAnimeSearchQuery
+    val isNovelPage = isNovelTab(currentPage)
+    val activeSearchQuery = when {
+        isNovelPage -> novelSearchQuery
+        isMangaPage -> mangaSearchQuery
+        else -> animeSearchQuery
+    }
+    val onChangeSearchQuery = when {
+        isNovelPage -> onChangeNovelSearchQuery
+        isMangaPage -> onChangeMangaSearchQuery
+        else -> onChangeAnimeSearchQuery
+    }
     val isSearchActive = activeSearchQuery != null
 
     val colors = AuroraTheme.colors
@@ -211,14 +228,25 @@ fun TabbedScreenAurora(
         label = "auroraEdgeBounce",
     )
 
-    val onTabSelected: (Int) -> Unit = { index ->
-        if (tabs.isNotEmpty()) {
-            val targetIndex = index.coerceIn(0, tabs.lastIndex)
-            if (instantTabSwitching) {
-                instantSelectedPage = targetIndex
-            } else {
-                scope.launch {
-                    state.animateScrollToPage(targetIndex)
+    val tabScrollSpec = remember {
+        spring<Float>(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 440f,
+        )
+    }
+    val onTabSelected: (Int) -> Unit = remember(tabs.size, instantTabSwitching, state, scope) {
+        { index ->
+            if (tabs.isNotEmpty()) {
+                val targetIndex = index.coerceIn(0, tabs.lastIndex)
+                if (instantTabSwitching) {
+                    instantSelectedPage = targetIndex
+                } else {
+                    scope.launch {
+                        state.animateScrollToPage(
+                            page = targetIndex,
+                            animationSpec = tabScrollSpec,
+                        )
+                    }
                 }
             }
         }
@@ -226,6 +254,12 @@ fun TabbedScreenAurora(
 
     LaunchedEffect(instantTabSwitching, instantSelectedPage, state.currentPage, tabs.size) {
         if (tabs.isEmpty()) return@LaunchedEffect
+        if (!instantTabSwitching && !previousInstantTabSwitching) {
+            if (instantSelectedPage != state.currentPage) {
+                instantSelectedPage = state.currentPage.coerceIn(0, tabs.lastIndex)
+            }
+            return@LaunchedEffect
+        }
 
         val decision = resolveAuroraInstantTabSync(
             instantTabSwitching = instantTabSwitching,
@@ -254,6 +288,7 @@ fun TabbedScreenAurora(
     AuroraBackground(
         modifier = modifier,
     ) {
+        backgroundOverlay()
         Column(modifier = Modifier.fillMaxSize()) {
             if (applyStatusBarsPadding) {
                 Spacer(modifier = Modifier.statusBarsPadding())
@@ -379,18 +414,22 @@ fun TabbedScreenAurora(
                 }
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    val sharedTabState = remember(tabs, currentPage, onTabSelected) {
+                        TabState(
+                            tabs = tabs,
+                            selectedIndex = currentPage,
+                            onTabSelected = onTabSelected,
+                        )
+                    }
                     HorizontalPager(
                         modifier = Modifier.fillMaxSize(),
                         state = state,
+                        beyondViewportPageCount = beyondViewportPageCount.coerceAtLeast(0),
+                        key = { it },
                         verticalAlignment = Alignment.Top,
                         userScrollEnabled = !disablePagerScroll,
                     ) { page ->
-                        val tabState = TabState(
-                            tabs = tabs,
-                            selectedIndex = state.currentPage,
-                            onTabSelected = onTabSelected,
-                        )
-                        CompositionLocalProvider(LocalTabState provides tabState) {
+                        CompositionLocalProvider(LocalTabState provides sharedTabState) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -544,7 +583,7 @@ private fun AuroraTabHeader(
             // Do not insert Spacer children here: Arrangement.spacedBy already puts 12.dp
             // between siblings, so an extra Spacer would double-count (12 + width + 12).
             // Extra gaps are applied as start padding on the next icon instead.
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (currentTab?.searchEnabled == true) {
                     AuroraTopBarIconButton(
                         onClick = onSearchClick,
@@ -555,22 +594,12 @@ private fun AuroraTabHeader(
                 }
 
                 iconActions.forEachIndexed { index, appBarAction ->
-                    var startPadding = 0.dp
-                    if (
+                    val buttonModifier = if (
                         index == 0 &&
                         currentTab?.searchEnabled == true &&
                         extraSearchToActionsGap > 0.dp
                     ) {
-                        startPadding += extraSearchToActionsGap
-                    }
-                    if (index > 0) {
-                        startPadding += 4.dp
-                        if (iconActions[index - 1].title == extraActionGapAfterTitle) {
-                            startPadding += 4.dp
-                        }
-                    }
-                    val buttonModifier = if (startPadding > 0.dp) {
-                        Modifier.padding(start = startPadding)
+                        Modifier.padding(start = extraSearchToActionsGap)
                     } else {
                         Modifier
                     }
@@ -594,7 +623,6 @@ private fun AuroraTabHeader(
                             onClick = { showOverflowMenu = true },
                             icon = Icons.Outlined.MoreVert,
                             contentDescription = stringResource(MR.strings.action_menu_overflow_description),
-                            modifier = Modifier.padding(start = 4.dp),
                         )
 
                         AuroraEntryDropdownMenu(
@@ -626,6 +654,8 @@ internal fun AuroraTabRow(
     onTabSelected: (Int) -> Unit,
     scrollable: Boolean,
     showBorder: Boolean = true,
+    compact: Boolean = false,
+    horizontalPadding: Dp = 16.dp,
 ) {
     val colors = AuroraTheme.colors
     val scrollState = rememberScrollState()
@@ -635,6 +665,19 @@ internal fun AuroraTabRow(
     val tabPositionsY = remember { mutableStateMapOf<Int, Float>() }
     var containerWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    val initialFontSizeSp = resolveAuroraTabInitialFontSizeSp(
+        tabCount = tabs.size,
+        compact = compact,
+        scrollable = scrollable,
+    )
+    var dynamicFontSizeSp by remember(tabs.size, compact, scrollable, containerWidthPx) {
+        mutableFloatStateOf(initialFontSizeSp)
+    }
+    val tabHorizontalPadding = resolveAuroraTabHorizontalPaddingDp(
+        tabCount = tabs.size,
+        compact = compact,
+        scrollable = scrollable,
+    )
 
     // Auto-scroll to center the selected tab when scrollable (except first two).
     LaunchedEffect(selectedIndex, containerWidthPx) {
@@ -699,22 +742,24 @@ internal fun AuroraTabRow(
         auroraTabEdgeSpring(AURORA_TAB_LEADING_STIFFNESS)
     }
 
-    val animatedLeft by animateFloatAsState(
+    // Read animated pill geometry strictly inside drawBehind {} so 120Hz spring
+    // frames never recompose the tab bar or its children.
+    val animatedLeftState = animateFloatAsState(
         targetValue = activeLeft,
         animationSpec = leftSpring,
         label = "tabLeft",
     )
-    val animatedRight by animateFloatAsState(
+    val animatedRightState = animateFloatAsState(
         targetValue = activeRight,
         animationSpec = rightSpring,
         label = "tabRight",
     )
-    val animatedHeight by animateFloatAsState(
+    val animatedHeightState = animateFloatAsState(
         targetValue = activeHeight,
         animationSpec = bodySpring,
         label = "tabHeight",
     )
-    val animatedY by animateFloatAsState(
+    val animatedYState = animateFloatAsState(
         targetValue = activeY,
         animationSpec = bodySpring,
         label = "tabY",
@@ -725,10 +770,49 @@ internal fun AuroraTabRow(
     val unlockableManager = remember { Injekt.get<UnlockableManager>() }
     val showTabGlow = showTabGlowPref && unlockableManager.isUnlockableAvailable("special_tab_glow")
 
+    val glowCapsulePath = remember { Path() }
+    val lightBgBrush = remember {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.78f),
+                Color.White.copy(alpha = 0.68f),
+                Color.White.copy(alpha = 0.60f),
+            ),
+        )
+    }
+    val lightBorderGlowBrush = remember(colors.accent) {
+        Brush.verticalGradient(
+            listOf(
+                colors.accent.copy(alpha = 0.55f),
+                colors.accent.copy(alpha = 0.28f),
+                colors.accent.copy(alpha = 0.12f),
+            ),
+        )
+    }
+    val lightBorderPlainBrush = remember {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.75f),
+                Color.White.copy(alpha = 0.28f),
+                Color.White.copy(alpha = 0.12f),
+            ),
+        )
+    }
+    val darkCombinedBorderBrush = remember(colors.accent) {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.00f to Color.White.copy(alpha = 0.38f),
+                0.35f to Color.White.copy(alpha = 0.15f),
+                0.65f to colors.accent.copy(alpha = 0.15f),
+                1.00f to colors.accent.copy(alpha = 0.50f),
+            ),
+        )
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = horizontalPadding)
             .then(
                 if (showTabGlow && !colors.isEInk) {
                     val glowColor = colors.accent
@@ -741,18 +825,17 @@ internal fun AuroraTabRow(
                             // container from revealing layered "waves" across the tabs, while
                             // still giving an ambient glow that is strongest along the bottom.
                             val radiusPx = size.height / 2f
-                            val capsule = Path().apply {
-                                addRoundRect(
-                                    RoundRect(
-                                        left = 0f,
-                                        top = 0f,
-                                        right = size.width,
-                                        bottom = size.height,
-                                        cornerRadius = CornerRadius(radiusPx, radiusPx),
-                                    ),
-                                )
-                            }
-                            clipPath(capsule, clipOp = ClipOp.Difference) {
+                            glowCapsulePath.reset()
+                            glowCapsulePath.addRoundRect(
+                                RoundRect(
+                                    left = 0f,
+                                    top = 0f,
+                                    right = size.width,
+                                    bottom = size.height,
+                                    cornerRadius = CornerRadius(radiusPx, radiusPx),
+                                ),
+                            )
+                            clipPath(glowCapsulePath, clipOp = ClipOp.Difference) {
                                 // Bottom rim light only. Each thin layer is the capsule shape
                                 // pushed DOWNWARD (and barely widened), so once the capsule is
                                 // clipped out only a soft band below the bar remains. Stacking
@@ -812,34 +895,12 @@ internal fun AuroraTabRow(
                             )
                         }
                         .background(
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.78f),
-                                    Color.White.copy(alpha = 0.68f),
-                                    Color.White.copy(alpha = 0.60f),
-                                ),
-                            ),
+                            brush = lightBgBrush,
                             shape = tabShape,
                         )
                         .border(
                             width = 1.dp,
-                            brush = if (showTabGlow) {
-                                Brush.verticalGradient(
-                                    listOf(
-                                        colors.accent.copy(alpha = 0.55f),
-                                        colors.accent.copy(alpha = 0.28f),
-                                        colors.accent.copy(alpha = 0.12f),
-                                    ),
-                                )
-                            } else {
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.75f),
-                                        Color.White.copy(alpha = 0.28f),
-                                        Color.White.copy(alpha = 0.12f),
-                                    ),
-                                )
-                            },
+                            brush = if (showTabGlow) lightBorderGlowBrush else lightBorderPlainBrush,
                             shape = tabShape,
                         )
                 } else if (colors.isDark && !colors.isEInk) {
@@ -852,17 +913,9 @@ internal fun AuroraTabRow(
                         )
                         .then(
                             if (showTabGlow) {
-                                val combinedBorderBrush = Brush.verticalGradient(
-                                    colorStops = arrayOf(
-                                        0.00f to Color.White.copy(alpha = 0.38f),
-                                        0.35f to Color.White.copy(alpha = 0.15f),
-                                        0.65f to colors.accent.copy(alpha = 0.15f),
-                                        1.00f to colors.accent.copy(alpha = 0.50f),
-                                    ),
-                                )
                                 Modifier.border(
                                     width = 1.dp,
-                                    brush = combinedBorderBrush,
+                                    brush = darkCombinedBorderBrush,
                                     shape = tabShape,
                                 )
                             } else {
@@ -897,6 +950,10 @@ internal fun AuroraTabRow(
                 .padding(6.dp)
                 .then(if (scrollable) Modifier.horizontalScroll(scrollState) else Modifier)
                 .drawBehind {
+                    val animatedLeft = animatedLeftState.value
+                    val animatedRight = animatedRightState.value
+                    val animatedHeight = animatedHeightState.value
+                    val animatedY = animatedYState.value
                     if (animatedRight > animatedLeft && animatedHeight > 0f) {
                         val minWidth = minOf(activeWidth, animatedHeight)
                         val drawWidth = (animatedRight - animatedLeft).coerceAtLeast(minWidth)
@@ -947,19 +1004,57 @@ internal fun AuroraTabRow(
                     badgeCount = tab.badgeNumber,
                     onClick = { onTabSelected(index) },
                     fillAvailableWidth = !scrollable,
+                    compact = compact,
+                    horizontalPadding = tabHorizontalPadding,
+                    fontSize = dynamicFontSizeSp.sp,
+                    onTextOverflow = if (!scrollable) {
+                        {
+                            if (dynamicFontSizeSp > 9.5f) {
+                                dynamicFontSizeSp = (dynamicFontSizeSp - 0.5f).coerceAtLeast(9.5f)
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     modifier = tabModifier
                         .onGloballyPositioned { coords ->
-                            tabWidths[index] = coords.size.width.toFloat()
-                            tabHeights[index] = coords.size.height.toFloat()
+                            val w = coords.size.width.toFloat()
+                            val h = coords.size.height.toFloat()
                             val pos = coords.positionInParent()
-                            tabPositionsX[index] = pos.x
-                            tabPositionsY[index] = pos.y
+                            if (tabWidths[index] != w) tabWidths[index] = w
+                            if (tabHeights[index] != h) tabHeights[index] = h
+                            if (tabPositionsX[index] != pos.x) tabPositionsX[index] = pos.x
+                            if (tabPositionsY[index] != pos.y) tabPositionsY[index] = pos.y
                         },
                 )
             }
         }
     }
 } // close AuroraTabRow
+
+internal fun resolveAuroraTabHorizontalPaddingDp(
+    tabCount: Int,
+    compact: Boolean,
+    scrollable: Boolean,
+): Dp {
+    return when {
+        !scrollable && tabCount >= 4 -> 6.dp
+        compact -> 10.dp
+        else -> 16.dp
+    }
+}
+
+internal fun resolveAuroraTabInitialFontSizeSp(
+    tabCount: Int,
+    compact: Boolean,
+    scrollable: Boolean,
+): Float {
+    return when {
+        compact -> 12f
+        !scrollable && tabCount >= 4 -> 12.5f
+        else -> 14f
+    }
+}
 
 @Composable
 internal fun AuroraTab(
@@ -968,6 +1063,10 @@ internal fun AuroraTab(
     badgeCount: Int?,
     onClick: () -> Unit,
     fillAvailableWidth: Boolean = false,
+    compact: Boolean = false,
+    horizontalPadding: Dp = if (compact) 10.dp else 16.dp,
+    fontSize: TextUnit = if (compact) 12.sp else 14.sp,
+    onTextOverflow: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = AuroraTheme.colors
@@ -989,7 +1088,7 @@ internal fun AuroraTab(
                 appHaptics.tap()
                 onClick()
             }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = horizontalPadding, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -1000,7 +1099,11 @@ internal fun AuroraTab(
             Text(
                 text = text,
                 modifier = if (fillAvailableWidth) {
-                    Modifier.weight(1f)
+                    // fill = false: лейбл не растягивается на весь слот, иначе он
+                    // центрируется внутри слота, а бейдж прибивается к краю — между
+                    // ними «дырка» в полслота. Группа «лейбл+бейдж» центрируется
+                    // Arrangement.Center, зазор = только Spacer.
+                    Modifier.weight(1f, fill = false)
                 } else {
                     Modifier.widthIn(max = maxTabTextWidth)
                 },
@@ -1014,25 +1117,37 @@ internal fun AuroraTab(
                 style = resolveAuroraTabTextStyle(
                     baseStyle = MaterialTheme.typography.bodyLarge,
                     isSelected = isSelected,
+                    fontSize = fontSize,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 softWrap = false,
                 textAlign = TextAlign.Center,
+                onTextLayout = { result ->
+                    if (result.hasVisualOverflow) {
+                        onTextOverflow?.invoke()
+                    }
+                },
             )
 
             if (badgeCount != null && badgeCount > 0) {
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
+                // defaultMinSize вместо size: двух-/трёхзначные счётчики (99, 120)
+                // центрируются в «пилюле», а не вылезают из фиксированного круга.
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
-                        .background(colors.accent, CircleShape),
+                        .defaultMinSize(
+                            minWidth = if (compact) 16.dp else 18.dp,
+                            minHeight = if (compact) 16.dp else 18.dp,
+                        )
+                        .background(colors.accent, CircleShape)
+                        .padding(horizontal = if (compact) 4.dp else 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                         color = colors.textOnAccent,
-                        fontSize = 10.sp,
+                        fontSize = if (compact) 9.sp else 10.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -1044,11 +1159,12 @@ internal fun AuroraTab(
 internal fun resolveAuroraTabTextStyle(
     baseStyle: TextStyle,
     isSelected: Boolean,
+    fontSize: TextUnit = 14.sp,
 ): TextStyle {
     return TextStyle(
         fontFamily = baseStyle.fontFamily,
         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-        fontSize = 14.sp,
+        fontSize = fontSize,
         hyphens = Hyphens.None,
     )
 }

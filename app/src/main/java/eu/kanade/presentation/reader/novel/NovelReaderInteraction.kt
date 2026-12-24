@@ -3,15 +3,24 @@ package eu.kanade.presentation.reader.novel
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.reader.curl.PageTurnBoundaryTarget
 import eu.kanade.presentation.reader.curl.resolvePageTurnRendererBoundaryChapterTarget
 import eu.kanade.presentation.reader.curl.resolvePageTurnRendererSettledBoundaryChapterTarget
+import eu.kanade.presentation.reader.curl.resolveSpreadSlotCount
 import eu.kanade.presentation.reader.curl.resolveSpreadSlotFirstPageIndex
+import eu.kanade.presentation.reader.curl.resolveSpreadSlotForPageIndex
 import eu.kanade.tachiyomi.ui.reader.novel.NovelRichContentBlock
 import eu.kanade.tachiyomi.ui.reader.novel.PageReaderProgress
+import eu.kanade.tachiyomi.ui.reader.novel.decodeNativeScrollProgress
+import eu.kanade.tachiyomi.ui.reader.novel.decodePageReaderProgress
+import eu.kanade.tachiyomi.ui.reader.novel.decodeWebScrollProgressPercent
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelBookFlipAnimationSpeed
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelPageTransitionStyle
+import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelPageTurnIntensity
+import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelPageTurnShadowIntensity
+import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelPageTurnSpeed
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderBackgroundTexture
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderTapZoneAction
 import eu.kanade.tachiyomi.ui.reader.novel.setting.resolveConfiguredNovelReaderTapAction
@@ -185,7 +194,6 @@ internal fun resolveHorizontalChapterSwipeAction(
 }
 
 internal fun resolveVerticalChapterSwipeAction(
-    swipeGesturesEnabled: Boolean,
     swipeToNextChapter: Boolean,
     swipeToPrevChapter: Boolean,
     deltaX: Float,
@@ -199,7 +207,6 @@ internal fun resolveVerticalChapterSwipeAction(
     isNearChapterEnd: Boolean,
     isNearChapterStart: Boolean,
 ): VerticalChapterSwipeAction {
-    if (!swipeGesturesEnabled) return VerticalChapterSwipeAction.NONE
     if (gestureDurationMillis < minHoldDurationMillis) return VerticalChapterSwipeAction.NONE
 
     val absX = abs(deltaX)
@@ -217,7 +224,6 @@ internal fun resolveVerticalChapterSwipeAction(
 }
 
 internal fun resolveWebViewVerticalChapterSwipeAction(
-    swipeGesturesEnabled: Boolean,
     swipeToNextChapter: Boolean,
     swipeToPrevChapter: Boolean,
     deltaX: Float,
@@ -231,7 +237,6 @@ internal fun resolveWebViewVerticalChapterSwipeAction(
     isNearChapterEnd: Boolean,
     isNearChapterStart: Boolean,
 ): VerticalChapterSwipeAction {
-    if (!swipeGesturesEnabled) return VerticalChapterSwipeAction.NONE
     if (gestureDurationMillis < minHoldDurationMillis) return VerticalChapterSwipeAction.NONE
 
     val absX = abs(deltaX)
@@ -372,9 +377,58 @@ internal fun shouldPaginateForPageReader(
  */
 internal const val NOVEL_SPREAD_MIN_WIDTH_DP = 600
 
-/** Gap between the two columns of a spread. Deliberately independent of the page margin: the
- * margin is breathing room around the whole spread, this is the seam between its two halves. */
-internal const val NOVEL_SPREAD_COLUMN_GAP_DP = 24
+/**
+ * Extra vertical breathing room (dp) added above and below the text in a spread, so the first and
+ * last lines stay clear of a device's rounded screen corners. Single page mode keeps the existing
+ * (portrait-tuned) insets untouched.
+ */
+internal const val NOVEL_SPREAD_VERTICAL_SAFE_DP = 24
+
+/**
+ * Text width of one spread column, in px.
+ *
+ * Spread columns keep the same horizontal page margin the single-page reader applies, so a
+ * column's text width is the half-slot width minus both margins. The renderers lay full-width
+ * columns (screen/columns) with the margin applied inside each, so this must match exactly:
+ * paginating wider than the rendered text makes the text reflow narrower and overflow the page
+ * bottom. The visible "spine" is the two margins meeting at the screen center.
+ */
+internal fun resolveNovelSpreadColumnTextWidth(
+    screenWidthPx: Int,
+    horizontalPaddingPx: Int,
+    columns: Int,
+    cutoutLeftPx: Int = 0,
+    cutoutRightPx: Int = 0,
+): Int {
+    val safeColumns = columns.coerceAtLeast(1)
+    val reservedCutout = (cutoutLeftPx + cutoutRightPx).coerceAtLeast(0)
+    return if (safeColumns > 1) {
+        ((screenWidthPx - reservedCutout) / safeColumns - horizontalPaddingPx).coerceAtLeast(1)
+    } else {
+        (screenWidthPx - horizontalPaddingPx - reservedCutout).coerceAtLeast(1)
+    }
+}
+
+/**
+ * Vertical padding (px) subtracted from the page height when paginating a spread.
+ *
+ * Landscape spreads live on the short side of the screen: the status bar and the system
+ * navigation bar usually are not present, so what looked fine in portrait single-page mode
+ * (double-counted inset + navigation bar + a full extra page-turn bottom inset) simply wastes
+ * vertical room and shrinks the text to ~60% of the screen. Compact spread keeps a single
+ * [contentPaddingPx] breathing margin plus the anti-clip [pageFitSafetyPx], dropping the status
+ * bar, navigation bar and the book bottom inset so the text gets nearly the full height back.
+ */
+internal fun resolveNovelSpreadPageVerticalPadding(
+    contentPaddingPx: Int,
+    pageFitSafetyPx: Int,
+    bookBottomInsetPx: Int = 0,
+): Int {
+    // The rendered spread page reserves contentPadding on top and contentPadding + bookBottomInset
+    // on the bottom (the vertical-safe dp is folded into contentPaddingPx by the caller, so it
+    // counts on both edges evenly). Pagination must subtract the same total or the last line clips.
+    return (contentPaddingPx * 2 + pageFitSafetyPx + bookBottomInsetPx).coerceAtLeast(1)
+}
 
 /** How many text columns one pager slot should show side by side. */
 internal fun resolveNovelSpreadColumns(
@@ -439,8 +493,7 @@ internal fun syncShowWebViewWithReaderSettings(
 }
 
 internal fun resolveInitialPageReaderPage(
-    savedPageReaderProgress: PageReaderProgress?,
-    legacyLastSavedIndex: Int,
+    savedRawProgress: Long,
     pageCount: Int,
     chapterHandoffTarget: NovelReaderPageReaderHandoffTarget = NovelReaderPageReaderHandoffTarget.SAVED,
 ): Int {
@@ -452,25 +505,91 @@ internal fun resolveInitialPageReaderPage(
         NovelReaderPageReaderHandoffTarget.SAVED -> Unit
     }
     if (!shouldRestoreSavedPageReaderProgress(chapterHandoffTarget)) return 0
-    val savedProgress = savedPageReaderProgress ?: return legacyLastSavedIndex.coerceIn(0, lastPageIndex)
-    if (safePageCount == 1 || savedProgress.totalItems <= 1) return 0
-    val sourceLastPageIndex = (savedProgress.totalItems - 1).coerceAtLeast(1)
-    val normalizedProgress = savedProgress.index.toFloat() / sourceLastPageIndex.toFloat()
-    return (normalizedProgress * lastPageIndex.toFloat()).roundToInt().coerceIn(0, lastPageIndex)
+    // Saved progress comes from whichever renderer was used last (see NovelReaderProgressCodec),
+    // and every format has its own scale: a native block index or a web percent must be restored
+    // by fraction, never reused as a raw page index (that clamps onto the last page and falsely
+    // trips the read threshold on the first progress report).
+    decodePageReaderProgress(savedRawProgress)?.let { saved ->
+        if (safePageCount == 1 || saved.totalItems <= 1) return 0
+        val sourceLastPageIndex = (saved.totalItems - 1).coerceAtLeast(1)
+        val normalizedProgress = saved.index.toFloat() / sourceLastPageIndex.toFloat()
+        return (normalizedProgress * lastPageIndex.toFloat()).roundToInt().coerceIn(0, lastPageIndex)
+    }
+    decodeNativeScrollProgress(savedRawProgress)?.let { saved ->
+        // The legacy no-total native format carries no scale, so the fraction is unrecoverable;
+        // start from the beginning instead of landing on a foreign-scale position.
+        val totalItems = saved.totalItems ?: return 0
+        if (safePageCount == 1 || totalItems <= 1) return 0
+        val sourceLastIndex = (totalItems - 1).coerceAtLeast(1)
+        val normalizedProgress = saved.index.toFloat() / sourceLastIndex.toFloat()
+        return (normalizedProgress * lastPageIndex.toFloat()).roundToInt().coerceIn(0, lastPageIndex)
+    }
+    decodeWebScrollProgressPercent(savedRawProgress)?.let { percent ->
+        if (safePageCount == 1) return 0
+        val normalizedProgress = percent.coerceIn(0, 100) / 100f
+        return (normalizedProgress * lastPageIndex.toFloat()).roundToInt().coerceIn(0, lastPageIndex)
+    }
+    // Pre-codec saves stored a plain page index in lastPageRead.
+    val legacyIndex = savedRawProgress.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    return legacyIndex.coerceIn(0, lastPageIndex)
 }
 
 internal fun resolveInitialNativeReaderIndex(
     nativeLastSavedIndex: Int,
     savedPageReaderProgress: PageReaderProgress?,
     itemCount: Int,
+    chapterHandoffTarget: NovelReaderPageReaderHandoffTarget = NovelReaderPageReaderHandoffTarget.SAVED,
+    savedWebProgressPercent: Int? = null,
 ): Int {
     val safeItemCount = itemCount.coerceAtLeast(1)
     val lastItemIndex = safeItemCount - 1
-    val savedProgress = savedPageReaderProgress ?: return nativeLastSavedIndex.coerceIn(0, lastItemIndex)
-    if (safeItemCount == 1 || savedProgress.totalItems <= 1) return 0
-    val sourceLastPageIndex = (savedProgress.totalItems - 1).coerceAtLeast(1)
-    val normalizedProgress = savedProgress.index.toFloat() / sourceLastPageIndex.toFloat()
-    return (normalizedProgress * lastItemIndex.toFloat()).roundToInt().coerceIn(0, lastItemIndex)
+    when (chapterHandoffTarget) {
+        NovelReaderPageReaderHandoffTarget.START -> return 0
+        NovelReaderPageReaderHandoffTarget.END -> return lastItemIndex
+        NovelReaderPageReaderHandoffTarget.SAVED -> Unit
+    }
+    savedPageReaderProgress?.let { savedProgress ->
+        if (safeItemCount == 1 || savedProgress.totalItems <= 1) return 0
+        val sourceLastPageIndex = (savedProgress.totalItems - 1).coerceAtLeast(1)
+        val normalizedProgress = savedProgress.index.toFloat() / sourceLastPageIndex.toFloat()
+        return (normalizedProgress * lastItemIndex.toFloat()).roundToInt().coerceIn(0, lastItemIndex)
+    }
+    if (nativeLastSavedIndex <= 0 && savedWebProgressPercent != null && savedWebProgressPercent > 0) {
+        if (safeItemCount == 1) return 0
+        val normalizedProgress = savedWebProgressPercent.coerceIn(0, 100) / 100f
+        return (normalizedProgress * lastItemIndex.toFloat()).roundToInt().coerceIn(0, lastItemIndex)
+    }
+    return nativeLastSavedIndex.coerceIn(0, lastItemIndex)
+}
+
+internal fun resolveInitialWebViewProgressPercent(
+    savedWebProgressPercent: Int,
+    chapterHandoffTarget: NovelReaderPageReaderHandoffTarget = NovelReaderPageReaderHandoffTarget.SAVED,
+    savedRawProgress: Long? = null,
+): Int {
+    when (chapterHandoffTarget) {
+        NovelReaderPageReaderHandoffTarget.START -> return 0
+        NovelReaderPageReaderHandoffTarget.END -> return 100
+        NovelReaderPageReaderHandoffTarget.SAVED -> Unit
+    }
+    if (savedWebProgressPercent > 0 || savedRawProgress == null) {
+        return savedWebProgressPercent.coerceIn(0, 100)
+    }
+    decodeWebScrollProgressPercent(savedRawProgress)?.let { return it.coerceIn(0, 100) }
+    decodePageReaderProgress(savedRawProgress)?.let { saved ->
+        if (saved.totalItems <= 1) return 0
+        return ((saved.index.toFloat() / (saved.totalItems - 1).toFloat()) * 100f)
+            .roundToInt()
+            .coerceIn(0, 100)
+    }
+    decodeNativeScrollProgress(savedRawProgress)?.let { saved ->
+        val totalItems = saved.totalItems ?: return 0
+        if (totalItems <= 1) return 0
+        return ((saved.index.toFloat() / (totalItems - 1).toFloat()) * 100f)
+            .roundToInt()
+            .coerceIn(0, 100)
+    }
+    return savedWebProgressPercent.coerceIn(0, 100)
 }
 
 internal fun shouldUseRichNativeScrollRenderer(
@@ -536,6 +655,70 @@ internal fun shouldUseComposePagerBoundaryPreview(
     }
 }
 
+internal fun resolveComposePagerBoundaryPagesEnabled(
+    @Suppress("UNUSED_PARAMETER") seamlessChapterTransitionEnabled: Boolean,
+    activePageTransitionStyle: NovelPageTransitionStyle,
+): Boolean {
+    // Keep the virtual boundary slots active for all animated pager styles (SLIDE, DEPTH,
+    // BOOK_FLIP) in seamless mode as well: they render the preloaded adjacent chapter page (or a
+    // clean paper surface) instead of the interstitial card, so the transition animates smoothly
+    // rather than stalling behind overscroll and snapping abruptly.
+    return shouldUseComposePagerBoundaryPreview(activePageTransitionStyle)
+}
+
+internal fun resolvePageTurnBoundarySlotsEnabled(
+    showBoundaryChapterPages: Boolean,
+    seamlessBoundaryPages: Boolean,
+): Boolean {
+    return showBoundaryChapterPages || seamlessBoundaryPages
+}
+
+internal fun resolvePageTurnAnimateBoundaryTransition(
+    transitionStyle: NovelPageTransitionStyle,
+    showBoundaryChapterPages: Boolean,
+    seamlessBoundaryPages: Boolean,
+): Boolean {
+    if (!resolvePageTurnBoundarySlotsEnabled(showBoundaryChapterPages, seamlessBoundaryPages)) {
+        return false
+    }
+    return transitionStyle == NovelPageTransitionStyle.CURL || seamlessBoundaryPages
+}
+
+internal fun resolveEffectivePageReaderViewportSize(
+    measuredWidthPx: Int,
+    measuredHeightPx: Int,
+    configWidthPx: Int,
+    configHeightPx: Int,
+): IntSize {
+    val safeConfigWidth = configWidthPx.coerceAtLeast(1)
+    val safeConfigHeight = configHeightPx.coerceAtLeast(1)
+    if (measuredWidthPx <= 0 || measuredHeightPx <= 0) {
+        return IntSize(safeConfigWidth, safeConfigHeight)
+    }
+    if (safeConfigWidth == safeConfigHeight || measuredWidthPx == measuredHeightPx) {
+        return IntSize(measuredWidthPx, measuredHeightPx)
+    }
+    val measuredIsLandscape = measuredWidthPx > measuredHeightPx
+    val configIsLandscape = safeConfigWidth > safeConfigHeight
+    return if (measuredIsLandscape == configIsLandscape) {
+        IntSize(measuredWidthPx, measuredHeightPx)
+    } else {
+        // Configuration flips orientation one frame before `.onSizeChanged` runs; swap the measured
+        // dimensions so pagination and spread column count immediately match the new orientation.
+        IntSize(measuredHeightPx, measuredWidthPx)
+    }
+}
+
+internal fun resolvePageTurnRendererSyncedSlot(
+    syncedContentPageIndex: Int?,
+    contentPageCount: Int,
+    spreadColumns: Int,
+): Int {
+    val safePageCount = contentPageCount.coerceAtLeast(1)
+    val slotCount = resolveSpreadSlotCount(safePageCount, spreadColumns)
+    val safePageIndex = (syncedContentPageIndex ?: 0).coerceIn(0, safePageCount - 1)
+    return resolveSpreadSlotForPageIndex(safePageIndex, spreadColumns).coerceIn(0, slotCount - 1)
+}
 internal fun resolveComposePagerVirtualPageCount(
     contentPageCount: Int,
     hasPreviousChapter: Boolean,
@@ -616,11 +799,29 @@ internal fun resolveActivePageTransitionStyle(
     return requestedStyle
 }
 
+@Suppress("UNUSED_PARAMETER")
 internal fun shouldShowNovelAtmosphereBackground(
     usePageReader: Boolean,
     activePageTransitionStyle: NovelPageTransitionStyle,
+    isBookMode: Boolean = false,
 ): Boolean {
-    return !usePageReader || activePageTransitionStyle != NovelPageTransitionStyle.BOOK_FLIP
+    // Moving page surfaces carry their own paper, but resize/remount/fold gaps must expose the
+    // same full-viewport background, never just the solid window fallback. Keep it in every route.
+    return true
+}
+
+internal fun shouldReportPageReaderProgressOnDispose(
+    hasCompletedInitialLayout: Boolean,
+    isInitialPositionRestored: Boolean,
+    isPagedReflowPending: Boolean,
+    requestedPage: Int,
+    totalItems: Int,
+): Boolean {
+    return hasCompletedInitialLayout &&
+        isInitialPositionRestored &&
+        !isPagedReflowPending &&
+        requestedPage < 0 &&
+        totalItems > 0
 }
 
 internal enum class NovelPageReaderRendererRoute {
@@ -792,9 +993,9 @@ internal fun dispatchConfiguredReaderTapAction(
     }
 }
 
-private const val BOOK_FLIP_EDGE_TAP_ANIMATION_DURATION_SLOW_MILLIS = 1500
-private const val BOOK_FLIP_EDGE_TAP_ANIMATION_DURATION_NORMAL_MILLIS = 1000
-private const val BOOK_FLIP_EDGE_TAP_ANIMATION_DURATION_FAST_MILLIS = 500
+private const val BOOK_FLIP_EDGE_TAP_ANIMATION_DURATION_SLOW_MILLIS = 780
+private const val BOOK_FLIP_EDGE_TAP_ANIMATION_DURATION_NORMAL_MILLIS = 520
+private const val BOOK_FLIP_EDGE_TAP_ANIMATION_DURATION_FAST_MILLIS = 320
 
 internal fun resolveBookFlipPageAnimationDurationMillis(
     transitionStyle: NovelPageTransitionStyle,
@@ -808,6 +1009,28 @@ internal fun resolveBookFlipPageAnimationDurationMillis(
     }
 }
 
+internal fun resolveComposePagerPageTurnAnimationDurationMillis(
+    transitionStyle: NovelPageTransitionStyle,
+    bookFlipAnimationSpeed: NovelBookFlipAnimationSpeed,
+    pageTurnSpeed: NovelPageTurnSpeed,
+): Int? {
+    return when (transitionStyle) {
+        NovelPageTransitionStyle.BOOK_FLIP -> resolveBookFlipPageAnimationDurationMillis(
+            transitionStyle = transitionStyle,
+            animationSpeed = bookFlipAnimationSpeed,
+        )
+        NovelPageTransitionStyle.SLIDE,
+        NovelPageTransitionStyle.DEPTH,
+        -> resolveNovelPageTurnPreset(
+            style = transitionStyle,
+            speed = pageTurnSpeed,
+            intensity = NovelPageTurnIntensity.MEDIUM,
+            shadowIntensity = NovelPageTurnShadowIntensity.MEDIUM,
+        ).animationDurationMillis
+        else -> null
+    }
+}
+
 internal fun resolveBookFlipEdgeTapAnimationDurationMillis(
     transitionStyle: NovelPageTransitionStyle,
     animationSpeed: NovelBookFlipAnimationSpeed,
@@ -818,4 +1041,168 @@ internal fun resolveBookFlipEdgeTapAnimationDurationMillis(
         transitionStyle = transitionStyle,
         animationSpeed = animationSpeed,
     )
+}
+
+internal data class NovelPageReaderAnchor(
+    val sourceBlockIndex: Int?,
+    val sourceTextStart: Int,
+    val imageUrl: String? = null,
+    val normalizedPageFraction: Float = 0f,
+)
+
+internal fun capturePageReaderAnchor(
+    contentPages: List<NovelPageContentPage>,
+    pageIndex: Int,
+): NovelPageReaderAnchor {
+    if (contentPages.isEmpty()) {
+        return NovelPageReaderAnchor(
+            sourceBlockIndex = null,
+            sourceTextStart = 0,
+            normalizedPageFraction = 0f,
+        )
+    }
+    val safeIndex = pageIndex.coerceIn(0, contentPages.lastIndex)
+    val page = contentPages[safeIndex]
+    val fraction = if (contentPages.size <= 1) {
+        0f
+    } else {
+        safeIndex.toFloat() / (contentPages.size - 1).toFloat()
+    }
+    val firstTextBlock = page.blocks.firstNotNullOfOrNull { block ->
+        when (block) {
+            is NovelPageContentBlock.Plain ->
+                block.sourceBlockIndex.takeIf { it >= 0 }?.let { idx -> idx to (block.sourceTextStart ?: 0) }
+            is NovelPageContentBlock.Rich ->
+                block.sourceBlockIndex.takeIf { it >= 0 }?.let { idx -> idx to (block.sourceTextStart ?: 0) }
+            is NovelPageContentBlock.Image -> null
+        }
+    }
+    if (firstTextBlock != null) {
+        return NovelPageReaderAnchor(
+            sourceBlockIndex = firstTextBlock.first,
+            sourceTextStart = firstTextBlock.second.coerceAtLeast(0),
+            normalizedPageFraction = fraction,
+        )
+    }
+    val firstImage = page.blocks.filterIsInstance<NovelPageContentBlock.Image>().firstOrNull()
+    return NovelPageReaderAnchor(
+        sourceBlockIndex = null,
+        sourceTextStart = 0,
+        imageUrl = firstImage?.imageUrl,
+        normalizedPageFraction = fraction,
+    )
+}
+
+internal fun resolveAnchoredPageReaderPageIndex(
+    anchor: NovelPageReaderAnchor,
+    contentPages: List<NovelPageContentPage>,
+): Int {
+    if (contentPages.isEmpty()) return 0
+    val targetBlockIndex = anchor.sourceBlockIndex
+    if (targetBlockIndex != null) {
+        var exactBlockLastMatch: Int? = null
+        var firstLaterBlockMatch: Int? = null
+        contentPages.forEachIndexed { index, page ->
+            for (block in page.blocks) {
+                val (blockIndex, start, endExclusive) = when (block) {
+                    is NovelPageContentBlock.Plain -> Triple(
+                        block.sourceBlockIndex,
+                        block.sourceTextStart ?: 0,
+                        block.sourceTextEndExclusive ?: Int.MAX_VALUE,
+                    )
+                    is NovelPageContentBlock.Rich -> Triple(
+                        block.sourceBlockIndex,
+                        block.sourceTextStart ?: 0,
+                        block.sourceTextEndExclusive ?: Int.MAX_VALUE,
+                    )
+                    is NovelPageContentBlock.Image -> continue
+                }
+                if (blockIndex < 0) continue
+                if (blockIndex == targetBlockIndex) {
+                    exactBlockLastMatch = index
+                    if (anchor.sourceTextStart in start until endExclusive || start > anchor.sourceTextStart) {
+                        return index
+                    }
+                } else if (blockIndex > targetBlockIndex && firstLaterBlockMatch == null) {
+                    firstLaterBlockMatch = index
+                }
+            }
+        }
+        exactBlockLastMatch?.let { return it }
+        firstLaterBlockMatch?.let { return it }
+    }
+    val targetImageUrl = anchor.imageUrl
+    if (!targetImageUrl.isNullOrBlank()) {
+        val imagePageIndex = contentPages.indexOfFirst { page ->
+            page.blocks.any { block ->
+                block is NovelPageContentBlock.Image && block.imageUrl == targetImageUrl
+            }
+        }
+        if (imagePageIndex >= 0) return imagePageIndex
+    }
+    return (anchor.normalizedPageFraction.coerceIn(0f, 1f) * (contentPages.size - 1))
+        .roundToInt()
+        .coerceIn(0, contentPages.lastIndex)
+}
+
+/**
+ * Preserves the reader's existing fine-grained paragraph/offset anchor when pagination reflows
+ * (for instance Portrait -> Landscape), only synthesizing an anchor if none exists yet.
+ * Capturing the start of the new wider page would collapse a mid-page anchor back to page 0's
+ * first paragraph and rewind on rotating back.
+ */
+internal fun resolvePageReaderAnchorAfterReflow(
+    existingAnchor: NovelPageReaderAnchor?,
+    contentPages: List<NovelPageContentPage>,
+    targetPageIndex: Int,
+): NovelPageReaderAnchor {
+    return existingAnchor ?: capturePageReaderAnchor(contentPages, targetPageIndex)
+}
+
+/**
+ * Updates [existingAnchor] only once the reader moves outside the spread slot that currently
+ * contains [existingAnchor], preserving exact intra-page / intra-spread block offsets until the
+ * user turns a page.
+ */
+internal fun resolveNextPageReaderAnchor(
+    existingAnchor: NovelPageReaderAnchor?,
+    contentPages: List<NovelPageContentPage>,
+    settledPageIndex: Int,
+    spreadColumns: Int,
+): NovelPageReaderAnchor? {
+    if (contentPages.isEmpty()) return existingAnchor
+    val safeIndex = settledPageIndex.coerceIn(0, contentPages.lastIndex)
+    if (existingAnchor != null) {
+        val existingPageInCurrentLayout = resolveAnchoredPageReaderPageIndex(existingAnchor, contentPages)
+        val existingSlot = resolveSpreadSlotForPageIndex(existingPageInCurrentLayout, spreadColumns)
+        val currentSlot = resolveSpreadSlotForPageIndex(safeIndex, spreadColumns)
+        if (existingSlot == currentSlot) {
+            return existingAnchor
+        }
+    }
+    return capturePageReaderAnchor(contentPages, safeIndex)
+}
+
+internal data class NovelNativeScrollViewportAnchor(
+    val firstVisibleItemIndex: Int,
+    val withinItemFraction: Float,
+    val viewportWidthPx: Int,
+)
+
+internal fun resolveNativeScrollItemFraction(
+    scrollOffsetPx: Int,
+    itemHeightPx: Int,
+): Float {
+    if (scrollOffsetPx <= 0 || itemHeightPx <= 0) return 0f
+    return (scrollOffsetPx.toFloat() / itemHeightPx.toFloat()).coerceIn(0f, 0.999f)
+}
+
+internal fun resolveAnchoredNativeScrollOffsetPx(
+    withinItemFraction: Float,
+    newItemHeightPx: Int,
+): Int {
+    if (withinItemFraction <= 0f || newItemHeightPx <= 0) return 0
+    return (withinItemFraction.coerceIn(0f, 0.999f) * newItemHeightPx.toFloat())
+        .roundToInt()
+        .coerceIn(0, (newItemHeightPx - 1).coerceAtLeast(0))
 }

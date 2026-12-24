@@ -2,7 +2,6 @@ package tachiyomi.data.source.novel
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import datanovel.Novel_history
-import datanovel.Novel_quotes
 import datanovel.Novels
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
@@ -39,9 +38,6 @@ class NovelStubSourceRepositoryImplTest {
                 genreAdapter = StringListColumnAdapter,
                 update_strategyAdapter = MangaUpdateStrategyColumnAdapter,
                 custom_genreAdapter = StringListColumnAdapter,
-            ),
-            novel_quotesAdapter = Novel_quotes.Adapter(
-                saved_atAdapter = DateColumnAdapter,
             ),
         )
         handler = AndroidNovelDatabaseHandler(

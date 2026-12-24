@@ -86,9 +86,8 @@ class SourcePreferences(
         legacyDefaultValue = false,
     )
 
-    fun migrationHideUnmatched() = migrationHideNotFound()
-
-    fun migrationHideWithoutUpdates() = migrationOnlyNewChapters()
+    // РЕШ-B5: dead aliases migrationHideUnmatched()/migrationHideWithoutUpdates() removed -
+    // zero callers, they only obscured which preference a screen actually reads.
 
     fun migrationDeepSearchMode() = migrationSearchKeywords()
 
@@ -168,6 +167,36 @@ class SourcePreferences(
         Preference.appStateKey("last_novel_catalogue_source"),
         -1,
     )
+    fun lastUsedReelsSource() = preferenceStore.getLong(
+        Preference.appStateKey("last_reels_feed_source"),
+        -1L,
+    )
+    fun lastReelsQuery(sourceId: Long) = preferenceStore.getString(
+        Preference.appStateKey("last_reels_query_$sourceId"),
+        "",
+    )
+    fun lastReelsFilter(sourceId: Long) = preferenceStore.getString(
+        Preference.appStateKey("last_reels_filter_$sourceId"),
+        "",
+    )
+    fun lastReelsPosition(sourceId: Long) = preferenceStore.getInt(
+        Preference.appStateKey("last_reels_position_$sourceId"),
+        0,
+    )
+    fun autoAdvanceReels() = preferenceStore.getBoolean("pref_reels_auto_advance", true)
+    fun reelsCropMode() = preferenceStore.getBoolean("pref_reels_crop_mode", false)
+    fun reelsMuted() = preferenceStore.getBoolean("pref_reels_muted", false)
+    fun reelsHdQuality() = preferenceStore.getBoolean("pref_reels_hd_quality", true)
+
+    // Telegram quality preference (contract v29). Stored per source; Source is the initial
+    // value and the global preference is not a ceiling.
+    fun reelsVideoQuality(sourceId: Long) = preferenceStore.getString(
+        "pref_reels_video_quality_$sourceId",
+        "source",
+    )
+    fun reelsDataSaverMetered() = preferenceStore.getBoolean("pref_reels_data_saver_metered", true)
+    fun reelsPreloadEnabled() = preferenceStore.getBoolean("pref_reels_preload", true)
+    fun reelsPreloadWifiOnly() = preferenceStore.getBoolean("pref_reels_preload_wifi_only", false)
 
     fun animeExtensionUpdatesCount() = preferenceStore.getInt("animeext_updates_count", 0)
     fun mangaExtensionUpdatesCount() = preferenceStore.getInt("ext_updates_count", 0)
@@ -258,22 +287,31 @@ class SourcePreferences(
     fun entrySuggestionsEnabled() = preferenceStore.getBoolean("entry_suggestions_enabled", true)
 
     /**
-     * F3.2 — Suggestion source toggles for NOVEL catalogues.
+     * F3.2 — Suggestion source toggles for the "Similar works" pipeline.
      *
      * Each flag independently controls whether the corresponding source
-     * participates in the "Similar works" pipeline for novels. The defaults
-     * preserve the previous behaviour (everything on); turning a flag off
-     * excludes that source from the candidate set, which is the standard
-     * user-facing escape hatch for noisy recommendations.
+     * participates in recommendation fetching. Turning a flag off excludes
+     * that source from the candidate set — the standard user-facing escape
+     * hatch for noisy recommendations.
+     *
+     * NovelUpdates defaults to OFF: the site has no public API, is
+     * Cloudflare-protected (live 403 on direct requests) and client-side
+     * scraping is a ToS/ban risk. Shikimori covers ranobe similarity via the
+     * official /api/ranobe/:id/similar endpoint instead.
      */
     fun suggestionsUseMangaUpdatesNovel() = preferenceStore.getBoolean(
         "suggestions_use_mangaupdates_novel",
         true,
     )
 
+    fun suggestionsUseShikimori() = preferenceStore.getBoolean(
+        "suggestions_use_shikimori",
+        true,
+    )
+
     fun suggestionsUseNovelUpdates() = preferenceStore.getBoolean(
         "suggestions_use_novelupdates",
-        true,
+        false,
     )
 
     fun suggestionsPopularBackfillEnabled() = preferenceStore.getBoolean(
@@ -284,4 +322,9 @@ class SourcePreferences(
     fun importEpubAddToLibrary() = preferenceStore.getBoolean("pref_epub_import_add_to_library", true)
 
     fun autoCompileLocalEpubBook() = preferenceStore.getBoolean("pref_auto_compile_local_epub_book", false)
+
+    companion object {
+        /** Virtual source id representing the unified multi-plugin shuffle mix feed. */
+        const val REELS_ALL_SOURCES_ID = -2L
+    }
 }

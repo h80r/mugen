@@ -35,6 +35,7 @@ import eu.kanade.presentation.entries.components.AuthRequiredDialog
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.DuplicateEntryDialog
 import eu.kanade.presentation.entries.components.EditMetadataSheet
+import eu.kanade.presentation.entries.components.EntryDeleteProgressDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.entries.components.aurora.AuroraNoteEditorDialog
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
@@ -51,6 +52,7 @@ import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaSourcePreferen
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialog
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialogScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaSearchScreen
+import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourcePagerScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
@@ -58,7 +60,6 @@ import eu.kanade.tachiyomi.ui.entries.manga.track.MangaTrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.entries.suggestions.toDirectEntryScreenOrNull
 import eu.kanade.tachiyomi.ui.entries.suggestions.toGlobalSearchScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
-import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
@@ -69,12 +70,14 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
 import tachiyomi.domain.items.chapter.model.Chapter
+import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -187,7 +190,19 @@ class MangaScreen(
             onGenresSearch = { genres ->
                 scope.launch { performGenresSearch(navigator, genres, screenModel.source!!) }
             },
+            onSourceClick = {
+                openSource(navigator, successState.source, context)
+            },
             onFilterButtonClicked = screenModel::showSettingsDialog,
+            onToggleSort = { screenModel.setSorting(successState.manga.sorting) },
+            onToggleUnreadFilter = {
+                val next = when (successState.manga.unreadFilter) {
+                    TriState.DISABLED -> TriState.ENABLED_IS
+                    TriState.ENABLED_IS -> TriState.ENABLED_NOT
+                    TriState.ENABLED_NOT -> TriState.DISABLED
+                }
+                screenModel.setUnreadFilter(next)
+            },
             showScanlatorSelector = showScanlatorSelector,
             scanlatorChapterCounts = successState.scanlatorChapterCounts,
             selectedScanlator = successState.selectedScanlator,
@@ -219,6 +234,8 @@ class MangaScreen(
             onClickEditInfo = {
                 showEditMetadataSheet = true
             },
+            onDeleteDownloadsClicked = screenModel::deleteAllDownloadedChapters,
+            onDeleteReadChaptersClicked = screenModel::deleteReadDownloadedChapters,
             onMigrateClicked = {
                 navigator.push(MigrateMangaSearchScreen(successState.manga.id))
             }.takeIf { shouldExposeMangaMigrationAction(successState.manga.id) },
@@ -302,7 +319,10 @@ class MangaScreen(
                 MigrateMangaDialog(
                     oldManga = dialog.oldManga,
                     newManga = dialog.newManga,
-                    screenModel = MigrateMangaDialogScreenModel(),
+                    // BRM-1: inline construction was recreated on every successState emission -
+                    // and the migration itself writes this entry's DB row, making the recreation
+                    // (isMigrating reset -> second tap -> parallel migration) near-deterministic.
+                    screenModel = rememberScreenModel { MigrateMangaDialogScreenModel() },
                     onDismissRequest = onDismissRequest,
                     onClickTitle = { navigator.push(MangaScreen(dialog.oldManga.id)) },
                     onPopScreen = { navigator.replace(MangaScreen(dialog.newManga.id)) },
@@ -382,6 +402,20 @@ class MangaScreen(
                         .takeIf { screenModel.isUpdateIntervalEnabled },
                 )
             }
+        }
+
+        successState.deletionProgress?.let { progress ->
+            EntryDeleteProgressDialog(
+                title = stringResource(AYMR.strings.novel_delete_downloaded_title),
+                progressText = stringResource(
+                    AYMR.strings.novel_delete_downloaded_progress,
+                    progress.deleted,
+                    progress.total,
+                ),
+                deleted = progress.deleted,
+                total = progress.total,
+                onHide = screenModel::hideDeletionProgress,
+            )
         }
 
         if (showScanlatorsDialog) {
@@ -498,12 +532,19 @@ class MangaScreen(
 
         when (val previousController = navigator.items[navigator.size - 2]) {
             is HomeScreen -> {
+                // C2: route through HomeScreen - it lands on the library tab hosting manga for
+                // the active theme. The old direct MangaLibraryTab.search sent into a rendezvous
+                // channel with no receiver whenever that legacy tab was not composed (the
+                // RESH-B1 failure mode), dropping the query silently.
                 navigator.pop()
-                MangaLibraryTab.search(query)
+                HomeScreen.searchLibrary(HomeScreen.LibrarySearchMedia.Manga, query)
             }
             is BrowseMangaSourceScreen -> {
+                // RESH-B1: replace with a fresh instance carrying the query (constructor arg,
+                // the novel-screen pattern) - the removed static channel's send() could suspend
+                // with no receiver and raced duplicate collectors.
                 navigator.pop()
-                previousController.search(query)
+                navigator.replace(BrowseMangaSourceScreen(previousController.sourceId, query))
             }
         }
     }
@@ -523,12 +564,15 @@ class MangaScreen(
         } as? BrowseMangaSourceScreen
 
         if (existing != null) {
+            // RESH-B1: pop to the existing browse screen and REPLACE it with a fresh instance
+            // carrying the genre as a constructor arg (its SM applies searchGenre once) -
+            // replaces the static queryEvent channel signal.
             navigator.popUntil { it == existing }
-            existing.searchGenre(genreName)
+            navigator.replace(BrowseMangaSourceScreen(sourceId, null, genreQuery = genreName))
             return
         }
 
-        navigator.push(BrowseMangaSourceScreen(sourceId, genreName))
+        navigator.push(BrowseMangaSourceScreen(sourceId, null, genreQuery = genreName))
     }
 
     private suspend fun performGenresSearch(
@@ -542,14 +586,34 @@ class MangaScreen(
             screen is BrowseMangaSourceScreen && screen.sourceId == sourceId
         } as? BrowseMangaSourceScreen
         if (existing != null) {
+            // RESH-B1: see performGenreSearch - constructor args instead of the static channel.
             navigator.popUntil { it == existing }
-            existing.searchGenres(genres)
+            navigator.replace(BrowseMangaSourceScreen(sourceId, null, genresQuery = genres))
             return
         }
 
-        val newScreen = BrowseMangaSourceScreen(sourceId, null)
-        navigator.push(newScreen)
-        newScreen.searchGenres(genres)
+        navigator.push(BrowseMangaSourceScreen(sourceId, null, genresQuery = genres))
+    }
+
+    private fun openSource(
+        navigator: Navigator,
+        source: MangaSource,
+        context: Context,
+    ) {
+        if (source is StubMangaSource) {
+            context.toast(context.stringResource(MR.strings.source_not_installed, source.name))
+            return
+        }
+        val sourceId = source.id
+        val existing = navigator.items.firstOrNull { screen ->
+            (screen is BrowseMangaSourceScreen && screen.sourceId == sourceId) ||
+                (screen is BrowseMangaSourcePagerScreen && screen.initialSourceId == sourceId)
+        }
+        if (existing != null) {
+            navigator.popUntil { it == existing }
+            return
+        }
+        navigator.push(BrowseMangaSourceScreen(sourceId, null))
     }
 
     /**

@@ -100,6 +100,11 @@ class ReaderPreferences(
         true,
     )
 
+    fun showFinaleCard() = preferenceStore.getBoolean(
+        "show_reader_finale_card",
+        true,
+    )
+
     fun preserveReadingPosition() = preferenceStore.getBoolean(
         "pref_preserve_reading_position",
         false,
@@ -129,7 +134,10 @@ class ReaderPreferences(
 
     fun webtoonDisableZoomOut() = preferenceStore.getBoolean("webtoon_disable_zoom_out", false)
 
-    fun autoScrollEnabled() = preferenceStore.getBoolean("pref_auto_scroll_enabled", false)
+    // УД-17: removed dead autoScrollEnabled() pref ("pref_auto_scroll_enabled", zero consumers):
+    // the manga reader keeps auto-scroll state in memory only (State.autoScrollEnabled), which is
+    // the correct product behavior - resuming auto-scroll across app restarts is not wanted. The
+    // novel-side autoScrollEnabled() is an unrelated constructor lambda, not this pref.
 
     fun autoScrollSpeed() = preferenceStore.getInt("pref_auto_scroll_speed", 50)
 
@@ -149,10 +157,6 @@ class ReaderPreferences(
     fun pageActionButtonColor() = preferenceStore.getInt("reader_page_action_button_color", 0)
 
     fun pageActionLabelColor() = preferenceStore.getInt("reader_page_action_label_color", 0)
-
-    internal fun getLongPageProgressForChapter(chapterId: Long): Long? {
-        return getLongPageProgressForChapter(chapterId, chapterKey = null)
-    }
 
     internal fun getLongPageProgressForChapter(
         chapterId: Long,
@@ -237,6 +241,30 @@ class ReaderPreferences(
 
     fun binarization() = preferenceStore.getInt("pref_binarization", 0)
 
+    fun paperWhitePoint() = preferenceStore.getInt("pref_paper_white_point", 0)
+
+    fun paperGammaContrast() = preferenceStore.getInt("pref_paper_gamma_contrast", 0)
+
+    fun paperBlackPoint() = preferenceStore.getInt("pref_paper_black_point", 0)
+
+    fun webtoonPageGapDp() = preferenceStore.getInt("pref_webtoon_page_gap_dp", -1)
+
+    fun webtoonCompactChapterTransition() = preferenceStore.getBoolean("pref_webtoon_compact_transition", false)
+
+    fun zoomLockEnabled() = preferenceStore.getBoolean("pref_zoom_lock_enabled", false)
+
+    fun guidedPanelMode() = preferenceStore.getBoolean("pref_guided_panel_mode", false)
+
+    fun dualPageSmartGutter() = preferenceStore.getBoolean("pref_dual_page_smart_gutter", true)
+
+    fun hardwareTilesEnabled() = preferenceStore.getBoolean("pref_reader_hardware_tiles", true)
+
+    fun rgb565ForGrayscale() = preferenceStore.getBoolean("pref_reader_rgb565_tiles", false)
+
+    fun pauseShadersOnFling() = preferenceStore.getBoolean("pref_reader_pause_shaders_on_fling", false)
+
+    fun decoderThreadCount() = preferenceStore.getInt("pref_reader_decoder_threads", 0)
+
     fun dualPageSplitWebtoon() = preferenceStore.getBoolean("pref_dual_page_split_webtoon", false)
 
     fun dualPageInvertWebtoon() = preferenceStore.getBoolean("pref_dual_page_invert_webtoon", false)
@@ -276,6 +304,8 @@ class ReaderPreferences(
 
     fun invertedColors() = preferenceStore.getBoolean("pref_inverted_colors", false)
 
+    fun smartInvertColors() = preferenceStore.getBoolean("pref_smart_invert_colors", true)
+
     // endregion
 
     // region Controls
@@ -288,6 +318,20 @@ class ReaderPreferences(
         "reader_volume_keys_inverted",
         false,
     )
+
+    fun volumeKeysAdjustAutoScroll() = preferenceStore.getBoolean(
+        "reader_volume_keys_adjust_auto_scroll",
+        true,
+    )
+
+    fun edgeTapGuardDp() = preferenceStore.getInt("reader_edge_tap_guard_dp", 0)
+
+    fun doubleTapZoomScalePercent() = preferenceStore.getInt(
+        "reader_double_tap_zoom_scale_percent",
+        200,
+    )
+
+    fun chapterChangeHaptics() = preferenceStore.getBoolean("reader_chapter_change_haptics", true)
 
     fun navigationModePager() = preferenceStore.getInt("reader_navigation_mode_pager", 0)
 
@@ -343,6 +387,16 @@ class ReaderPreferences(
     fun navigatorShowTickMarks() = preferenceStore.getBoolean(
         "pref_navigator_show_tick_marks",
         true,
+    )
+
+    fun navigatorScrubPreview() = preferenceStore.getBoolean(
+        "pref_navigator_scrub_preview",
+        true,
+    )
+
+    fun showThinProgressBar() = preferenceStore.getBoolean(
+        "pref_reader_thin_progress_bar",
+        false,
     )
 
     fun bottomBarPosition() = preferenceStore.getEnum(

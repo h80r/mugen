@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime.migration.list
 
+import android.app.Application
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
@@ -22,27 +23,34 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
+import logcat.LogPriority
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import kotlin.coroutines.cancellation.CancellationException
 
 class AnimeMigrationListScreenModel(
     animeIds: Collection<Long>,
     private val sourceIds: Collection<Long>,
-    private val extraSearchQuery: String?,
+    private var extraSearchQuery: String?,
     val sourcePreferences: SourcePreferences = Injekt.get(),
     private val sourceManager: AnimeSourceManager = Injekt.get(),
     private val getAnime: GetAnime = Injekt.get(),
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
     private val migrateAnime: MigrateAnimeUseCase = MigrateAnimeUseCase(),
     private val preferenceStore: PreferenceStore = Injekt.get(),
+    // BMG-12в: the search progress label was a hardcoded English "N sources".
+    private val context: Application = Injekt.get(),
 ) : StateScreenModel<AnimeMigrationListScreenModel.State>(State()) {
 
     val items
@@ -52,10 +60,19 @@ class AnimeMigrationListScreenModel(
         preferenceStore.getInt("migrate_flags_anime", Int.MAX_VALUE)
     }
 
+    // BMG-8/BMG-11: written on main and nulled/read on IO - @Volatile (see the manga SM).
+    @Volatile
     private var migrateJob: Job? = null
+
+    @Volatile
     private var searchJob: Job? = null
+
+    // BMG-5 (F-M2 port): mutated from the IO search loop AND from main (cancelSearch /
+    // useAnimeForMigration) - confined behind the updateItem monitor (manga etalon :60-65).
+    @Volatile
     private var allItems: List<MigratingAnime> = emptyList()
-    private val cancelledSearchIds = mutableSetOf<Long>()
+    private val cancelledSearchIds: MutableSet<Long> =
+        java.util.Collections.synchronizedSet(mutableSetOf())
 
     init {
         screenModelScope.launchIO {
@@ -134,7 +151,8 @@ class AnimeMigrationListScreenModel(
             try {
                 runSearches(searchItems)
             } finally {
-                searchJob = null
+                // BMG-8: only clear our own job reference (see the manga SM comment).
+                if (searchJob === currentCoroutineContext()[Job]) searchJob = null
             }
         }
     }
@@ -147,78 +165,80 @@ class AnimeMigrationListScreenModel(
         val hideNotFound = sourcePreferences.migrationHideNotFound().get()
         val onlyNewEpisodes = sourcePreferences.migrationOnlyNewChapters().get()
 
-        var currentItems = items
         items.forEach { item ->
             if (item.anime.id in cancelledSearchIds) {
-                currentItems = currentItems.map { current ->
-                    if (current.anime.id == item.anime.id) {
+                updateItem(item.anime.id, hideNotFound, onlyNewEpisodes) { current ->
+                    // BMG-5 (F-M2 port): only a still-running search may be reset - an
+                    // unconditional NotFound here used to clobber a manual match chosen through
+                    // useAnimeForMigration before the loop reached this item.
+                    if (current.searchResult == SearchResult.Searching) {
                         current.copy(searchResult = SearchResult.NotFound, searchLabel = null)
                     } else {
                         current
                     }
                 }
-                publishSearchItems(currentItems, hideNotFound, onlyNewEpisodes)
                 return@forEach
             }
 
-            val result = searchSource(
-                anime = item.anime,
-                sources = sources,
-                strategy = strategy,
-                useDeepSearch = useDeepSearch,
-                useAutoMetadata = useAutoMetadata,
-                onProgress = { label ->
-                    currentItems = currentItems.map { current ->
-                        if (current.anime.id == item.anime.id) {
+            val result = runCatching {
+                searchSource(
+                    anime = item.anime,
+                    sources = sources,
+                    strategy = strategy,
+                    useDeepSearch = useDeepSearch,
+                    useAutoMetadata = useAutoMetadata,
+                    onProgress = { label ->
+                        updateItem(item.anime.id, hideNotFound, onlyNewEpisodes) { current ->
                             current.copy(searchLabel = label)
-                        } else {
-                            current
                         }
-                    }
-                    publishSearchItems(currentItems, hideNotFound, onlyNewEpisodes)
-                },
-            )
+                    },
+                )
+            }.onFailure { error ->
+                // BMG-6 (NEW-5 port): rethrow cancellation - swallowing it here turned a
+                // cancelSearch into a burst of bogus NotFound writes.
+                if (error is CancellationException) throw error
+                logcat(LogPriority.ERROR, error) { "Anime migration search failed for anime ${item.anime.id}" }
+            }.getOrNull()
+
             if (item.anime.id in cancelledSearchIds) {
-                currentItems = currentItems.map { current ->
-                    if (current.anime.id == item.anime.id) {
+                updateItem(item.anime.id, hideNotFound, onlyNewEpisodes) { current ->
+                    // BMG-5 (F-M2 port): same guard - a late auto result must not clobber a
+                    // manual match (manga etalon :200-212).
+                    if (current.searchResult == SearchResult.Searching) {
                         current.copy(searchResult = SearchResult.NotFound, searchLabel = null)
                     } else {
                         current
                     }
                 }
-                publishSearchItems(currentItems, hideNotFound, onlyNewEpisodes)
                 return@forEach
             }
 
-            val updatedItem = when (result) {
-                null -> item.copy(searchResult = SearchResult.NotFound, searchLabel = null)
-                else -> item.copy(
-                    searchLabel = null,
-                    searchResult = SearchResult.Success(
-                        anime = result.anime,
-                        source = result.source.name,
-                        episodeCount = result.episodeInfo.episodeCount,
-                        latestEpisode = result.episodeInfo.latestEpisode,
-                    ),
+            val updatedResult = when (result) {
+                null -> SearchResult.NotFound
+                else -> SearchResult.Success(
+                    anime = result.anime,
+                    source = result.source.name,
+                    episodeCount = result.episodeInfo.episodeCount,
+                    latestEpisode = result.episodeInfo.latestEpisode,
                 )
             }
 
-            currentItems = currentItems.map { current ->
-                if (current.anime.id == item.anime.id) updatedItem else current
+            updateItem(item.anime.id, hideNotFound, onlyNewEpisodes) { current ->
+                current.copy(searchResult = updatedResult, searchLabel = null)
             }
-
-            publishSearchItems(currentItems, hideNotFound, onlyNewEpisodes)
         }
     }
 
-    private fun publishSearchItems(
-        items: List<MigratingAnime>,
+    @Synchronized
+    private fun updateItem(
+        animeId: Long,
         hideNotFound: Boolean,
         onlyNewEpisodes: Boolean,
+        transform: (MigratingAnime) -> MigratingAnime,
     ) {
-        allItems = items
+        allItems = allItems.map { if (it.anime.id == animeId) transform(it) else it }
         val visibleItems = visibleAnimeMigrationItems(
-            items = items,
+            items = allItems,
             hideNotFound = hideNotFound,
             onlyNewEpisodes = onlyNewEpisodes,
         ).toImmutableList()
@@ -301,7 +321,7 @@ class AnimeMigrationListScreenModel(
         useDeepSearch: Boolean,
         onProgress: (String?) -> Unit,
     ): AnimeMigrationSearchCandidate? = kotlinx.coroutines.supervisorScope {
-        onProgress("${sources.size} sources")
+        onProgress(context.stringResource(MR.strings.migration_checking_sources_count, sources.size))
         val candidates = sources.mapIndexed { index, source ->
             async {
                 currentCoroutineContext().ensureActive()
@@ -398,7 +418,13 @@ class AnimeMigrationListScreenModel(
         mutableState.update { it.copy(dialog = null) }
     }
 
-    fun onMigrationOptionsUpdated() {
+    fun onMigrationOptionsUpdated(extraQuery: String? = null) {
+        // BMG-7 (M10 port, manga etalon :418-429): the Options sheet hands the cleaned extra
+        // search query here; null (untouched/cleared - the sheet cannot distinguish) keeps the
+        // current query, a non-blank input overrides it.
+        if (extraQuery != null) {
+            extraSearchQuery = extraQuery
+        }
         dismissDialog()
         startSearches(resetResults = true)
     }
@@ -408,9 +434,13 @@ class AnimeMigrationListScreenModel(
             val item = items.find { it.anime.id == animeId } ?: return@launchIO
             val target = (item.searchResult as? SearchResult.Success)?.anime ?: return@launchIO
             val flags = getMigrationFlags(item.anime)
-            migrateAnime.migrateAnime(item.anime, target, replace, flags)
-            markUpdateErrorResolved(item.anime.id, replace)
-            removeAnime(item)
+            runCatching {
+                migrateAnime.migrateAnime(item.anime, target, replace, flags)
+                markUpdateErrorResolved(item.anime.id, replace)
+                removeAnime(item)
+            }.onFailure { error ->
+                logcat(LogPriority.ERROR, error) { "Failed to migrate single anime $animeId" }
+            }
         }
     }
 
@@ -421,43 +451,37 @@ class AnimeMigrationListScreenModel(
             val targetAnime = getAnime.await(target) ?: return@launchIO
             val source = sourceManager.get(targetAnime.source) as? AnimeCatalogueSource ?: return@launchIO
             val episodeInfo = getEpisodeInfo(source, targetAnime)
-            val updatedItems = allItems.map { item ->
-                if (item.anime.id == current) {
-                    item.copy(
-                        searchLabel = null,
-                        searchResult = SearchResult.Success(
-                            anime = targetAnime,
-                            source = source.name,
-                            episodeCount = episodeInfo.episodeCount,
-                            latestEpisode = episodeInfo.latestEpisode,
-                        ),
-                    )
-                } else {
-                    item
-                }
+            // BMG-5 (F-M2 port): through the synchronized updateItem - the manual write used to
+            // race the IO search loop on the plain allItems var (manga etalon :448-468).
+            updateItem(
+                current,
+                sourcePreferences.migrationHideNotFound().get(),
+                sourcePreferences.migrationOnlyNewChapters().get(),
+            ) { item ->
+                item.copy(
+                    searchLabel = null,
+                    searchResult = SearchResult.Success(
+                        anime = targetAnime,
+                        source = source.name,
+                        episodeCount = episodeInfo.episodeCount,
+                        latestEpisode = episodeInfo.latestEpisode,
+                    ),
+                )
             }
-            publishSearchItems(
-                items = updatedItems,
-                hideNotFound = sourcePreferences.migrationHideNotFound().get(),
-                onlyNewEpisodes = sourcePreferences.migrationOnlyNewChapters().get(),
-            )
         }
     }
 
     fun cancelSearch(animeId: Long) {
         cancelledSearchIds += animeId
-        val updatedItems = allItems.map { item ->
-            if (item.anime.id == animeId && item.searchResult == SearchResult.Searching) {
-                item.copy(searchResult = SearchResult.NotFound, searchLabel = null)
+        val hideNotFound = sourcePreferences.migrationHideNotFound().get()
+        val onlyNewEpisodes = sourcePreferences.migrationOnlyNewChapters().get()
+        updateItem(animeId, hideNotFound, onlyNewEpisodes) { current ->
+            if (current.searchResult == SearchResult.Searching) {
+                current.copy(searchResult = SearchResult.NotFound, searchLabel = null)
             } else {
-                item
+                current
             }
         }
-        publishSearchItems(
-            items = updatedItems,
-            hideNotFound = sourcePreferences.migrationHideNotFound().get(),
-            onlyNewEpisodes = sourcePreferences.migrationOnlyNewChapters().get(),
-        )
     }
 
     fun removeAnime(animeId: Long) {
@@ -468,6 +492,9 @@ class AnimeMigrationListScreenModel(
     }
 
     private fun migrateAnimes(replace: Boolean) {
+        // BMG-11: guard against a double-tap starting two parallel batches (see the manga SM).
+        if (state.value.isMigrating) return
+        migrateJob?.cancel()
         migrateJob = screenModelScope.launchIO {
             val items = state.value.items
             val migratedItems = mutableListOf<MigratingAnime>()
@@ -477,9 +504,17 @@ class AnimeMigrationListScreenModel(
                 items.forEachIndexed { index, item ->
                     val target = (item.searchResult as? SearchResult.Success)?.anime ?: return@forEachIndexed
                     val flags = getMigrationFlags(item.anime)
-                    migrateAnime.migrateAnime(item.anime, target, replace, flags)
-                    markUpdateErrorResolved(item.anime.id, replace)
-                    migratedItems += item
+                    runCatching {
+                        migrateAnime.migrateAnime(item.anime, target, replace, flags)
+                        markUpdateErrorResolved(item.anime.id, replace)
+                        migratedItems += item
+                    }.onFailure { error ->
+                        // BMG-6 (NEW-5 port): swallowing CancellationException made cancelMigrate
+                        // a no-op for the loop - every remaining item instantly "failed" and the
+                        // progress bar spun to 100%.
+                        if (error is CancellationException) throw error
+                        logcat(LogPriority.ERROR, error) { "Failed to migrate anime ${item.anime.id}" }
+                    }
                     mutableState.update {
                         it.copy(migrationProgress = ((index + 1).toFloat() / items.size).coerceAtMost(1f))
                     }
@@ -518,10 +553,12 @@ class AnimeMigrationListScreenModel(
         )
     }
 
+    @Synchronized
     private fun removeAnime(item: MigratingAnime) {
         removeMigratedAnime(listOf(item))
     }
 
+    @Synchronized
     private fun removeMigratedAnime(items: Collection<MigratingAnime>) {
         if (items.isEmpty()) return
         val migratedIds = items.mapTo(mutableSetOf()) { it.anime.id }

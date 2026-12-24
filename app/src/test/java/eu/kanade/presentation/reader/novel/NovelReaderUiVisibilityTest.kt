@@ -45,6 +45,7 @@ import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderAppearanceMode
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderBackgroundSource
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderBackgroundTexture
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderTapZoneAction
+import eu.kanade.tachiyomi.ui.reader.novel.tts.NovelTtsPlaybackState
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -97,6 +98,76 @@ class NovelReaderUiVisibilityTest {
     fun `background mode resolves light text on dark backgrounds`() {
         val textColor = resolveReaderTextColorForBackgroundMode(averageLuminance = 0.18f)
         assertTrue(textColor.luminance() > 0.5f)
+    }
+
+    @Test
+    fun `global text color overrides background mode auto color`() {
+        val resolved = resolveEffectiveReaderTextColor(
+            globalTextColor = Color(0xFFFF3333),
+            isBackgroundMode = true,
+            backgroundModeTextColor = Color(0xFF111111),
+            themeModeTextColor = Color(0xFFEDEDED),
+        )
+        assertEquals(Color(0xFFFF3333), resolved)
+    }
+
+    @Test
+    fun `global text color overrides theme mode color`() {
+        val resolved = resolveEffectiveReaderTextColor(
+            globalTextColor = Color(0xFF33FF33),
+            isBackgroundMode = false,
+            backgroundModeTextColor = Color(0xFF111111),
+            themeModeTextColor = Color(0xFFEDEDED),
+        )
+        assertEquals(Color(0xFF33FF33), resolved)
+    }
+
+    @Test
+    fun `without global override background mode keeps luminance color`() {
+        val resolved = resolveEffectiveReaderTextColor(
+            globalTextColor = null,
+            isBackgroundMode = true,
+            backgroundModeTextColor = Color(0xFF111111),
+            themeModeTextColor = Color(0xFFEDEDED),
+        )
+        assertEquals(Color(0xFF111111), resolved)
+    }
+
+    @Test
+    fun `without global override theme mode keeps theme color`() {
+        val resolved = resolveEffectiveReaderTextColor(
+            globalTextColor = null,
+            isBackgroundMode = false,
+            backgroundModeTextColor = Color(0xFF111111),
+            themeModeTextColor = Color(0xFFEDEDED),
+        )
+        assertEquals(Color(0xFFEDEDED), resolved)
+    }
+
+    @Test
+    fun `swatch selection resolves auto for blank value`() {
+        val selection = resolveTextColorSwatchSelection("", novelReaderTextColorPresetHexes)
+        assertEquals(NovelTextColorSwatchKind.AUTO, selection.kind)
+    }
+
+    @Test
+    fun `swatch selection matches preset hex`() {
+        val selection = resolveTextColorSwatchSelection("#FFB74D", novelReaderTextColorPresetHexes)
+        assertEquals(NovelTextColorSwatchKind.PRESET, selection.kind)
+        assertEquals(novelReaderTextColorPresetHexes.indexOf("#FFB74D"), selection.presetIndex)
+    }
+
+    @Test
+    fun `swatch selection matches picker argb output to preset`() {
+        val selection = resolveTextColorSwatchSelection("#FFFFFFFF", novelReaderTextColorPresetHexes)
+        assertEquals(NovelTextColorSwatchKind.PRESET, selection.kind)
+        assertEquals(0, selection.presetIndex)
+    }
+
+    @Test
+    fun `swatch selection falls back to custom for unknown color`() {
+        val selection = resolveTextColorSwatchSelection("#123456", novelReaderTextColorPresetHexes)
+        assertEquals(NovelTextColorSwatchKind.CUSTOM, selection.kind)
     }
 
     @Test
@@ -844,6 +915,41 @@ class NovelReaderUiVisibilityTest {
     }
 
     @Test
+    fun `keep screen on honors the tts playback setting only while playing`() {
+        // The dedicated TTS setting holds the screen while speech is actually playing...
+        assertTrue(
+            resolveReaderKeepScreenOn(
+                keepScreenOn = false,
+                ttsKeepScreenOnDuringPlayback = true,
+                ttsPlaybackState = NovelTtsPlaybackState.PLAYING,
+            ),
+        )
+        // ...but not while paused (the user is not watching), and not when disabled.
+        assertFalse(
+            resolveReaderKeepScreenOn(
+                keepScreenOn = false,
+                ttsKeepScreenOnDuringPlayback = true,
+                ttsPlaybackState = NovelTtsPlaybackState.PAUSED,
+            ),
+        )
+        assertFalse(
+            resolveReaderKeepScreenOn(
+                keepScreenOn = false,
+                ttsKeepScreenOnDuringPlayback = false,
+                ttsPlaybackState = NovelTtsPlaybackState.PLAYING,
+            ),
+        )
+        // The reader-level setting keeps working independently of TTS.
+        assertTrue(
+            resolveReaderKeepScreenOn(
+                keepScreenOn = true,
+                ttsKeepScreenOnDuringPlayback = false,
+                ttsPlaybackState = NovelTtsPlaybackState.IDLE,
+            ),
+        )
+    }
+
+    @Test
     fun `chapter handoff should not restore system bars on dispose`() {
         assertFalse(shouldRestoreSystemBarsOnDispose(isInternalChapterReplace = true))
         assertTrue(shouldRestoreSystemBarsOnDispose(isInternalChapterReplace = false))
@@ -967,8 +1073,8 @@ class NovelReaderUiVisibilityTest {
             PlainPageReaderTextBlock(sourceBlockIndex = 1, text = "0123456789"),
         )
         val page = listOf(
-            PlainPageSlice(blockIndex = 0, range = TextPageRange(start = 1, endExclusive = 4)),
-            PlainPageSlice(blockIndex = 1, range = TextPageRange(start = 2, endExclusive = 7)),
+            PlainPageSlice.Text(blockIndex = 0, range = TextPageRange(start = 1, endExclusive = 4)),
+            PlainPageSlice.Text(blockIndex = 1, range = TextPageRange(start = 2, endExclusive = 7)),
         )
 
         assertTrue(plainPageReaderCharacterCount(page, blocks) == 8)
@@ -1058,6 +1164,7 @@ class NovelReaderUiVisibilityTest {
         }
 
         val pages = paginateTextIntoPages(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             text = text,
             widthPx = 720,
             heightPx = 480,
@@ -1110,31 +1217,35 @@ class NovelReaderUiVisibilityTest {
     fun `paged plain renderer uses exact paragraph spacing when packing pages`() {
         val textBlocks = listOf("First paragraph", "Second paragraph")
 
+        // heightPx = 100 carries a spare line: the paginator reserves one body line for
+        // measure/render parity, so the test budget must be one line taller.
         val compactPages = paginatePlainPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             textBlocks = textBlocks.asPlainPageReaderBlocks(),
             paragraphSpacingPx = 0,
             widthPx = 600,
-            heightPx = 76,
+            heightPx = 100,
             textSizePx = 20f,
             lineHeightMultiplier = 1.2f,
             typeface = null,
             textAlign = ReaderTextAlign.LEFT,
         ).map { page ->
-            page.joinToString("\n") { slice ->
+            page.filterIsInstance<PlainPageSlice.Text>().joinToString("\n") { slice ->
                 textBlocks[slice.blockIndex].substring(slice.range.start, slice.range.endExclusive)
             }
         }
         val spacedPages = paginatePlainPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             textBlocks = textBlocks.asPlainPageReaderBlocks(),
             paragraphSpacingPx = 64,
             widthPx = 600,
-            heightPx = 76,
+            heightPx = 100,
             textSizePx = 20f,
             lineHeightMultiplier = 1.2f,
             typeface = null,
             textAlign = ReaderTextAlign.LEFT,
         ).map { page ->
-            page.joinToString("\n") { slice ->
+            page.filterIsInstance<PlainPageSlice.Text>().joinToString("\n") { slice ->
                 textBlocks[slice.blockIndex].substring(slice.range.start, slice.range.endExclusive)
             }
         }
@@ -1160,6 +1271,7 @@ class NovelReaderUiVisibilityTest {
             paragraphSpacingDp = 32,
         ) { blocks, paragraphSpacingPx ->
             paginatePlainPageBlocks(
+                measurement = ReaderTextMeasurement.APPROXIMATE,
                 textBlocks = blocks.asPlainPageReaderBlocks(),
                 paragraphSpacingPx = paragraphSpacingPx,
                 widthPx = 260,
@@ -1169,7 +1281,7 @@ class NovelReaderUiVisibilityTest {
                 typeface = null,
                 textAlign = ReaderTextAlign.LEFT,
             ).map { page ->
-                page.joinToString("\n") { slice ->
+                page.filterIsInstance<PlainPageSlice.Text>().joinToString("\n") { slice ->
                     blocks[slice.blockIndex].substring(slice.range.start, slice.range.endExclusive)
                 }
             }
@@ -1178,6 +1290,7 @@ class NovelReaderUiVisibilityTest {
         assertTrue(pages.size > 1)
         val renderBlocks = buildPlainPageRenderBlocks(
             page = paginatePlainPageBlocks(
+                measurement = ReaderTextMeasurement.APPROXIMATE,
                 textBlocks = listOf("Long paragraph ".repeat(40).trim()).asPlainPageReaderBlocks(),
                 paragraphSpacingPx = 32,
                 widthPx = 260,
@@ -1205,6 +1318,7 @@ class NovelReaderUiVisibilityTest {
         )
 
         val pages = paginatePlainPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             textBlocks = textBlocks.asPlainPageReaderBlocks(),
             paragraphSpacingPx = 32,
             widthPx = 260,
@@ -1219,7 +1333,7 @@ class NovelReaderUiVisibilityTest {
         assertTrue(pages.size > 1)
         assertTrue(pages.first().any { it.blockIndex == 1 })
         assertTrue(pages.drop(1).first().first().blockIndex == 1)
-        assertTrue(pages.drop(1).first().first().range.start > 0)
+        assertTrue((pages.drop(1).first().first() as PlainPageSlice.Text).range.start > 0)
         assertPlainPageSliceCoverage(textBlocks = textBlocks, pages = pages)
 
         val continuationBlocks = buildPlainPageRenderBlocks(
@@ -1247,11 +1361,14 @@ class NovelReaderUiVisibilityTest {
             buildRichPageReaderBlockText(block = block)
         }
 
+        // heightPx = 100 carries a spare line: the paginator reserves one body line for
+        // measure/render parity, so the test budget must be one line taller.
         val compactPages = paginateRichPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             blockTexts = blockTexts,
             paragraphSpacingPx = 0,
             widthPx = 600,
-            heightPx = 76,
+            heightPx = 100,
             textSizePx = 20f,
             lineHeightMultiplier = 1.2f,
             typeface = null,
@@ -1269,10 +1386,11 @@ class NovelReaderUiVisibilityTest {
             }
         }
         val spacedPages = paginateRichPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             blockTexts = blockTexts,
             paragraphSpacingPx = 64,
             widthPx = 600,
-            heightPx = 76,
+            heightPx = 100,
             textSizePx = 20f,
             lineHeightMultiplier = 1.2f,
             typeface = null,
@@ -1306,6 +1424,7 @@ class NovelReaderUiVisibilityTest {
             ),
         )
         val pages = paginateRichPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             blockTexts = blockTexts,
             paragraphSpacingPx = 32,
             widthPx = 260,
@@ -1331,6 +1450,7 @@ class NovelReaderUiVisibilityTest {
         assertFalse(pages.drop(1).first().text.startsWith("\n"))
         val renderBlocks = buildRichPageRenderBlocks(
             page = paginateRichPageBlocks(
+                measurement = ReaderTextMeasurement.APPROXIMATE,
                 blockTexts = blockTexts,
                 paragraphSpacingPx = 32,
                 widthPx = 260,
@@ -1363,6 +1483,7 @@ class NovelReaderUiVisibilityTest {
         )
 
         val pages = paginateRichPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             blockTexts = blockTexts,
             paragraphSpacingPx = 32,
             widthPx = 260,
@@ -1396,11 +1517,15 @@ class NovelReaderUiVisibilityTest {
             "First line\nSecond line",
         )
 
+        // heightPx = 80 carries a spare line (24px) for the paginator's measure-parity reserve,
+        // leaving 56px: Intro (29px) leaves 27px (22px after next glyphPad < 24px line height), so
+        // the two-line block stays intact on page 2.
         val pages = paginatePlainPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             textBlocks = textBlocks.asPlainPageReaderBlocks(),
             paragraphSpacingPx = 0,
             widthPx = 600,
-            heightPx = 60,
+            heightPx = 80,
             textSizePx = 20f,
             lineHeightMultiplier = 1.2f,
             typeface = null,
@@ -1428,11 +1553,15 @@ class NovelReaderUiVisibilityTest {
             ),
         )
 
+        // heightPx = 80 carries a spare line (24px) for the paginator's measure-parity reserve,
+        // leaving 56px: Intro (29px) leaves 27px (22px after next glyphPad < 24px line height), so
+        // the two-line block stays intact on page 2.
         val pages = paginateRichPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             blockTexts = blockTexts,
             paragraphSpacingPx = 0,
             widthPx = 600,
-            heightPx = 60,
+            heightPx = 80,
             textSizePx = 20f,
             lineHeightMultiplier = 1.2f,
             typeface = null,
@@ -1448,10 +1577,11 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `plain paged page assembly preserves paragraph boundaries`() {
         val page = paginatePlainPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             textBlocks = listOf("First paragraph", "Second paragraph").asPlainPageReaderBlocks(),
             paragraphSpacingPx = 12,
             widthPx = 600,
-            heightPx = 76,
+            heightPx = 100,
             textSizePx = 20f,
             lineHeightMultiplier = 1.2f,
             typeface = null,
@@ -1465,6 +1595,9 @@ class NovelReaderUiVisibilityTest {
         )
 
         assertEquals(listOf("First paragraph", "Second paragraph"), renderBlocks.map { it.text })
+        // Page budget 100px -> safe height 76 after the paginator's one-line measure-parity
+        // reserve; used 70px (2 lines of 24 + glyph pads 2*5 + spacing 12) -> leftover 6px is
+        // retained by safetyBufferPx = 6 to prevent Compose clipping on the last line.
         assertEquals(listOf(0, 12), renderBlocks.map { it.spacingBeforePx })
         assertEquals(listOf(2f, 2f), renderBlocks.map { it.firstLineIndentEm })
     }
@@ -1473,11 +1606,11 @@ class NovelReaderUiVisibilityTest {
     fun `plain paged page assembly marks chapter title block`() {
         val renderBlocks = buildPlainPageRenderBlocks(
             page = listOf(
-                PlainPageSlice(
+                PlainPageSlice.Text(
                     blockIndex = 0,
                     range = TextPageRange(start = 0, endExclusive = "Chapter 12".length),
                 ),
-                PlainPageSlice(
+                PlainPageSlice.Text(
                     blockIndex = 1,
                     range = TextPageRange(start = 0, endExclusive = "First paragraph".length),
                 ),
@@ -1535,6 +1668,7 @@ class NovelReaderUiVisibilityTest {
     fun `paragraph indent makes pagination more conservative`() {
         val textBlocks = listOf("The quick brown fox jumps over the lazy dog ".repeat(3).trim())
         val compactPages = paginatePlainPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             textBlocks = textBlocks.asPlainPageReaderBlocks(),
             paragraphSpacingPx = 0,
             widthPx = 220,
@@ -1546,6 +1680,7 @@ class NovelReaderUiVisibilityTest {
             forceParagraphIndent = false,
         )
         val indentedPages = paginatePlainPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             textBlocks = textBlocks.asPlainPageReaderBlocks(),
             paragraphSpacingPx = 0,
             widthPx = 220,
@@ -1580,10 +1715,11 @@ class NovelReaderUiVisibilityTest {
         )
         val renderBlocks = buildRichPageRenderBlocks(
             page = paginateRichPageBlocks(
+                measurement = ReaderTextMeasurement.APPROXIMATE,
                 blockTexts = blockTexts,
                 paragraphSpacingPx = 12,
                 widthPx = 600,
-                heightPx = 76,
+                heightPx = 100,
                 textSizePx = 20f,
                 lineHeightMultiplier = 1.2f,
                 typeface = null,
@@ -1594,6 +1730,9 @@ class NovelReaderUiVisibilityTest {
         )
 
         assertEquals(listOf("Alpha link", "Second paragraph"), renderBlocks.map { it.text.text })
+        // Page budget 100px -> safe height 76 after the paginator's one-line measure-parity
+        // reserve; used 70px (2 lines of 24 + glyph pads 2*5 + spacing 12) -> leftover 6px is
+        // retained by safetyBufferPx = 6 to prevent Compose clipping on the last line.
         assertEquals(listOf(0, 12), renderBlocks.map { it.spacingBeforePx })
         assertTrue(
             renderBlocks.first().text.getStringAnnotations(
@@ -1648,13 +1787,13 @@ class NovelReaderUiVisibilityTest {
             useRichPageReader = false,
             plainPages = listOf(
                 listOf(
-                    PlainPageSlice(
+                    PlainPageSlice.Text(
                         blockIndex = 0,
                         range = TextPageRange(start = 0, endExclusive = "Chapter 12".length),
                     ),
                 ),
                 listOf(
-                    PlainPageSlice(
+                    PlainPageSlice.Text(
                         blockIndex = 1,
                         range = TextPageRange(start = 0, endExclusive = "First paragraph".length),
                     ),
@@ -1675,6 +1814,57 @@ class NovelReaderUiVisibilityTest {
         assertTrue(firstBlock.isChapterTitle)
         assertEquals("First paragraph", secondBlock.text)
         assertEquals(2f, secondBlock.firstLineIndentEm)
+    }
+
+    @Test
+    fun `plain page reader keeps illustrations between text pages`() {
+        // The image keeps its original position in the chapter block stream: index 1 sits between
+        // the two text blocks, like an epub chapter parsed into text / image / text.
+        val textBlocks = listOf(
+            PlainPageReaderTextBlock(sourceBlockIndex = 0, text = "First paragraph"),
+            PlainPageReaderTextBlock(sourceBlockIndex = 2, text = "Second paragraph"),
+        )
+        val imageBlocks = listOf(
+            PlainPageImageBlock(
+                sourceBlockIndex = 1,
+                imageUrl = "file:///book/images/a.jpg",
+                contentDescription = "art",
+            ),
+        )
+
+        val pages = paginatePlainPageBlocksWithImages(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
+            textBlocks = textBlocks,
+            imageBlocks = imageBlocks,
+            paragraphSpacingPx = 12,
+            widthPx = 600,
+            heightPx = 400,
+            textSizePx = 20f,
+            lineHeightMultiplier = 1.2f,
+            typeface = null,
+            textAlign = ReaderTextAlign.LEFT,
+        )
+
+        val flat = pages.flatten()
+        val imagePosition = flat.indexOfFirst { it is PlainPageSlice.Image }
+        assertTrue(imagePosition >= 0)
+        val imageSlice = flat[imagePosition] as PlainPageSlice.Image
+        assertEquals("file:///book/images/a.jpg", imageSlice.imageUrl)
+        assertEquals("art", imageSlice.contentDescription)
+        // The illustration stays between its surrounding paragraphs in reading order.
+        assertTrue(imagePosition > flat.indexOfLast { it is PlainPageSlice.Text && it.blockIndex == 0 })
+        assertTrue(imagePosition < flat.indexOfFirst { it is PlainPageSlice.Text && it.blockIndex == 2 })
+
+        val contentPages = normalizePageReaderContentPages(
+            useRichPageReader = false,
+            plainPages = pages,
+            richPages = emptyList(),
+            plainTextBlocks = textBlocks,
+            richBlockTexts = emptyList(),
+            paragraphSpacingPx = 12,
+            forceParagraphIndent = false,
+        )
+        assertTrue(contentPages.any { page -> page.blocks.any { it is NovelPageContentBlock.Image } })
     }
 
     @Test
@@ -1749,6 +1939,7 @@ class NovelReaderUiVisibilityTest {
         )
 
         val pagination = paginateMixedRichPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             richBlocks = listOf(IndexedValue(0, heading), IndexedValue(1, image)),
             paragraphSpacingPx = 12,
             widthPx = 360,
@@ -1855,7 +2046,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `vertical swipe up near chapter end opens next chapter`() {
         val result = resolveVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 40f,
@@ -1876,7 +2066,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `vertical swipe down near chapter start opens previous chapter`() {
         val result = resolveVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 20f,
@@ -1897,7 +2086,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `horizontal dominant swipe does not trigger vertical chapter switch`() {
         val result = resolveVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 320f,
@@ -1918,7 +2106,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `webview vertical swipe up near chapter end opens next chapter`() {
         val result = resolveWebViewVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 8f,
@@ -1939,7 +2126,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `webview vertical swipe requires minimum distance`() {
         val result = resolveWebViewVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 2f,
@@ -1960,7 +2146,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `webview vertical swipe ignores horizontal dominant gesture`() {
         val result = resolveWebViewVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 220f,
@@ -1981,7 +2166,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `vertical swipe requires deliberate hold duration`() {
         val result = resolveVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = false,
             deltaX = 4f,
@@ -2002,7 +2186,6 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `webview vertical swipe requires starting near chapter boundary`() {
         val result = resolveWebViewVerticalChapterSwipeAction(
-            swipeGesturesEnabled = true,
             swipeToNextChapter = true,
             swipeToPrevChapter = false,
             deltaX = 2f,
@@ -2021,9 +2204,8 @@ class NovelReaderUiVisibilityTest {
     }
 
     @Test
-    fun `vertical chapter swipe ignores gestures when master switch is off`() {
+    fun `vertical chapter swipe works without the horizontal master switch`() {
         val result = resolveVerticalChapterSwipeAction(
-            swipeGesturesEnabled = false,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 8f,
@@ -2038,13 +2220,12 @@ class NovelReaderUiVisibilityTest {
             isNearChapterStart = false,
         )
 
-        assertTrue(result == VerticalChapterSwipeAction.NONE)
+        assertTrue(result == VerticalChapterSwipeAction.NEXT)
     }
 
     @Test
-    fun `webview vertical chapter swipe ignores gestures when master switch is off`() {
+    fun `webview vertical chapter swipe works without the horizontal master switch`() {
         val result = resolveWebViewVerticalChapterSwipeAction(
-            swipeGesturesEnabled = false,
             swipeToNextChapter = true,
             swipeToPrevChapter = true,
             deltaX = 8f,
@@ -2059,7 +2240,7 @@ class NovelReaderUiVisibilityTest {
             isNearChapterStart = false,
         )
 
-        assertTrue(result == VerticalChapterSwipeAction.NONE)
+        assertTrue(result == VerticalChapterSwipeAction.NEXT)
     }
 
     @Test
@@ -2309,7 +2490,7 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `book flip edge taps map speed presets to animation durations`() {
         assertEquals(
-            500,
+            320,
             resolveBookFlipEdgeTapAnimationDurationMillis(
                 transitionStyle = NovelPageTransitionStyle.BOOK_FLIP,
                 animationSpeed = NovelBookFlipAnimationSpeed.FAST,
@@ -2317,7 +2498,7 @@ class NovelReaderUiVisibilityTest {
             ),
         )
         assertEquals(
-            1000,
+            520,
             resolveBookFlipEdgeTapAnimationDurationMillis(
                 transitionStyle = NovelPageTransitionStyle.BOOK_FLIP,
                 animationSpeed = NovelBookFlipAnimationSpeed.NORMAL,
@@ -2325,7 +2506,7 @@ class NovelReaderUiVisibilityTest {
             ),
         )
         assertEquals(
-            1500,
+            780,
             resolveBookFlipEdgeTapAnimationDurationMillis(
                 transitionStyle = NovelPageTransitionStyle.BOOK_FLIP,
                 animationSpeed = NovelBookFlipAnimationSpeed.SLOW,
@@ -2414,21 +2595,21 @@ class NovelReaderUiVisibilityTest {
     @Test
     fun `book flip page advances map speed presets to animation durations`() {
         assertEquals(
-            500,
+            320,
             resolveBookFlipPageAnimationDurationMillis(
                 transitionStyle = NovelPageTransitionStyle.BOOK_FLIP,
                 animationSpeed = NovelBookFlipAnimationSpeed.FAST,
             ),
         )
         assertEquals(
-            1000,
+            520,
             resolveBookFlipPageAnimationDurationMillis(
                 transitionStyle = NovelPageTransitionStyle.BOOK_FLIP,
                 animationSpeed = NovelBookFlipAnimationSpeed.NORMAL,
             ),
         )
         assertEquals(
-            1500,
+            780,
             resolveBookFlipPageAnimationDurationMillis(
                 transitionStyle = NovelPageTransitionStyle.BOOK_FLIP,
                 animationSpeed = NovelBookFlipAnimationSpeed.SLOW,
@@ -2671,18 +2852,40 @@ class NovelReaderUiVisibilityTest {
     }
 
     @Test
-    fun `native scroll still shows atmosphere background for book flip style`() {
+    fun `book flip keeps viewport backfill when a moving page leaves an edge uncovered`() {
         assertTrue(
             shouldShowNovelAtmosphereBackground(
                 usePageReader = false,
                 activePageTransitionStyle = NovelPageTransitionStyle.BOOK_FLIP,
             ),
         )
-        assertFalse(
+        assertTrue(
             shouldShowNovelAtmosphereBackground(
                 usePageReader = true,
                 activePageTransitionStyle = NovelPageTransitionStyle.BOOK_FLIP,
             ),
+        )
+    }
+
+    @Test
+    fun `page disposal reports only a settled acknowledged layout epoch`() {
+        assertTrue(
+            shouldReportPageReaderProgressOnDispose(
+                hasCompletedInitialLayout = true,
+                isInitialPositionRestored = true,
+                isPagedReflowPending = false,
+                requestedPage = -1,
+                totalItems = 5,
+            ),
+        )
+        assertFalse(
+            shouldReportPageReaderProgressOnDispose(true, true, true, -1, 5),
+        )
+        assertFalse(
+            shouldReportPageReaderProgressOnDispose(true, true, false, 2, 5),
+        )
+        assertFalse(
+            shouldReportPageReaderProgressOnDispose(true, false, false, -1, 5),
         )
     }
 
@@ -3081,6 +3284,28 @@ class NovelReaderUiVisibilityTest {
         )
 
         assertEquals(0.6f, seekbarValue, 0.0001f)
+    }
+
+    @Test
+    fun `vertical seekbar tap progress maps the active track and rejects outside coordinates`() {
+        assertEquals(
+            0.5f,
+            resolveVerticalSeekbarTapProgress(yPx = 50f, trackHeightPx = 100f)!!,
+            0.0001f,
+        )
+        assertEquals(
+            0f,
+            resolveVerticalSeekbarTapProgress(yPx = 0f, trackHeightPx = 100f)!!,
+            0.0001f,
+        )
+        assertEquals(
+            1f,
+            resolveVerticalSeekbarTapProgress(yPx = 100f, trackHeightPx = 100f)!!,
+            0.0001f,
+        )
+        assertNull(resolveVerticalSeekbarTapProgress(yPx = -1f, trackHeightPx = 100f))
+        assertNull(resolveVerticalSeekbarTapProgress(yPx = 101f, trackHeightPx = 100f))
+        assertNull(resolveVerticalSeekbarTapProgress(yPx = 0f, trackHeightPx = 0f))
     }
 
     @Test
@@ -3854,6 +4079,49 @@ class NovelReaderUiVisibilityTest {
     }
 
     @Test
+    fun `page turn built-in edge tap fallback is disabled when custom tap zones are enabled`() {
+        assertFalse(
+            resolvePageTurnBuiltInTapNavigationEnabled(
+                customTapZonesEnabled = true,
+                tapToScrollEnabled = true,
+                canMoveInDirection = true,
+            ),
+        )
+        assertFalse(
+            resolvePageTurnBuiltInTapNavigationEnabled(
+                customTapZonesEnabled = true,
+                tapToScrollEnabled = false,
+                canMoveInDirection = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `page turn built-in edge tap fallback follows tap to scroll and direction availability`() {
+        assertTrue(
+            resolvePageTurnBuiltInTapNavigationEnabled(
+                customTapZonesEnabled = false,
+                tapToScrollEnabled = true,
+                canMoveInDirection = true,
+            ),
+        )
+        assertFalse(
+            resolvePageTurnBuiltInTapNavigationEnabled(
+                customTapZonesEnabled = false,
+                tapToScrollEnabled = false,
+                canMoveInDirection = true,
+            ),
+        )
+        assertFalse(
+            resolvePageTurnBuiltInTapNavigationEnabled(
+                customTapZonesEnabled = false,
+                tapToScrollEnabled = true,
+                canMoveInDirection = false,
+            ),
+        )
+    }
+
+    @Test
     fun `page turn configured tap action moves backward from zone action on inner page`() {
         assertEquals(
             PageTurnCustomTapAction.MOVE_PREVIOUS_PAGE,
@@ -4273,27 +4541,15 @@ class NovelReaderUiVisibilityTest {
     }
 
     @Test
-    fun `chapter swipe controls are disabled while page mode is active`() {
-        assertFalse(
-            areChapterSwipeControlsEnabled(
-                swipeGesturesEnabled = true,
-                pageReaderEnabled = true,
-            ),
-        )
-    }
-
-    @Test
-    fun `chapter swipe controls require swipe gestures and scroll mode`() {
+    fun `chapter swipe controls are enabled only in scroll mode`() {
         assertTrue(
             areChapterSwipeControlsEnabled(
-                swipeGesturesEnabled = true,
                 pageReaderEnabled = false,
             ),
         )
         assertFalse(
             areChapterSwipeControlsEnabled(
-                swipeGesturesEnabled = false,
-                pageReaderEnabled = false,
+                pageReaderEnabled = true,
             ),
         )
     }
@@ -4389,6 +4645,36 @@ class NovelReaderUiVisibilityTest {
     }
 
     @Test
+    fun `rich pagination text align matches the native block align`() {
+        assertEquals(
+            ReaderTextAlign.CENTER,
+            resolveNativeReaderTextAlign(
+                globalTextAlign = ReaderTextAlign.JUSTIFY,
+                preserveSourceTextAlignInNative = true,
+                sourceTextAlign = NovelRichBlockTextAlign.CENTER,
+            ),
+        )
+        assertEquals(
+            ReaderTextAlign.RIGHT,
+            resolveNativeReaderTextAlign(
+                globalTextAlign = ReaderTextAlign.SOURCE,
+                preserveSourceTextAlignInNative = true,
+                sourceTextAlign = NovelRichBlockTextAlign.RIGHT,
+            ),
+        )
+        // SOURCE without a block alignment falls back to the same deterministic LEFT the
+        // paginator uses, so measurement and rendering cannot disagree.
+        assertEquals(
+            ReaderTextAlign.LEFT,
+            resolveNativeReaderTextAlign(
+                globalTextAlign = ReaderTextAlign.SOURCE,
+                preserveSourceTextAlignInNative = true,
+                sourceTextAlign = null,
+            ),
+        )
+    }
+
+    @Test
     fun `page reader render align follows global alignment with source fallback`() {
         assertTrue(
             resolvePageReaderRenderTextAlign(
@@ -4412,8 +4698,7 @@ class NovelReaderUiVisibilityTest {
         assertEquals(
             8,
             resolveInitialPageReaderPage(
-                savedPageReaderProgress = PageReaderProgress(index = 4, totalItems = 5),
-                legacyLastSavedIndex = 0,
+                savedRawProgress = encodePageReaderProgress(index = 4, totalItems = 5),
                 pageCount = 9,
             ),
         )
@@ -4424,8 +4709,7 @@ class NovelReaderUiVisibilityTest {
         assertEquals(
             2,
             resolveInitialPageReaderPage(
-                savedPageReaderProgress = PageReaderProgress(index = 9, totalItems = 10),
-                legacyLastSavedIndex = 0,
+                savedRawProgress = encodePageReaderProgress(index = 9, totalItems = 10),
                 pageCount = 3,
             ),
         )
@@ -4436,8 +4720,7 @@ class NovelReaderUiVisibilityTest {
         assertEquals(
             6,
             resolveInitialPageReaderPage(
-                savedPageReaderProgress = PageReaderProgress(index = 0, totalItems = 1),
-                legacyLastSavedIndex = 0,
+                savedRawProgress = encodePageReaderProgress(index = 0, totalItems = 1),
                 pageCount = 7,
                 chapterHandoffTarget = NovelReaderPageReaderHandoffTarget.END,
             ),
@@ -4449,10 +4732,70 @@ class NovelReaderUiVisibilityTest {
         assertEquals(
             0,
             resolveInitialPageReaderPage(
-                savedPageReaderProgress = PageReaderProgress(index = 5, totalItems = 6),
-                legacyLastSavedIndex = 5,
+                savedRawProgress = encodePageReaderProgress(index = 5, totalItems = 6),
                 pageCount = 7,
                 chapterHandoffTarget = NovelReaderPageReaderHandoffTarget.START,
+            ),
+        )
+    }
+
+    @Test
+    fun `native scroll progress restores proportionally when reopening in page reader`() {
+        // Saved at block 120 of 300 (~40%) in native scroll; the page reader paginated the same
+        // chapter into 30 pages, so the restore must land at ~40% of the page range - never by
+        // clamping the foreign-scale block index onto the last page (which also falsely trips the
+        // 95% read threshold on the first progress report).
+        assertEquals(
+            12,
+            resolveInitialPageReaderPage(
+                savedRawProgress = encodeNativeScrollProgress(index = 120, offsetPx = 0, totalItems = 300),
+                pageCount = 30,
+            ),
+        )
+    }
+
+    @Test
+    fun `legacy no-total native scroll progress restarts page reader from the beginning`() {
+        // Without totalItems the native scale is unrecoverable; restarting at page 0 is safe,
+        // jumping to a clamped foreign-scale position is not.
+        assertEquals(
+            0,
+            resolveInitialPageReaderPage(
+                savedRawProgress = encodeNativeScrollProgress(index = 120, offsetPx = 0),
+                pageCount = 30,
+            ),
+        )
+    }
+
+    @Test
+    fun `web scroll percent restores proportionally when reopening in page reader`() {
+        assertEquals(
+            12,
+            resolveInitialPageReaderPage(
+                savedRawProgress = encodeWebScrollProgressPercent(40),
+                pageCount = 30,
+            ),
+        )
+    }
+
+    @Test
+    fun `pre-codec legacy page index is still restored as a page index`() {
+        assertEquals(
+            5,
+            resolveInitialPageReaderPage(
+                savedRawProgress = 5L,
+                pageCount = 30,
+            ),
+        )
+    }
+
+    @Test
+    fun `fresh chapter without saved progress opens the first page`() {
+        assertEquals(
+            0,
+            resolveInitialPageReaderPage(
+                savedRawProgress = 0L,
+                pageCount = 30,
             ),
         )
     }
@@ -4517,6 +4860,39 @@ class NovelReaderUiVisibilityTest {
         assertTrue(css.contains("--an-reader-first-line-indent: 2em;"))
         assertTrue(css.contains("text-align: var(--an-reader-align) !important;"))
         assertTrue(css.contains("text-indent: var(--an-reader-first-line-indent) !important;"))
+    }
+
+    @Test
+    fun `webview css paragraph spacing uses the raw dp-scale setting and clamps overshoot`() {
+        fun cssWithSpacing(spacing: Int): String = buildWebReaderCssText(
+            fontFaceCss = "",
+            paddingTop = 0,
+            paddingBottom = 0,
+            paddingHorizontal = 16,
+            fontSizePx = 16,
+            lineHeightMultiplier = 1.6f,
+            paragraphSpacingPx = spacing,
+            textAlignCss = null,
+            firstLineIndentCss = null,
+            textColorHex = "#111111",
+            backgroundHex = "#FFFFFF",
+            appearanceMode = NovelReaderAppearanceMode.THEME,
+            backgroundTexture = NovelReaderBackgroundTexture.PAPER_GRAIN,
+            oledEdgeGradient = false,
+            backgroundImageUrl = null,
+            fontFamilyName = null,
+            customCss = "",
+            textShadowCss = null,
+            forceBoldText = false,
+            forceItalicText = false,
+        )
+
+        // Call sites pass the raw dp-scale setting (CSS px == dp under the WebView viewport).
+        // A density-multiplied physical px value (e.g. 12dp at 2.75x = 33) hits the 0..32 clamp
+        // and diverges from the raw value other paths re-apply - the old spacing jump.
+        assertTrue(cssWithSpacing(12).contains("--an-reader-paragraph-spacing: 12px;"))
+        assertTrue(cssWithSpacing(12).contains("margin-bottom: 12px !important;"))
+        assertTrue(cssWithSpacing(33).contains("--an-reader-paragraph-spacing: 32px;"))
     }
 
     @Test
@@ -5060,6 +5436,7 @@ class NovelReaderUiVisibilityTest {
                     ),
                 ),
             ),
+            preserveSourceColors = true,
         )
 
         val span = annotated.spanStyles.single()
@@ -5084,6 +5461,7 @@ class NovelReaderUiVisibilityTest {
                     linkUrl = "https://example.org",
                 ),
             ),
+            preserveSourceColors = true,
         )
 
         val specs = buildNovelPageReaderSpanSpecs(
@@ -5142,6 +5520,7 @@ class NovelReaderUiVisibilityTest {
         val text = (1..120).joinToString(" ") { "word$it" }
 
         val pages = paginateTextIntoPages(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             text = text,
             widthPx = 240,
             heightPx = 120,
@@ -5151,6 +5530,7 @@ class NovelReaderUiVisibilityTest {
             textAlign = eu.kanade.tachiyomi.ui.reader.novel.setting.TextAlign.LEFT,
         )
         val pageRanges = paginateTextIntoPageRanges(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             text = text,
             widthPx = 240,
             heightPx = 120,
@@ -5177,6 +5557,7 @@ class NovelReaderUiVisibilityTest {
         )
 
         val pages = paginateAnnotatedTextIntoPages(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
             text = annotated,
             widthPx = 240,
             heightPx = 120,
@@ -5303,6 +5684,245 @@ class NovelReaderUiVisibilityTest {
     fun `webview bionic script is empty when disabled`() {
         assertTrue(buildWebReaderBionicJavascript(enabled = false).isBlank())
     }
+
+    @Test
+    fun `web atmosphere css paints backdrop on html and keeps body transparent`() {
+        val css = buildWebReaderAtmosphereCss(
+            appearanceMode = NovelReaderAppearanceMode.BACKGROUND,
+            backgroundTexture = NovelReaderBackgroundTexture.PAPER_GRAIN,
+            oledEdgeGradient = false,
+            backgroundImageUrl = "https://example.org/bg.jpg",
+        )
+
+        assertTrue(css.contains("html {"))
+        assertTrue(css.contains("background-size: cover !important;"))
+        assertTrue(css.contains("body {\n  background: transparent !important;\n}"))
+    }
+
+    @Test
+    fun `inter-block spacing tracks small paragraph gaps monotonically and zeroes baseline overhang`() {
+        val zeroGap = resolvePageReaderInterBlockSpacingPx(
+            paragraphSpacingPx = 0,
+            textSizePx = 54f,
+            lineHeightMultiplier = 1.6f,
+        )
+        val smallGap = resolvePageReaderInterBlockSpacingPx(
+            paragraphSpacingPx = 12,
+            textSizePx = 54f,
+            lineHeightMultiplier = 1.6f,
+        )
+        val mediumGap = resolvePageReaderInterBlockSpacingPx(
+            paragraphSpacingPx = 24,
+            textSizePx = 54f,
+            lineHeightMultiplier = 1.6f,
+        )
+
+        // leadingGap = 32, glyphPad = 14 -> compensation = 18; each step adds exact paragraphSpacing.
+        assertEquals(18, zeroGap)
+        assertEquals(30, smallGap)
+        assertEquals(42, mediumGap)
+    }
+
+    @Test
+    fun `trailing page and zero paragraph spacing do not stretch inter-paragraph gaps via justify fill`() {
+        val spacedBlocks = listOf(
+            PlainPageReaderTextBlock(0, "First paragraph"),
+            PlainPageReaderTextBlock(1, "Second paragraph"),
+            PlainPageReaderTextBlock(2, "Third paragraph"),
+        )
+        // Height holds all 3 short paragraphs on one trailing page with plenty of leftover budget.
+        val trailingPages = paginatePlainPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
+            textBlocks = spacedBlocks,
+            paragraphSpacingPx = 12,
+            widthPx = 600,
+            heightPx = 500,
+            textSizePx = 20f,
+            lineHeightMultiplier = 1.2f,
+            typeface = null,
+            textAlign = ReaderTextAlign.LEFT,
+        )
+        assertEquals(1, trailingPages.size)
+        val trailingGaps = trailingPages.single()
+            .filterIsInstance<PlainPageSlice.Text>()
+            .map { it.spacingBeforePx }
+        assertEquals(listOf(0, 12, 12), trailingGaps)
+
+        // With 0dp paragraph spacing and multiple full pages, mid-chapter pages must not inject gaps.
+        val manyParagraphs = (0 until 12).map { index ->
+            PlainPageReaderTextBlock(index, "Short line $index")
+        }
+        val zeroGapPages = paginatePlainPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
+            textBlocks = manyParagraphs,
+            paragraphSpacingPx = 0,
+            widthPx = 600,
+            heightPx = 220,
+            textSizePx = 30f,
+            lineHeightMultiplier = 1.6f,
+            typeface = null,
+            textAlign = ReaderTextAlign.LEFT,
+        )
+        assertTrue(zeroGapPages.size > 1)
+        val expectedZeroGap = resolvePageReaderInterBlockSpacingPx(
+            paragraphSpacingPx = 0,
+            textSizePx = 30f,
+            lineHeightMultiplier = 1.6f,
+        )
+        zeroGapPages.first()
+            .filterIsInstance<PlainPageSlice.Text>()
+            .drop(1)
+            .forEach { slice ->
+                assertEquals(expectedZeroGap, slice.spacingBeforePx)
+            }
+    }
+
+    @Test
+    fun `inline image moves to next page when remaining vertical room is cramped even after short text`() {
+        // Three short lines (< 180 chars total) consume 254px of the 260px safe height on page 0.
+        val shortTextBlocks = (0..2).map { index ->
+            PlainPageReaderTextBlock(index, "Line $index.")
+        }
+        val imageBlocks = listOf(
+            PlainPageImageBlock(
+                sourceBlockIndex = 3,
+                imageUrl = "https://example.org/tight.jpg",
+                contentDescription = null,
+            ),
+        )
+        val crampedPages = paginatePlainPageBlocksWithImages(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
+            textBlocks = shortTextBlocks,
+            imageBlocks = imageBlocks,
+            paragraphSpacingPx = 12,
+            widthPx = 600,
+            heightPx = 320,
+            textSizePx = 40f,
+            lineHeightMultiplier = 1.5f,
+            typeface = null,
+            textAlign = ReaderTextAlign.LEFT,
+            density = 1f,
+        )
+
+        // Only ~6px left on page 0, so the image moves to page 1 instead of clipping.
+        assertEquals(2, crampedPages.size)
+        val imagePage = crampedPages.last()
+        assertEquals(1, imagePage.size)
+        assertTrue(imagePage.single() is PlainPageSlice.Image)
+
+        // When ample vertical height remains, inline image stays attached and carries a height cap.
+        val spaciousPages = paginatePlainPageBlocksWithImages(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
+            textBlocks = listOf(PlainPageReaderTextBlock(0, "Short caption.")),
+            imageBlocks = listOf(
+                PlainPageImageBlock(
+                    sourceBlockIndex = 1,
+                    imageUrl = "https://example.org/spacious.jpg",
+                    contentDescription = null,
+                ),
+            ),
+            paragraphSpacingPx = 12,
+            widthPx = 600,
+            heightPx = 700,
+            textSizePx = 20f,
+            lineHeightMultiplier = 1.2f,
+            typeface = null,
+            textAlign = ReaderTextAlign.LEFT,
+            density = 1f,
+        )
+        assertEquals(1, spaciousPages.size)
+        val attachedImage = spaciousPages.single().last() as PlainPageSlice.Image
+        assertTrue((attachedImage.maxHeightPx ?: 0) >= 180)
+    }
+
+    @Test
+    fun `rich paged blocks preserve heading quote and horizontal rule semantics`() {
+        val blocks = listOf(
+            IndexedValue(
+                0,
+                NovelRichContentBlock.Heading(
+                    level = 2,
+                    segments = listOf(NovelRichTextSegment("Part II")),
+                ),
+            ),
+            IndexedValue(
+                1,
+                NovelRichContentBlock.BlockQuote(
+                    segments = listOf(NovelRichTextSegment("A quoted passage")),
+                ),
+            ),
+            IndexedValue(
+                2,
+                NovelRichContentBlock.HorizontalRule(),
+            ),
+        )
+        val pagination = paginateMixedRichPageBlocks(
+            measurement = ReaderTextMeasurement.APPROXIMATE,
+            richBlocks = blocks,
+            paragraphSpacingPx = 12,
+            widthPx = 600,
+            heightPx = 800,
+            textSizePx = 20f,
+            lineHeightMultiplier = 1.4f,
+            typeface = null,
+            textAlign = ReaderTextAlign.LEFT,
+            forceParagraphIndent = true,
+            chapterTitle = null,
+        )
+        val contentPages = normalizePageReaderContentPages(
+            useRichPageReader = true,
+            plainPages = emptyList(),
+            richPages = pagination.pages,
+            plainTextBlocks = emptyList(),
+            richBlockTexts = pagination.blockTexts,
+            paragraphSpacingPx = 12,
+            forceParagraphIndent = true,
+            chapterTitle = null,
+        )
+
+        val richBlocks = contentPages.single().blocks.filterIsInstance<NovelPageContentBlock.Rich>()
+        assertEquals(3, richBlocks.size)
+
+        val heading = richBlocks[0]
+        assertEquals(1.18f, heading.fontSizeMultiplier)
+        assertEquals(1.1f, heading.lineHeightMultiplier)
+        assertEquals(Typeface.BOLD, heading.baseTypefaceStyle)
+        assertNull(heading.firstLineIndentEm)
+
+        val quote = richBlocks[1]
+        assertTrue(quote.isBlockQuote)
+        assertEquals(12, quote.startIndentDp)
+        assertNull(quote.firstLineIndentEm)
+
+        val hr = richBlocks[2]
+        assertTrue(hr.isHorizontalRule)
+        assertEquals(NovelRichBlockTextAlign.CENTER, hr.sourceTextAlign)
+    }
+
+    @Test
+    fun `page reader budget drops redundant pageFitSafety reserve`() {
+        val density = Density(density = 3f, fontScale = 1f)
+        val budget = resolveNovelPageReaderPageBudget(
+            screenWidthPx = 1080,
+            screenHeightPx = 2200,
+            density = density,
+            fontSize = 18,
+            lineHeight = 1.6f,
+            marginDp = 16,
+            contentPaddingDp = 8.dp,
+            spreadContentPaddingPx = 24,
+            statusBarTopPaddingDp = 24.dp,
+            navigationBarHeightPx = 48,
+            spreadColumns = 1,
+            cutoutLeftPx = 0,
+            cutoutRightPx = 0,
+        )
+
+        // top = 32dp = 96px; bottom = 8dp = 24px; bookInset = round(18*1.6*1.25*3) = 108px
+        // navBar 48px is fully covered by 24 + 108 = 132px; no extra pageFitSafety subtracted.
+        val expectedHeight = 2200 - (96 + 24 + 108)
+        assertEquals(expectedHeight, budget.heightPx)
+    }
 }
 
 private fun assertPlainPageSliceCoverage(
@@ -5311,6 +5931,7 @@ private fun assertPlainPageSliceCoverage(
 ) {
     textBlocks.forEachIndexed { blockIndex, expectedText ->
         val slices = pages.flatten()
+            .filterIsInstance<PlainPageSlice.Text>()
             .filter { it.blockIndex == blockIndex }
             .sortedBy { it.range.start }
         var cursor = 0

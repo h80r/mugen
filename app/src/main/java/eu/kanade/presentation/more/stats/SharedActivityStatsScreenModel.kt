@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import tachiyomi.data.activity.ActivityLogRepository
+import tachiyomi.domain.achievement.model.DayActivity
+import tachiyomi.domain.achievement.repository.ActivityDataRepository
 import tachiyomi.domain.activity.model.MonthActivityStats
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -18,6 +20,7 @@ import java.time.format.DateTimeFormatter
 
 class SharedActivityStatsScreenModel(
     private val activityLogRepository: ActivityLogRepository = Injekt.get(),
+    private val activityDataRepository: ActivityDataRepository = Injekt.get(),
 ) : ScreenModel {
 
     private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -28,12 +31,14 @@ class SharedActivityStatsScreenModel(
         monthStatsFlow(YearMonth.now()),
         monthStatsFlow(YearMonth.now().minusMonths(1)),
         yearlyStatsFlow(),
-    ) { streak, currentMonth, previousMonth, yearlyStats ->
+        activityDataRepository.getActivityData(days = 365),
+    ) { streak, currentMonth, previousMonth, yearlyStats, activityData ->
         SharedActivityStatsState(
             currentStreak = streak,
             currentMonthStats = currentMonth,
             previousMonthStats = previousMonth,
             yearlyStats = yearlyStats,
+            activityData = activityData,
         )
     }.stateIn(screenModelScope, SharingStarted.WhileSubscribed(5000), SharedActivityStatsState())
 
@@ -87,4 +92,6 @@ data class SharedActivityStatsState(
     val currentMonthStats: MonthActivityStats = MonthActivityStats(0, 0, 0),
     val previousMonthStats: MonthActivityStats = MonthActivityStats(0, 0, 0),
     val yearlyStats: List<Pair<YearMonth, MonthActivityStats>> = emptyList(),
+    /** One entry per day of the last 365 days (oldest first), for the activity heatmap. */
+    val activityData: List<DayActivity> = emptyList(),
 )

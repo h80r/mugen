@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.data.suggestions.sources
 
+import eu.kanade.tachiyomi.data.discovery.CompositeTrendingSource
+import eu.kanade.tachiyomi.data.discovery.DiscoveryMeta
+import eu.kanade.tachiyomi.data.discovery.runCatchingUnlessCancelled
 import eu.kanade.tachiyomi.data.suggestions.SuggestionCache
 import eu.kanade.tachiyomi.data.suggestions.SuggestionItem
 import eu.kanade.tachiyomi.data.suggestions.SuggestionReason
@@ -12,12 +15,19 @@ import eu.kanade.tachiyomi.network.parseAs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Headers
+import org.jsoup.Jsoup
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.discovery.model.DiscoveryMediaType
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+
+private val defaultNuMetaSource: CompositeTrendingSource by lazy { CompositeTrendingSource() }
 
 /**
  * Source backed by NovelUpdates.com series metadata.
@@ -36,6 +46,9 @@ import uy.kohesive.injekt.api.get
  */
 class NovelUpdatesSimilarSource(
     override val mediaType: SuggestionMediaType,
+    private val metaResolver: suspend (String) -> DiscoveryMeta? = { title ->
+        runCatchingUnlessCancelled { defaultNuMetaSource.fetchMeta(title, DiscoveryMediaType.NOVEL) }.getOrNull()
+    },
 ) : RecommendationPagingSource() {
 
     override val name: String = "NovelUpdates"
@@ -83,7 +96,7 @@ class NovelUpdatesSimilarSource(
             val bestMatch = searchResults
                 .mapNotNull { stub ->
                     val score = seed.candidateTitles.maxOfOrNull { c ->
-                        SuggestionTitleResolver.scoreMatch(stub.title, c)
+                        SuggestionTitleResolver.scoreBaseTitleMatch(stub.title, c)
                     } ?: 0
                     if (score > 0) stub to score else null
                 }
@@ -102,18 +115,31 @@ class NovelUpdatesSimilarSource(
             val recommendations = fetchRecommendations(bestMatch.id)
                 .take(8)
 
+            val metaPermits = Semaphore(3)
             recommendations.map { rec ->
-                SuggestionItem(
-                    title = rec.title,
-                    searchQueries = listOf(rec.title),
-                    thumbnailUrl = null,
-                    providerName = name,
-                    providerUrl = "https://www.novelupdates.com/series/${bestMatch.id}/",
-                    providerId = "${bestMatch.id}:${rec.id}",
-                    mediaType = mediaType,
-                    reason = SuggestionReason.EXTERNAL_NU,
-                )
-            }
+                async {
+                    val meta = metaPermits.withPermit {
+                        withTimeoutOrNull(3_500L) {
+                            runCatchingUnlessCancelled { metaResolver(rec.title) }.getOrNull()
+                        }
+                    }
+                    val queries = listOfNotNull(rec.title, meta?.altTitle)
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                        .distinct()
+                    SuggestionItem(
+                        title = rec.title,
+                        searchQueries = queries.ifEmpty { listOf(rec.title) },
+                        thumbnailUrl = meta?.coverUrl,
+                        providerName = name,
+                        providerUrl = "https://www.novelupdates.com/series/${rec.id}/",
+                        providerId = "${bestMatch.id}:${rec.id}",
+                        mediaType = mediaType,
+                        reason = SuggestionReason.EXTERNAL_NU,
+                        genres = meta?.genres.orEmpty(),
+                    )
+                }
+            }.awaitAll()
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -131,19 +157,46 @@ class NovelUpdatesSimilarSource(
     /**
      * Search the NovelUpdates index. Returns a list of [NuSeriesStub]s.
      *
-     * The implementation uses the public series-search endpoint and parses
-     * the JSON result. We don't need the full page, just enough to obtain
-     * a series id and a display title.
+     * Primary: the wp-json REST endpoint. On failure (endpoint был удалён/404 —
+     * видно в логах устройства) fallback: HTML-поиск `/?s=<q>&post_type=seriesplan`,
+     * парсинг `div.search_title > a` (slug-URL серии).
      */
-    private suspend fun searchSeries(query: String): List<NuSeriesStub> {
+    private suspend fun searchSeries(query: String): List<NuSeriesStub> = try {
         val url = "https://www.novelupdates.com/wp-json/wp/v2/series?search=" +
             java.net.URLEncoder.encode(query, "UTF-8") +
             "&per_page=5"
-        val response = client.newCall(GET(url))
+        val response = client.newCall(GET(url, headers = browserHeaders()))
             .awaitSuccess()
             .parseAs<List<NuSeriesDto>>(json)
-        return response.map { NuSeriesStub(id = it.id, title = it.title?.rendered ?: "") }
+        response.map { NuSeriesStub(id = it.id.toString(), title = it.title?.rendered ?: "") }
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logcat { "[NovelUpdates] wp-json search failed for '$query' (${e.message}), trying HTML search" }
+        htmlSearch(query)
     }
+
+    private suspend fun htmlSearch(query: String): List<NuSeriesStub> {
+        val url = "https://www.novelupdates.com/?s=" +
+            java.net.URLEncoder.encode(query, "UTF-8") + "&post_type=seriesplan"
+        val body = client.newCall(GET(url, headers = browserHeaders())).awaitSuccess().body.string()
+        val regex = Regex(
+            """<div class="search_title">\s*<a[^>]+href="https?://www\.novelupdates\.com/series/([^/"]+)/?"[^>]*>([^<]+)</a>""",
+        )
+        return regex.findAll(body)
+            .map { match -> NuSeriesStub(id = match.groupValues[1], title = match.groupValues[2].trim()) }
+            .filter { it.id.isNotEmpty() && it.title.isNotEmpty() }
+            .toList()
+    }
+
+    private fun browserHeaders(): Headers = Headers.Builder()
+        .add(
+            "User-Agent",
+            "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+        )
+        .add("Accept", "text/html,application/json;q=0.9,*/*;q=0.8")
+        .add("Accept-Language", "en-US,en;q=0.8")
+        .build()
 
     /**
      * Fetch the recommendations for a given series id and parse out the
@@ -153,24 +206,54 @@ class NovelUpdatesSimilarSource(
      * markup occasionally, and silently returning fewer/no items is
      * better than failing the whole pipeline.
      */
-    private suspend fun fetchRecommendations(seriesId: Int): List<NuRecommendation> {
-        val url = "https://www.novelupdates.com/series/$seriesId/"
+    private suspend fun fetchRecommendations(seriesSlug: String): List<NuRecommendation> {
+        val url = "https://www.novelupdates.com/series/$seriesSlug/"
         val headers = Headers.Builder()
             .add("User-Agent", "Mozilla/5.0 (compatible)")
             .build()
         val request = GET(url, headers = headers)
         val body = client.newCall(request).awaitSuccess().body.string()
-        // NovelUpdates renders related series as <a ...>title</a> entries
-        // inside the "Series Recommendations" section. We extract anything
-        // that looks like /series/<id>/ links after the heading.
-        val recRegex = Regex("""<a[^>]+href="https?://www\.novelupdates\.com/series/(\d+)/?"[^>]*>([^<]+)</a>""")
-        return recRegex.findAll(body)
-            .map { match ->
-                NuRecommendation(id = match.groupValues[1].toIntOrNull() ?: 0, title = match.groupValues[2].trim())
+        return parseRecommendationsHtml(body, seriesSlug)
+    }
+
+    internal fun parseRecommendationsHtml(body: String, seriesSlug: String): List<NuRecommendation> {
+        if (body.isBlank()) return emptyList()
+        val doc = Jsoup.parse(body)
+        val recHeading = doc.select("h1, h2, h3, h4, h5, h6")
+            .firstOrNull { el ->
+                val text = el.text().trim()
+                text.equals("Recommendations", ignoreCase = true) ||
+                    text.equals("Series Recommendations", ignoreCase = true)
             }
-            .filter { it.id > 0 && it.title.isNotEmpty() }
-            .distinctBy { it.id }
-            .toList()
+        val links = if (recHeading != null) {
+            buildList {
+                var sibling = recHeading.nextElementSibling()
+                while (sibling != null) {
+                    val tag = sibling.tagName().lowercase()
+                    if (tag in HEADING_TAGS) break
+                    if (tag == "a") {
+                        add(sibling)
+                    } else {
+                        addAll(sibling.select("a[href]"))
+                    }
+                    sibling = sibling.nextElementSibling()
+                }
+            }
+        } else {
+            emptyList()
+        }
+        val slugRegex = Regex("""https?://(?:www\.)?novelupdates\.com/series/([^/?#"]+)/?""")
+        val extracted = links.mapNotNull { link ->
+            val href = link.attr("href")
+            val slug = slugRegex.find(href)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+            val title = link.text().trim()
+            if (slug.isEmpty() || title.isEmpty() || slug == seriesSlug) {
+                null
+            } else {
+                NuRecommendation(id = slug, title = title)
+            }
+        }
+        return extracted.distinctBy { it.id }
     }
 
     @Serializable
@@ -182,7 +265,11 @@ class NovelUpdatesSimilarSource(
     @Serializable
     private data class Rendered(val rendered: String = "")
 
-    private data class NuSeriesStub(val id: Int, val title: String)
+    private data class NuSeriesStub(val id: String, val title: String)
 
-    private data class NuRecommendation(val id: Int, val title: String)
+    internal data class NuRecommendation(val id: String, val title: String)
+
+    private companion object {
+        val HEADING_TAGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
+    }
 }

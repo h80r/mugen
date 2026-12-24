@@ -2,12 +2,18 @@ package eu.kanade.tachiyomi.ui.home
 
 import android.content.Context
 import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.domain.source.anime.interactor.GetEnabledAnimeSources
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UserProfilePreferences
 import eu.kanade.tachiyomi.ui.main.MainActivity
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.yield
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
@@ -23,84 +29,85 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 
-internal class HomeHubScreenModel(
-    context: android.content.Context = Injekt.get<android.app.Application>(),
-    userProfilePreferences: UserProfilePreferences = Injekt.get(),
+internal class HomeHubScreenModel private constructor(
+    context: android.content.Context,
+    userProfilePreferences: UserProfilePreferences,
+    private val discoveryPreferences: eu.kanade.domain.discovery.service.DiscoveryPreferences,
+    private val fastCache: HomeHubFastCache,
+    cached: CachedHomeState,
 ) : BaseHomeHubScreenModel(
     context = context,
-    initialState = run {
-        val tempCache = HomeHubFastCache(context, HomeHubSection.Anime)
-        val cached = tempCache.loadCachedState()
-        val hadCache = !cached.isEmpty || cached.isInitialized
-        if (hadCache) {
-            HomeHubUiState(
-                hero = cached.hero?.let { h ->
-                    HomeHubHero(
-                        entryId = h.entryId,
-                        title = h.title,
-                        progressNumber = h.progressNumber,
-                        coverData = AnimeCover(h.entryId, h.sourceId, h.favorite, h.coverUrl, h.coverLastModified),
-                    )
-                },
-                history = cached.history.map { h ->
-                    HomeHubHistory(
-                        entryId = h.entryId,
-                        title = h.title,
-                        progressNumber = h.progressNumber,
-                        coverData = AnimeCover(h.entryId, h.sourceId, h.favorite, h.coverUrl, h.coverLastModified),
-                        section = HomeHubSection.Anime,
-                    )
-                },
-                recommendations = cached.recommendations.map { r ->
-                    HomeHubRecommendation(
-                        entryId = r.entryId,
-                        title = r.title,
-                        coverData = AnimeCover(r.entryId, r.sourceId, r.favorite, r.coverUrl, r.coverLastModified),
-                        section = HomeHubSection.Anime,
-                        progressNumerator = r.progressNumerator,
-                        progressDenominator = r.totalCount,
-                    )
-                },
-                userName = cached.userName,
-                userAvatar = cached.userAvatar,
-                greeting = GreetingProvider.getInitialGreeting(userProfilePreferences),
-                greetingReady = true,
-                isLoading = false,
-                showWelcome = !cached.isInitialized && cached.isEmpty,
-                showFilteredEmpty = cached.isInitialized && cached.isEmpty,
-            )
-        } else {
-            HomeHubUiState(
-                userName = userProfilePreferences.name().get(),
-                userAvatar = userProfilePreferences.avatarUrl().get(),
-                greeting = AYMR.strings.aurora_welcome_back,
-                greetingReady = false,
-                isLoading = true,
-                showWelcome = true,
-            )
-        }
-    },
+    initialState = createAnimeInitialState(cached, userProfilePreferences, discoveryPreferences),
     userProfilePreferences = userProfilePreferences,
 ) {
+
+    constructor(
+        context: android.content.Context = Injekt.get<android.app.Application>(),
+        userProfilePreferences: UserProfilePreferences = Injekt.get(),
+        discoveryPreferences: eu.kanade.domain.discovery.service.DiscoveryPreferences = Injekt.get(),
+    ) : this(
+        context = context,
+        userProfilePreferences = userProfilePreferences,
+        discoveryPreferences = discoveryPreferences,
+        fastCache = HomeHubFastCache(context, HomeHubSection.Anime),
+    )
+
+    private constructor(
+        context: android.content.Context,
+        userProfilePreferences: UserProfilePreferences,
+        discoveryPreferences: eu.kanade.domain.discovery.service.DiscoveryPreferences,
+        fastCache: HomeHubFastCache,
+    ) : this(
+        context = context,
+        userProfilePreferences = userProfilePreferences,
+        discoveryPreferences = discoveryPreferences,
+        fastCache = fastCache,
+        cached = fastCache.loadCachedState(),
+    )
 
     private val getAnimeHistory: GetAnimeHistory by injectLazy()
     private val getNextEpisodes: GetNextEpisodes by injectLazy()
     private val getLibraryAnime: GetLibraryAnime by injectLazy()
     private val getAnimeCategories: GetAnimeCategories by injectLazy()
+    private val getEnabledAnimeSources: GetEnabledAnimeSources by injectLazy()
     private val sourcePreferences: SourcePreferences by injectLazy()
     private val sourceManager: AnimeSourceManager by injectLazy()
     private val streakChecker: tachiyomi.data.achievement.handler.checkers.StreakAchievementChecker by injectLazy()
     private val activityDataRepository: tachiyomi.domain.achievement.repository.ActivityDataRepository by injectLazy()
+    private val discoveryRepository: tachiyomi.domain.discovery.repository.DiscoveryRepository by injectLazy()
+
+    override val discoveryController: HomeDiscoveryController by lazy {
+        HomeDiscoveryController(
+            mediaType = tachiyomi.domain.discovery.model.DiscoveryMediaType.ANIME,
+            repository = discoveryRepository,
+            preferences = discoveryPreferences,
+            context = context,
+            scope = screenModelScope,
+            onStateUpdate = { update -> mutableState.update(update) },
+            currentState = { state.value },
+            onEmitEffect = { emitEffect(it) },
+            trendingSource = eu.kanade.tachiyomi.data.discovery.CompositeTrendingSource(),
+            onTeaserPersisted = { items ->
+                fastCache.updateDiscovery(items.map { it.toCachedDiscoveryItem() })
+            },
+        )
+    }
 
     override val avatarFileName: String = "user_avatar.jpg"
-
-    private val fastCache = HomeHubFastCache(context, HomeHubSection.Anime)
 
     @Volatile
     private var liveUpdatesStarted = false
 
+    @Volatile
+    private var fastCacheInitialized = false
+
+    @Volatile
     private var heroEpisode: Episode? = null
+
+    @Volatile
     private var originalHeroEpisodeId: Long? = null
+
+    private var heroLoadJob: Job? = null
 
     override fun updateCacheUserName(name: String) {
         fastCache.updateUserName(name)
@@ -123,63 +130,51 @@ internal class HomeHubScreenModel(
     }
 
     init {
-        val cached = fastCache.load()
+        fastCacheInitialized = cached.isInitialized
         val hadCache = !cached.isEmpty || cached.isInitialized
 
         if (hadCache) {
             originalHeroEpisodeId = cached.hero?.subId
-            mutableState.update {
-                it.copy(
-                    hero = cached.hero?.let { h ->
-                        HomeHubHero(
-                            entryId = h.entryId,
-                            title = h.title,
-                            progressNumber = h.progressNumber,
-                            coverData = AnimeCover(h.entryId, h.sourceId, h.favorite, h.coverUrl, h.coverLastModified),
-                        )
-                    },
-                    history = cached.history.map { h ->
-                        HomeHubHistory(
-                            entryId = h.entryId,
-                            title = h.title,
-                            progressNumber = h.progressNumber,
-                            coverData = AnimeCover(h.entryId, h.sourceId, h.favorite, h.coverUrl, h.coverLastModified),
-                            section = HomeHubSection.Anime,
-                        )
-                    },
-                    recommendations = cached.recommendations.map { r ->
-                        HomeHubRecommendation(
-                            entryId = r.entryId,
-                            title = r.title,
-                            coverData = AnimeCover(r.entryId, r.sourceId, r.favorite, r.coverUrl, r.coverLastModified),
-                            section = HomeHubSection.Anime,
-                            progressNumerator = r.progressNumerator,
-                            progressDenominator = r.totalCount,
-                        )
-                    },
-                    userName = cached.userName,
-                    userAvatar = cached.userAvatar,
-                    isLoading = false,
-                    showWelcome = !cached.isInitialized && cached.isEmpty,
-                    showFilteredEmpty = cached.isInitialized && cached.isEmpty,
-                )
-            }
         }
 
         // PERF: Defer expensive DB work (library + history + streaks + greeting) until after first frame.
-        // Cached UI is already shown synchronously above.
+        // Cached UI is already shown synchronously via initialState above.
         initializeGreetingDeferred()
 
         cached.hero?.let { hero ->
-            screenModelScope.launchIO {
+            heroLoadJob?.cancel()
+            heroLoadJob = screenModelScope.launchIO {
                 loadHeroEpisode(hero.entryId, hero.subId)
             }
         }
+
+        observeDiscoveryRefreshFailure(
+            discoveryPreferences,
+            tachiyomi.domain.discovery.model.DiscoveryMediaType.ANIME,
+        )
+        discoveryController.startObserving()
     }
 
     fun startLiveUpdates() {
         if (liveUpdatesStarted) return
         liveUpdatesStarted = true
+
+        // PERF: Defer extension-backed source enumeration until this section is active and
+        // past the first frame so cold start does not load all installed APKs during composeInitial.
+        screenModelScope.launchIO {
+            yield()
+            getEnabledAnimeSources.subscribe().conflate().collectLatest { sources ->
+                val mappedSources = sources.filterNot { s -> s.isFeedSource }.distinctBy { it.id }.map { s ->
+                    HomeSourceItem(
+                        id = s.id,
+                        name = s.name,
+                        lang = s.lang,
+                        isLocal = s.id == tachiyomi.source.local.entries.anime.LocalAnimeSource.ID,
+                    )
+                }
+                mutableState.update { it.copy(availableSources = mappedSources) }
+            }
+        }
 
         screenModelScope.launchIO {
             combine(
@@ -190,17 +185,21 @@ internal class HomeHubScreenModel(
                 getLibraryAnime.subscribe(),
             ) { name, avatar, categories, historyList, animeList ->
                 LiveData(name, avatar, categories, historyList, animeList)
-            }.collectLatest { data ->
+            }.conflate().collectLatest { data ->
                 val hiddenCategoryIds = hiddenHomeHubCategoryIds(
                     categories = data.categories,
                     isHiddenFromHomeHub = { it.hiddenFromHomeHub },
                     idSelector = { it.id },
                 )
-                val animeCategoryIdsByAnimeId = homeHubCategoryIdsByEntryId(
-                    items = data.animeList,
-                    entryIdSelector = { it.anime.id },
-                    categoryIdSelector = { it.category },
-                )
+                val animeCategoryIdsByAnimeId = if (hiddenCategoryIds.isEmpty()) {
+                    emptyMap()
+                } else {
+                    homeHubCategoryIdsByEntryId(
+                        items = data.animeList,
+                        entryIdSelector = { it.anime.id },
+                        categoryIdSelector = { it.category },
+                    )
+                }
 
                 val filteredHistory = filterHomeHubEntriesBy(
                     items = data.historyList,
@@ -231,9 +230,11 @@ internal class HomeHubScreenModel(
                             (state.value.showWelcome.not() && state.value.isLoading.not())
                         )
 
-                val animeRecommendations = filteredAnime
-                    .sortedByDescending { it.anime.dateAdded }
-                    .take(10)
+                val animeRecommendations = takeTopKDescendingByLong(
+                    items = filteredAnime,
+                    limit = 10,
+                    keySelector = { it.anime.dateAdded },
+                )
 
                 val previousHero = state.value.hero
                 val previousHeroEpisodeId = originalHeroEpisodeId
@@ -287,12 +288,30 @@ internal class HomeHubScreenModel(
                     )
                 }
 
-                if (hasData && !fastCache.load().isInitialized) {
+                if (hasData && !fastCacheInitialized) {
+                    fastCacheInitialized = true
                     fastCache.markInitialized()
                 }
 
-                if (hero != null && hero.animeId != previousHero?.entryId) {
-                    loadHeroEpisode(hero.animeId, hero.episodeId)
+                if (hero == null) {
+                    heroLoadJob?.cancel()
+                    heroLoadJob = null
+                    heroEpisode = null
+                } else if (
+                    shouldReloadAnimeHomeHeroEpisode(
+                        previousHeroAnimeId = previousHero?.entryId,
+                        previousHeroEpisodeId = previousHeroEpisodeId,
+                        currentHeroAnimeId = hero.animeId,
+                        currentHeroEpisodeId = hero.episodeId,
+                    )
+                ) {
+                    if (hero.animeId != previousHero?.entryId) {
+                        heroEpisode = null
+                    }
+                    heroLoadJob?.cancel()
+                    heroLoadJob = screenModelScope.launchIO {
+                        loadHeroEpisode(hero.animeId, hero.episodeId)
+                    }
                 }
 
                 saveCache()
@@ -302,8 +321,13 @@ internal class HomeHubScreenModel(
 
     private suspend fun loadHeroEpisode(animeId: Long, episodeId: Long) {
         val nextEpisodes = getNextEpisodes.await(animeId, episodeId, onlyUnseen = true)
-        heroEpisode = nextEpisodes.firstOrNull()
+        currentCoroutineContext().ensureActive()
+        val resolved = nextEpisodes.firstOrNull()
             ?: getNextEpisodes.await(animeId, episodeId, onlyUnseen = false).firstOrNull()
+        currentCoroutineContext().ensureActive()
+        if (state.value.hero?.entryId == animeId) {
+            heroEpisode = resolved
+        }
     }
 
     fun playHeroEpisode(context: Context) {
@@ -317,14 +341,7 @@ internal class HomeHubScreenModel(
 
     fun saveCache() {
         val currentState = state.value
-        prefetchHomeHubCovers(
-            buildList {
-                add(currentState.hero?.coverData)
-                currentState.history.forEach { add(it.coverData) }
-                currentState.recommendations.forEach { add(it.coverData) }
-            },
-        )
-        fastCache.save(
+        val changed = fastCache.save(
             CachedHomeState(
                 hero = currentState.hero?.let { hero ->
                     CachedHeroItem(
@@ -361,15 +378,29 @@ internal class HomeHubScreenModel(
                         progressCount = r.progressNumerator,
                     )
                 },
+                discovery = currentState.discovery.map { it.toCachedDiscoveryItem() },
                 userName = currentState.userName,
                 userAvatar = currentState.userAvatar,
                 isInitialized =
                 currentState.showFilteredEmpty || (currentState.showWelcome.not() && currentState.isLoading.not()),
             ),
         )
+        if (changed) {
+            prefetchHomeHubCovers(
+                buildList {
+                    add(currentState.hero?.coverData)
+                    currentState.history.forEach { add(it.coverData) }
+                    currentState.recommendations.forEach { add(it.coverData) }
+                },
+            )
+        }
     }
 
     fun getLastUsedAnimeSourceId(): Long = sourcePreferences.lastUsedAnimeSource().get()
+
+    fun setLastUsedAnimeSourceId(sourceId: Long) {
+        sourcePreferences.lastUsedAnimeSource().set(sourceId)
+    }
 
     fun getLastUsedAnimeSourceName(): String? {
         val sourceId = sourcePreferences.lastUsedAnimeSource().get()
@@ -397,4 +428,73 @@ internal class HomeHubScreenModel(
             instance = model
         }
     }
+}
+
+internal fun shouldReloadAnimeHomeHeroEpisode(
+    previousHeroAnimeId: Long?,
+    previousHeroEpisodeId: Long?,
+    currentHeroAnimeId: Long,
+    currentHeroEpisodeId: Long,
+): Boolean {
+    return previousHeroAnimeId != currentHeroAnimeId ||
+        previousHeroEpisodeId != currentHeroEpisodeId
+}
+
+private fun createAnimeInitialState(
+    cached: CachedHomeState,
+    userProfilePreferences: UserProfilePreferences,
+    discoveryPreferences: eu.kanade.domain.discovery.service.DiscoveryPreferences,
+): HomeHubUiState {
+    val hadCache = !cached.isEmpty || cached.isInitialized
+    return if (hadCache) {
+        HomeHubUiState(
+            hero = cached.hero?.let { h ->
+                HomeHubHero(
+                    entryId = h.entryId,
+                    title = h.title,
+                    progressNumber = h.progressNumber,
+                    coverData = AnimeCover(h.entryId, h.sourceId, h.favorite, h.coverUrl, h.coverLastModified),
+                )
+            },
+            history = cached.history.map { h ->
+                HomeHubHistory(
+                    entryId = h.entryId,
+                    title = h.title,
+                    progressNumber = h.progressNumber,
+                    coverData = AnimeCover(h.entryId, h.sourceId, h.favorite, h.coverUrl, h.coverLastModified),
+                    section = HomeHubSection.Anime,
+                )
+            },
+            recommendations = cached.recommendations.map { r ->
+                HomeHubRecommendation(
+                    entryId = r.entryId,
+                    title = r.title,
+                    coverData = AnimeCover(r.entryId, r.sourceId, r.favorite, r.coverUrl, r.coverLastModified),
+                    section = HomeHubSection.Anime,
+                    progressNumerator = r.progressNumerator,
+                    progressDenominator = r.totalCount,
+                )
+            },
+            userName = cached.userName,
+            userAvatar = cached.userAvatar,
+            greeting = GreetingProvider.getInitialGreeting(userProfilePreferences),
+            greetingReady = true,
+            isLoading = false,
+            showWelcome = !cached.isInitialized && cached.isEmpty,
+            showFilteredEmpty = cached.isInitialized && cached.isEmpty,
+        )
+    } else {
+        HomeHubUiState(
+            userName = userProfilePreferences.name().get(),
+            userAvatar = userProfilePreferences.avatarUrl().get(),
+            greeting = AYMR.strings.aurora_welcome_back,
+            greetingReady = false,
+            isLoading = true,
+            showWelcome = true,
+        )
+    }.withInitialDiscoveryPreferences(
+        preferences = discoveryPreferences,
+        mediaType = tachiyomi.domain.discovery.model.DiscoveryMediaType.ANIME,
+        cachedDiscovery = cached.discovery,
+    )
 }

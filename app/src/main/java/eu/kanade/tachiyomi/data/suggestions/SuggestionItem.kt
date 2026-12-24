@@ -24,6 +24,9 @@ enum class SuggestionReason {
     /** External recommendations sourced from NovelUpdates. */
     EXTERNAL_NU,
 
+    /** External similar-title recommendations sourced from Shikimori. */
+    EXTERNAL_SHIKIMORI,
+
     /** Matched via Tier 1 / Tier 2 (relaxed) title search in the active source. */
     SEARCH_TITLE,
 
@@ -52,6 +55,13 @@ data class SuggestionItem(
     val providerId: String?,
     val mediaType: SuggestionMediaType,
     val reason: SuggestionReason = SuggestionReason.SEARCH_TITLE,
+    /**
+     * Сырой статус выпуска провайдера (AniList «FINISHED», Shikimori «released»…),
+     * если similar-выдача его несёт. Строгий пост-фильтр статус-настроек ленты
+     * опирается на него; null у провайдеров без статуса (MAL/MU/NU similar).
+     */
+    val releaseStatus: String? = null,
+    val genres: List<String> = emptyList(),
 ) : Serializable {
 
     /**

@@ -13,9 +13,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.download.DownloadQueueItem
 import eu.kanade.presentation.download.DownloadQueueSectionHeader
 import eu.kanade.tachiyomi.ui.download.DownloadQueueUiMapper
+import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import kotlinx.coroutines.CoroutineScope
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -29,6 +32,7 @@ fun AnimeDownloadQueueScreen(
     downloadList: List<AnimeDownloadHeaderItem>,
     nestedScrollConnection: NestedScrollConnection,
 ) {
+    val navigator = LocalNavigator.currentOrThrow
     Scaffold(
         containerColor = Color.Transparent,
     ) {
@@ -83,6 +87,7 @@ fun AnimeDownloadQueueScreen(
                         )
                         DownloadQueueItem(
                             item = uiItem,
+                            onClickEntry = { navigator.push(AnimeScreen(download.anime.id)) },
                             onMoveToTop = {
                                 screenModel.reorder(
                                     reorderWithinHeader(

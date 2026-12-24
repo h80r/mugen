@@ -19,6 +19,7 @@ data class NovelSelectedTextAnchor(
 enum class SelectedTextAction {
     DICTIONARY,
     TRANSLATION,
+    HIGHLIGHT,
 }
 
 /** Commands exposed by the reader's Compose-owned selection action console. */
@@ -39,12 +40,29 @@ data class NovelSelectedTextRendererActions(
     val expand: () -> Unit = {},
 )
 
+/**
+ * Persistent address of a saved selection: character offsets inside one block of one chapter.
+ * The same addressing the TTS sync uses (`NovelBlockAnchor` / `data-an-b`), so every renderer
+ * resolves the highlight to the same text.
+ */
+data class NovelSelectionAnchor(
+    val chapterId: Long,
+    val blockIndex: Int,
+    val charStart: Int,
+    val charEndExclusive: Int,
+    val selectedText: String? = null,
+)
+
 data class NovelSelectedTextSelection(
     val sessionId: Long,
     val renderer: NovelSelectedTextRenderer,
     val text: String,
     val anchor: NovelSelectedTextAnchor,
     val triggerAction: SelectedTextAction? = null,
+    /** Persistent block address of the selection, when the renderer could capture one. */
+    val selectionAnchor: NovelSelectionAnchor? = null,
+    /** Multi-block addresses when a selection spans contiguous paragraphs on one page. */
+    val selectionAnchors: List<NovelSelectionAnchor> = emptyList(),
 ) {
     val normalizedText: String = normalizeNovelSelectedText(text)
 

@@ -51,13 +51,29 @@ import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderScreenModel
 import eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextSelection
 import eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextTranslationErrorReason
 import eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextTranslationUiState
+import eu.kanade.tachiyomi.ui.reader.novel.SelectedTextAction
 import eu.kanade.tachiyomi.ui.reader.novel.isNovelSelectedTextSingleWord
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
-private enum class TabType {
+internal enum class SelectedTextOverlayTab {
     DICTIONARY,
     TRANSLATION,
+}
+
+internal fun resolveSelectedTextOverlayInitialTab(
+    selection: NovelSelectedTextSelection?,
+    showTranslation: Boolean,
+    showDictionary: Boolean,
+): SelectedTextOverlayTab {
+    val action = selection?.triggerAction
+    return when {
+        action == SelectedTextAction.TRANSLATION && showTranslation -> SelectedTextOverlayTab.TRANSLATION
+        action == SelectedTextAction.DICTIONARY && showDictionary -> SelectedTextOverlayTab.DICTIONARY
+        showDictionary -> SelectedTextOverlayTab.DICTIONARY
+        showTranslation -> SelectedTextOverlayTab.TRANSLATION
+        else -> SelectedTextOverlayTab.DICTIONARY
+    }
 }
 
 @Composable
@@ -76,11 +92,16 @@ internal fun SelectedTextTranslationOverlay(
     val showDictionary = state.novelDictionaryEnabled
     val translationState = state.selectedTextTranslationUiState
     val dictionaryState = state.novelDictionaryUiState
-    val initialTab = when {
-        dictionaryState !is NovelDictionaryUiState.Idle -> TabType.DICTIONARY
-        translationState !is NovelSelectedTextTranslationUiState.Idle -> TabType.TRANSLATION
-        else -> return
-    }
+    // The sheet opens only once the selection hub started a lookup or a translation; when both have
+    // state, the action the user picked (triggerAction) decides which tab comes first.
+    val dictionaryStarted = dictionaryState !is NovelDictionaryUiState.Idle
+    val translationStarted = translationState !is NovelSelectedTextTranslationUiState.Idle
+    if (!dictionaryStarted && !translationStarted) return
+    val initialTab = resolveSelectedTextOverlayInitialTab(
+        selection = selection,
+        showTranslation = translationStarted,
+        showDictionary = dictionaryStarted,
+    )
     var activeTab by remember(selection) { mutableStateOf(initialTab) }
     var showBothTabs by remember(selection) { mutableStateOf(false) }
 
@@ -122,10 +143,12 @@ internal fun SelectedTextTranslationOverlay(
                     ),
                     selectedIndex = activeTab.ordinal,
                     onSelect = { index ->
-                        activeTab = TabType.entries[index]
-                        if (activeTab == TabType.DICTIONARY && dictionaryState is NovelDictionaryUiState.Idle) {
+                        activeTab = SelectedTextOverlayTab.entries[index]
+                        if (activeTab == SelectedTextOverlayTab.DICTIONARY &&
+                            dictionaryState is NovelDictionaryUiState.Idle
+                        ) {
                             onLookupDefinition()
-                        } else if (activeTab == TabType.TRANSLATION &&
+                        } else if (activeTab == SelectedTextOverlayTab.TRANSLATION &&
                             translationState is NovelSelectedTextTranslationUiState.Idle
                         ) {
                             onTranslate()
@@ -135,8 +158,12 @@ internal fun SelectedTextTranslationOverlay(
             }
             AuroraGlassSection(
                 title = when (activeTab) {
-                    TabType.DICTIONARY -> stringResource(AYMR.strings.novel_reader_dictionary_action_lookup)
-                    TabType.TRANSLATION -> stringResource(AYMR.strings.novel_reader_selected_text_translation_tab)
+                    SelectedTextOverlayTab.DICTIONARY -> stringResource(
+                        AYMR.strings.novel_reader_dictionary_action_lookup,
+                    )
+                    SelectedTextOverlayTab.TRANSLATION -> stringResource(
+                        AYMR.strings.novel_reader_selected_text_translation_tab,
+                    )
                 },
                 modifier = Modifier.weight(1f, fill = false),
             ) {
@@ -148,7 +175,7 @@ internal fun SelectedTextTranslationOverlay(
                         .heightIn(max = pageMaxHeight)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
-                    if (activeTab == TabType.DICTIONARY) {
+                    if (activeTab == SelectedTextOverlayTab.DICTIONARY) {
                         DictionaryContent(
                             selection = selection,
                             state = dictionaryState,
@@ -179,7 +206,7 @@ internal fun SelectedTextTranslationOverlay(
                 if (offerDictionary) {
                     TextButton(onClick = {
                         showBothTabs = true
-                        activeTab = TabType.DICTIONARY
+                        activeTab = SelectedTextOverlayTab.DICTIONARY
                         onLookupDefinition()
                     }) {
                         Text(stringResource(AYMR.strings.novel_reader_selected_text_translation_action_view_definition))
@@ -187,7 +214,7 @@ internal fun SelectedTextTranslationOverlay(
                 } else if (offerTranslation) {
                     TextButton(onClick = {
                         showBothTabs = true
-                        activeTab = TabType.TRANSLATION
+                        activeTab = SelectedTextOverlayTab.TRANSLATION
                         onTranslate()
                     }) {
                         Text(

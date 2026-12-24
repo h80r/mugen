@@ -18,8 +18,8 @@ data class ReaderImageProcessingConfig(
 )
 
 /**
- * The image-processing pipeline lifted verbatim from `PagerPageHolder`: wide-page detection with a
- * regroup trigger, `dualPageRotateToFit` rotation, and `dualPageSplit` half-splitting (including the
+ * The image-processing pipeline lifted from `PagerPageHolder`: wide-page detection with a regroup
+ * trigger, `dualPageRotateToFit` rotation, and `dualPageSplit` half-splitting (including the
  * `InsertPage` second-half path). Shared by the pager and the manga curl viewer so both apply the
  * exact same rules.
  *
@@ -38,7 +38,29 @@ fun processReaderImage(
     isL2R: Boolean,
     onWideDetected: () -> Unit,
     onRequestSplit: () -> Unit,
-): BufferedSource {
+): BufferedSource = runReaderImagePipeline(
+    config = config,
+    page = page,
+    imageSource = imageSource,
+    isL2R = isL2R,
+    onWideDetected = onWideDetected,
+    onRequestSplit = onRequestSplit,
+    unchanged = { it },
+    rotate = ImageUtil::rotateImage,
+    split = ImageUtil::splitInHalf,
+)
+
+private inline fun <T> runReaderImagePipeline(
+    config: ReaderImageProcessingConfig,
+    page: ReaderPage,
+    imageSource: BufferedSource,
+    isL2R: Boolean,
+    onWideDetected: () -> Unit,
+    onRequestSplit: () -> Unit,
+    unchanged: (BufferedSource) -> T,
+    rotate: (BufferedSource, Float) -> T,
+    split: (BufferedSource, ImageUtil.Side) -> T,
+): T {
     val isDoublePage = ImageUtil.isWideImage(imageSource)
     if (isDoublePage && !page.isWide) {
         page.isWide = true
@@ -46,51 +68,31 @@ fun processReaderImage(
     }
 
     if (config.dualPageRotateToFit) {
-        return if (isDoublePage) {
-            val rotation = if (config.dualPageRotateToFitInvert) -90f else 90f
-            ImageUtil.rotateImage(imageSource, rotation)
-        } else {
-            imageSource
-        }
+        if (!isDoublePage) return unchanged(imageSource)
+        val rotation = if (config.dualPageRotateToFitInvert) -90f else 90f
+        return rotate(imageSource, rotation)
     }
 
-    if (!config.dualPageSplit) {
-        return imageSource
+    // joinDoublePages wins over dualPageSplit: the halves of a joined spread are raw ReaderPages
+    // that are not list items, so splitting them produced a duplicate of the same half.
+    if (!config.dualPageSplit || config.joinDoublePages) {
+        return unchanged(imageSource)
     }
 
-    if (page is InsertPage) {
-        return splitReaderImageInHalf(config, page, imageSource, isL2R)
+    if (page !is InsertPage) {
+        if (!isDoublePage) return unchanged(imageSource)
+        onRequestSplit()
     }
 
-    if (!isDoublePage) {
-        return imageSource
-    }
-
-    onRequestSplit()
-
-    return splitReaderImageInHalf(config, page, imageSource, isL2R)
+    return split(imageSource, splitSide(config, page, isL2R))
 }
 
-private fun splitReaderImageInHalf(
-    config: ReaderImageProcessingConfig,
-    page: ReaderPage,
-    imageSource: BufferedSource,
-    isL2R: Boolean,
-): BufferedSource {
-    var side = when {
-        isL2R && page is InsertPage -> ImageUtil.Side.RIGHT
-        !isL2R && page is InsertPage -> ImageUtil.Side.LEFT
-        isL2R && page !is InsertPage -> ImageUtil.Side.LEFT
-        !isL2R && page !is InsertPage -> ImageUtil.Side.RIGHT
-        else -> error("We should choose a side!")
+private fun splitSide(config: ReaderImageProcessingConfig, page: ReaderPage, isL2R: Boolean): ImageUtil.Side {
+    // L2R keeps the left half on the base page and the right half on its InsertPage; R2L mirrors it.
+    val side = if (isL2R == (page is InsertPage)) ImageUtil.Side.RIGHT else ImageUtil.Side.LEFT
+    if (!config.dualPageInvert) return side
+    return when (side) {
+        ImageUtil.Side.RIGHT -> ImageUtil.Side.LEFT
+        ImageUtil.Side.LEFT -> ImageUtil.Side.RIGHT
     }
-
-    if (config.dualPageInvert) {
-        side = when (side) {
-            ImageUtil.Side.RIGHT -> ImageUtil.Side.LEFT
-            ImageUtil.Side.LEFT -> ImageUtil.Side.RIGHT
-        }
-    }
-
-    return ImageUtil.splitInHalf(imageSource, side)
 }

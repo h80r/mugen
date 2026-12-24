@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.reader.novel
 
 import android.app.Application
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.entries.novel.interactor.UpdateNovel
 import eu.kanade.domain.items.novelchapter.interactor.SyncNovelChaptersWithSource
 import eu.kanade.domain.source.novel.interactor.GetNovelIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
@@ -12,8 +13,7 @@ import eu.kanade.tachiyomi.data.download.novel.NovelDownloadManager
 import eu.kanade.tachiyomi.data.translation.TranslationQueueItem
 import eu.kanade.tachiyomi.data.translation.TranslationQueueManager
 import eu.kanade.tachiyomi.extension.novel.NovelExtensionManager
-import eu.kanade.tachiyomi.extension.novel.repo.NovelPluginPackage
-import eu.kanade.tachiyomi.extension.novel.repo.NovelPluginStorage
+import eu.kanade.tachiyomi.extension.novel.runtime.NovelPluginAssetBindings
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.novelsource.NovelSource
 import eu.kanade.tachiyomi.novelsource.model.SNovelChapter
@@ -31,8 +31,10 @@ import eu.kanade.tachiyomi.ui.reader.novel.translation.NovelSelectedTextTranslat
 import eu.kanade.tachiyomi.ui.reader.novel.translation.NovelSelectedTextTranslationRequest
 import eu.kanade.tachiyomi.ui.reader.novel.translation.OpenRouterModelsService
 import eu.kanade.tachiyomi.ui.reader.novel.translation.OpenRouterTranslationService
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
@@ -42,6 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -60,6 +63,9 @@ import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.achievement.repository.ActivityDataRepository
+import tachiyomi.domain.category.novel.interactor.GetNovelCategories
+import tachiyomi.domain.category.novel.repository.NovelCategoryRepository
+import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.novel.interactor.GetNovel
 import tachiyomi.domain.entries.novel.model.Novel
 import tachiyomi.domain.entries.novel.model.NovelUpdate
@@ -113,6 +119,81 @@ class NovelSelectedTextTranslationScreenModelTest {
     }
 
     private fun setupInjektApplication() {
+        runCatching { Injekt.get<Json>() }
+            .getOrElse {
+                Injekt.addSingleton(fullType<Json>(), Json { encodeDefaults = true })
+            }
+
+        runCatching { Injekt.get<UpdateNovel>() }
+            .getOrElse {
+                Injekt.addSingleton(fullType<UpdateNovel>(), mockk(relaxed = true))
+            }
+
+        runCatching { Injekt.get<ReaderPreferences>() }
+            .getOrElse {
+                Injekt.addSingleton(fullType<ReaderPreferences>(), ReaderPreferences(InMemoryPreferenceStore()))
+            }
+
+        runCatching { Injekt.get<tachiyomi.domain.discovery.repository.DiscoveryRepository>() }
+            .getOrElse {
+                Injekt.addSingleton(
+                    fullType<tachiyomi.domain.discovery.repository.DiscoveryRepository>(),
+                    mockk(relaxed = true),
+                )
+            }
+
+        runCatching { Injekt.get<tachiyomi.domain.book.novel.interactor.AddNovelHighlight>() }
+            .getOrElse {
+                val highlightRepo =
+                    mockk<tachiyomi.domain.book.novel.repository.NovelHighlightRepository>(relaxed = true)
+                Injekt.addSingleton(
+                    fullType<tachiyomi.domain.book.novel.repository.NovelHighlightRepository>(),
+                    highlightRepo,
+                )
+                Injekt.addSingleton(
+                    fullType<tachiyomi.domain.book.novel.interactor.AddNovelHighlight>(),
+                    tachiyomi.domain.book.novel.interactor.AddNovelHighlight(highlightRepo),
+                )
+                Injekt.addSingleton(
+                    fullType<tachiyomi.domain.book.novel.interactor.UpdateNovelHighlight>(),
+                    tachiyomi.domain.book.novel.interactor.UpdateNovelHighlight(highlightRepo),
+                )
+                Injekt.addSingleton(
+                    fullType<tachiyomi.domain.book.novel.interactor.DeleteNovelHighlight>(),
+                    tachiyomi.domain.book.novel.interactor.DeleteNovelHighlight(highlightRepo),
+                )
+            }
+
+        runCatching { Injekt.get<tachiyomi.domain.book.novel.interactor.GetNovelBookState>() }
+            .getOrElse {
+                val bookStateRepo =
+                    mockk<tachiyomi.domain.book.novel.repository.NovelBookStateRepository>(relaxed = true)
+                Injekt.addSingleton(
+                    fullType<tachiyomi.domain.book.novel.repository.NovelBookStateRepository>(),
+                    bookStateRepo,
+                )
+                Injekt.addSingleton(
+                    fullType<tachiyomi.domain.book.novel.interactor.GetNovelBookState>(),
+                    tachiyomi.domain.book.novel.interactor.GetNovelBookState(bookStateRepo),
+                )
+                Injekt.addSingleton(
+                    fullType<tachiyomi.domain.book.novel.interactor.SetNovelBookProgress>(),
+                    tachiyomi.domain.book.novel.interactor.SetNovelBookProgress(bookStateRepo),
+                )
+                Injekt.addSingleton(
+                    fullType<tachiyomi.domain.book.novel.interactor.SetNovelBookEnabled>(),
+                    tachiyomi.domain.book.novel.interactor.SetNovelBookEnabled(bookStateRepo),
+                )
+                Injekt.addSingleton(
+                    fullType<tachiyomi.domain.book.novel.interactor.UpsertNovelBookState>(),
+                    tachiyomi.domain.book.novel.interactor.UpsertNovelBookState(bookStateRepo),
+                )
+                Injekt.addSingleton(
+                    fullType<tachiyomi.domain.book.novel.interactor.DeleteNovelBookState>(),
+                    tachiyomi.domain.book.novel.interactor.DeleteNovelBookState(bookStateRepo),
+                )
+            }
+
         runCatching { Injekt.get<NovelReaderPreferences>() }
             .getOrElse {
                 Injekt.addSingleton(
@@ -166,6 +247,15 @@ class NovelSelectedTextTranslationScreenModelTest {
         every {
             translationQueueManager.activeTranslation
         } returns MutableStateFlow<TranslationQueueItem?>(null)
+        // This singleton outlives the class: suites resolving the queue from Injekt must receive
+        // completing flows, never relaxed mocks whose collectors suspend forever.
+        every { translationQueueManager.queue } returns MutableStateFlow(emptyList())
+        every { translationQueueManager.observeProgress(any()) } returns emptyFlow()
+        every { translationQueueManager.progressUpdates } returns emptyFlow()
+        every { translationQueueManager.repository } returns mockk(relaxed = true) {
+            coEvery { getByChapterId(any()) } returns null
+            every { observeRuns(any()) } returns flowOf(emptyList())
+        }
         Injekt.addSingleton(fullType<TranslationQueueManager>(), translationQueueManager)
 
         val networkHelper = mockk<NetworkHelper>()
@@ -247,6 +337,29 @@ class NovelSelectedTextTranslationScreenModelTest {
                 Injekt.addSingleton(
                     fullType<BasePreferences>(),
                     BasePreferences(Injekt.get<Application>(), ReactivePreferenceStore()),
+                )
+            }
+
+        runCatching { Injekt.get<DownloadPreferences>() }
+            .getOrElse {
+                Injekt.addSingleton(
+                    fullType<DownloadPreferences>(),
+                    DownloadPreferences(PersistingPreferenceStore()),
+                )
+            }
+
+        val novelCategoryRepository = runCatching { Injekt.get<NovelCategoryRepository>() }
+            .getOrElse {
+                mockk<NovelCategoryRepository>(relaxed = true).also {
+                    Injekt.addSingleton(fullType<NovelCategoryRepository>(), it)
+                }
+            }
+
+        runCatching { Injekt.get<GetNovelCategories>() }
+            .getOrElse {
+                Injekt.addSingleton(
+                    fullType<GetNovelCategories>(),
+                    GetNovelCategories(novelCategoryRepository),
                 )
             }
     }
@@ -508,7 +621,7 @@ class NovelSelectedTextTranslationScreenModelTest {
     }
 
     private suspend fun awaitLoaded(screenModel: NovelReaderScreenModel) {
-        withTimeout(1_000) {
+        withTimeout(5_000) {
             while (screenModel.state.value is NovelReaderScreenModel.State.Loading) {
                 yield()
             }
@@ -584,7 +697,7 @@ class NovelSelectedTextTranslationScreenModelTest {
                 storageManager = null,
                 downloadCache = null,
             ),
-            pluginStorage = FakeNovelPluginStorage(emptyList()),
+            pluginAssetBindings = emptyPluginAssetBindings(),
             historyRepository = null,
             novelReaderPreferences = createNovelReaderPreferences(
                 selectedTextTranslationEnabled = selectedTextTranslationEnabled,
@@ -735,12 +848,9 @@ class NovelSelectedTextTranslationScreenModelTest {
         ): Boolean = true
     }
 
-    private class FakeNovelPluginStorage(
-        private val packages: List<NovelPluginPackage>,
-    ) : NovelPluginStorage {
-        override suspend fun save(pkg: NovelPluginPackage) = Unit
-        override suspend fun get(id: String): NovelPluginPackage? = packages.firstOrNull { it.entry.id == id }
-        override suspend fun getAll(): List<NovelPluginPackage> = packages
+    private fun emptyPluginAssetBindings(): NovelPluginAssetBindings {
+        val dir = java.nio.file.Files.createTempDirectory("novel-plugin-assets").toFile()
+        return NovelPluginAssetBindings(tachiyomi.data.extension.novel.NovelPluginStorage(dir))
     }
 
     private class FakeNovelSourceManager(

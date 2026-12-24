@@ -7,12 +7,15 @@ import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.extension.novel.NovelPluginId
+import eu.kanade.tachiyomi.network.interceptor.CloudflareChallengeDetector
+import eu.kanade.tachiyomi.network.interceptor.HttpErrorPageDetector
 import eu.kanade.tachiyomi.novelsource.NovelCatalogueSource
 import eu.kanade.tachiyomi.novelsource.model.NovelFilter
 import eu.kanade.tachiyomi.novelsource.model.NovelFilterList
 import eu.kanade.tachiyomi.novelsource.model.NovelsPage
 import eu.kanade.tachiyomi.novelsource.model.SNovel
 import eu.kanade.tachiyomi.novelsource.model.SNovelChapter
+import eu.kanade.tachiyomi.novelsource.online.NovelHttpSource
 import eu.kanade.tachiyomi.source.novel.NovelImageRequestSource
 import eu.kanade.tachiyomi.source.novel.NovelPluginImagePayload
 import eu.kanade.tachiyomi.source.novel.NovelPluginImageSource
@@ -65,18 +68,21 @@ class NovelJsSource internal constructor(
     private val chapterRequestDelay: suspend (Long) -> Unit = { delayMs ->
         if (delayMs > 0L) delay(delayMs)
     },
-) : NovelCatalogueSource,
+) : NovelHttpSource,
+    NovelCatalogueSource,
     NovelSiteSource,
     NovelWebUrlSource,
     NovelPluginImageSource,
     NovelImageRequestSource,
     NovelPluginCapabilitySource,
     NovelPluginSettingsSource,
+    NovelJaomixPagedSource,
     NovelPluginIdentitySource {
     override val id: Long = NovelPluginId.toSourceId(plugin.id)
     override val name: String = plugin.name
     override val lang: String = plugin.lang
     override val supportsLatest: Boolean = true
+    override val baseUrl: String get() = siteUrl.orEmpty()
     override val siteUrl: String?
         get() {
             if (isSiteUrlCached) {
@@ -605,7 +611,7 @@ class NovelJsSource internal constructor(
         }
     }
 
-    suspend fun getChapterListPage(
+    override suspend fun getChapterListPage(
         novel: SNovel,
         page: Int,
     ): NovelPluginChapterListPage? {
@@ -670,10 +676,22 @@ class NovelJsSource internal constructor(
             operation = "chapterText(url=${chapter.url})",
             defaultValue = "",
         ) {
-            mutex.withLock {
+            val html = mutex.withLock {
                 val runtime = ensureRuntimeLocked()
                 val payload = callPlugin(runtime, "parseChapter", toJsString(chapter.url))
                 if (payload.isBlank() || payload == "null") "" else json.decodeFromString<String>(payload)
+            }
+            if (html.isNotBlank() && (
+                    CloudflareChallengeDetector.isBlockingChallengePage(html) ||
+                        HttpErrorPageDetector.isErrorPage(html)
+                    )
+            ) {
+                logcat(LogPriority.WARN) {
+                    "parseChapter returned error or challenge page instead of chapter content: url=${chapter.url}"
+                }
+                ""
+            } else {
+                html
             }
         }
     }
@@ -921,10 +939,21 @@ class NovelJsSource internal constructor(
                 "chapters=${parsed?.chapters?.size ?: 0} " +
                 "totalPages=${parsed?.totalPages?.toString() ?: "null"}"
         }
-        if (parsed != null) {
+        if (parsed != null && !isGarbageParseNovel(parsed)) {
             parseNovelCache[url] = parsed
         }
         return parsed
+    }
+
+    /**
+     * The plugin defaults a failed parse to name "Untitled": it happens when a wrong page
+     * (homepage served instead of the series page during a rate-limit/challenge wave) is
+     * parsed as a novel. Such results must never poison [parseNovelCache] - the retry after
+     * the wave would otherwise keep serving the garbage until the process restarts.
+     */
+    private fun isGarbageParseNovel(parsed: ParsedPluginNovel): Boolean {
+        return parsed.chapters.isNullOrEmpty() &&
+            (parsed.name.isNullOrBlank() || parsed.name == "Untitled")
     }
 
     private fun callPlugin(runtime: NovelJsRuntime, functionName: String, vararg args: String): String {
@@ -1719,7 +1748,7 @@ class NovelJsSource internal constructor(
             plugin.name.contains("jaomix", ignoreCase = true)
     }
 
-    fun isJaomixPagedPlugin(): Boolean = isJaomixPlugin()
+    override fun isJaomixPagedPlugin(): Boolean = isJaomixPlugin()
 
     private suspend fun collectChaptersFromParsePage(
         runtime: NovelJsRuntime,
@@ -1996,16 +2025,13 @@ internal fun parseNovelUpdatesChaptersHtml(
     if (chapterRows.isEmpty()) return emptyList()
 
     return chapterRows.mapIndexedNotNull { index, row ->
-        val href = selectNovelUpdatesChapterHref(row) ?: return@mapIndexedNotNull null
+        val chapterAnchor = selectNovelUpdatesChapterAnchor(row)
+        val href = chapterAnchor?.let { anchor ->
+            anchor.attr("href").trim().ifBlank { anchor.attr("data-href").trim() }
+        } ?: selectNovelUpdatesChapterHref(row) ?: return@mapIndexedNotNull null
         val normalizedPath = normalizeNovelUpdatesChapterPath(href, siteUrl) ?: return@mapIndexedNotNull null
-        val chapterName = row.text()
-            .replace("v", "volume ")
-            .replace("c", " chapter ")
-            .replace("part", "part ")
-            .replace("ss", "SS")
-            .replace(Regex("\\b\\w")) { it.value.uppercase() }
-            .trim()
-            .ifBlank { "Chapter ${index + 1}" }
+        val rawText = chapterAnchor?.text()?.takeIf { it.isNotBlank() } ?: row.text()
+        val chapterName = formatNovelUpdatesChapterName(rawText, index)
 
         ParsedPluginChapter(
             name = chapterName,
@@ -2060,6 +2086,26 @@ internal fun normalizeNovelUpdatesChapterPath(
         value = "/$value"
     }
     return value
+}
+
+internal fun formatNovelUpdatesChapterName(rawText: String, index: Int): String {
+    val formatted = rawText
+        .replace(Regex("(?i)\\bv\\s*(\\d+)"), "Volume $1 ")
+        .replace(Regex("(?i)\\bc\\s*(\\d+)"), "Chapter $1 ")
+        .replace(Regex("(?i)\\bpart\\s*(\\d+)"), "Part $1")
+        .replace(Regex("(?i)\\bss\\b"), "SS")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+    return formatted.ifBlank { "Chapter ${index + 1}" }
+}
+
+private fun selectNovelUpdatesChapterAnchor(row: Element): Element? {
+    val anchors = row.select("a[href], a[data-href]")
+    if (anchors.isEmpty()) return null
+    return anchors.firstOrNull { anchor ->
+        val href = anchor.attr("href").trim().ifBlank { anchor.attr("data-href").trim() }
+        isLikelyNovelUpdatesChapterHref(href)
+    } ?: anchors.lastOrNull()
 }
 
 private fun selectNovelUpdatesChapterHref(row: Element): String? {

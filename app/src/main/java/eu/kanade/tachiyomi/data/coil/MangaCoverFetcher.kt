@@ -15,13 +15,19 @@ import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.coil.MangaCoverFetcher.Companion.USE_CUSTOM_COVER_KEY
 import eu.kanade.tachiyomi.network.await
+import eu.kanade.tachiyomi.network.interceptor.CoverRequestPolicy
+import eu.kanade.tachiyomi.network.withCoverTimeouts
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.debugTitleCoverFlow
 import eu.kanade.tachiyomi.util.previewTitleCoverUrl
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import okhttp3.CacheControl
 import okhttp3.Call
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okio.FileSystem
@@ -61,6 +67,7 @@ class MangaCoverFetcher(
     private val sourceLazy: Lazy<HttpSource?>,
     private val callFactoryLazy: Lazy<Call.Factory>,
     private val imageLoader: ImageLoader,
+    private val awaitSourceReady: suspend () -> Unit = {},
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult {
@@ -220,7 +227,16 @@ class MangaCoverFetcher(
     }
 
     private suspend fun executeNetworkRequest(url: String): Response {
-        val client = sourceLazy.value?.client ?: callFactoryLazy.value
+        awaitSourceReady()
+        val client = (sourceLazy.value?.client ?: callFactoryLazy.value)
+            .let { factory ->
+                if (factory is OkHttpClient) factory.withCoverTimeouts() else factory
+            }
+        // A blacklisted host is refused by CoverRecoveryInterceptor before any
+        // network I/O; retrying would only add a fixed delay to every cover.
+        if (CoverRequestPolicy.isBlacklisted(url.toHttpUrlOrNull()?.host.orEmpty())) {
+            throw IOException("Skipped blacklisted cover host: ${url.toHttpUrlOrNull()?.host}")
+        }
         var lastException: IOException? = null
         repeat(COVER_NETWORK_ATTEMPTS) { attempt ->
             val response = try {
@@ -265,14 +281,18 @@ class MangaCoverFetcher(
 
         when {
             options.networkCachePolicy.readEnabled -> {
-                // don't take up okhttp cache
-                request.cacheControl(CACHE_CONTROL_NO_STORE)
+                // Keep OkHttp's cache in play so repeat loads can be served by
+                // conditional GETs (304) instead of full downloads.
             }
             else -> {
                 // This causes the request to fail with a 504 Unsatisfiable Request.
                 request.cacheControl(CACHE_CONTROL_NO_NETWORK_NO_CACHE)
             }
         }
+
+        // Opt into the cover-host blacklist: repeated recoverable failures on
+        // this host are remembered so later covers skip it immediately.
+        CoverRequestPolicy.markCoverRequest(request)
 
         return request.build()
     }
@@ -398,6 +418,13 @@ class MangaCoverFetcher(
                 sourceLazy = lazy { sourceManager.get(data.source) as? HttpSource },
                 callFactoryLazy = callFactoryLazy,
                 imageLoader = imageLoader,
+                awaitSourceReady = {
+                    if (!sourceManager.isInitialized.value) {
+                        withTimeoutOrNull(SOURCE_INIT_WAIT_MS) {
+                            sourceManager.isInitialized.first { it }
+                        }
+                    }
+                },
             )
         }
     }
@@ -426,6 +453,13 @@ class MangaCoverFetcher(
                 sourceLazy = lazy { sourceManager.get(data.sourceId) as? HttpSource },
                 callFactoryLazy = callFactoryLazy,
                 imageLoader = imageLoader,
+                awaitSourceReady = {
+                    if (!sourceManager.isInitialized.value) {
+                        withTimeoutOrNull(SOURCE_INIT_WAIT_MS) {
+                            sourceManager.isInitialized.first { it }
+                        }
+                    }
+                },
             )
         }
     }
@@ -433,7 +467,6 @@ class MangaCoverFetcher(
     companion object {
         val USE_CUSTOM_COVER_KEY = Extras.Key(true)
 
-        private val CACHE_CONTROL_NO_STORE = CacheControl.Builder().noStore().build()
         private val CACHE_CONTROL_NO_NETWORK_NO_CACHE = CacheControl.Builder().noCache().onlyIfCached().build()
 
         private const val HTTP_NOT_MODIFIED = 304
@@ -443,5 +476,8 @@ class MangaCoverFetcher(
 
         /** Delay between the first failed attempt and the retry. */
         private const val COVER_NETWORK_RETRY_DELAY_MS = 500L
+
+        /** Bounded cold-start wait for extension sources before uncached network cover fetches. */
+        private const val SOURCE_INIT_WAIT_MS = 5_000L
     }
 }

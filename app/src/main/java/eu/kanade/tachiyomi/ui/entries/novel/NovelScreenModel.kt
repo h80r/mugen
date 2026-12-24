@@ -62,8 +62,10 @@ import eu.kanade.tachiyomi.data.translation.TranslationBatchRequest
 import eu.kanade.tachiyomi.data.translation.TranslationJob
 import eu.kanade.tachiyomi.data.translation.TranslationQueueManager
 import eu.kanade.tachiyomi.data.translation.TranslationStatus
+import eu.kanade.tachiyomi.data.translation.profile.TranslationProfileServices
+import eu.kanade.tachiyomi.data.translation.profile.readerProfileSettings
 import eu.kanade.tachiyomi.data.translation.toTranslationQueueProfileSnapshot
-import eu.kanade.tachiyomi.extension.novel.runtime.NovelJsSource
+import eu.kanade.tachiyomi.extension.novel.runtime.NovelJaomixPagedSource
 import eu.kanade.tachiyomi.extension.novel.runtime.hasVisiblePluginSettings
 import eu.kanade.tachiyomi.extension.novel.runtime.hasVisiblePluginSettingsByDiscovery
 import eu.kanade.tachiyomi.novelsource.NovelCatalogueSource
@@ -75,6 +77,8 @@ import eu.kanade.tachiyomi.ui.entries.novel.NovelChapterActionStateResolver
 import eu.kanade.tachiyomi.ui.entries.novel.NovelChapterActionUiState
 import eu.kanade.tachiyomi.ui.novel.resolveNovelResumeChapter
 import eu.kanade.tachiyomi.ui.novel.sortedByNovelReadingOrder
+import eu.kanade.tachiyomi.ui.reader.novel.replace.ReplaceRule
+import eu.kanade.tachiyomi.ui.reader.novel.replace.replaceRulesFingerprint
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderSettings
 import eu.kanade.tachiyomi.ui.reader.novel.translation.NovelReaderTranslationDiskCacheStore
@@ -85,6 +89,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -100,6 +105,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.take
@@ -109,6 +115,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.CheckboxState
@@ -119,6 +126,7 @@ import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.data.handlers.novel.NovelDatabaseHandler
 import tachiyomi.domain.achievement.repository.ActivityDataRepository
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.category.novel.interactor.GetNovelCategories
@@ -139,6 +147,7 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.novel.service.NovelSourceManager
 import tachiyomi.domain.track.novel.interactor.GetNovelTracks
 import tachiyomi.domain.track.novel.model.NovelTrack
+import tachiyomi.domain.translation.profile.TranslationProfileRepository
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.source.local.entries.novel.isLocal
@@ -156,6 +165,8 @@ enum class NovelDownloadAction {
     ALL,
     NOT_DOWNLOADED,
 }
+
+enum class NovelDownloadDeletionMode { SELECTED, ALL, READ }
 
 data class NovelEpubExportPreferencesState(
     val destinationTreeUri: String,
@@ -188,7 +199,6 @@ internal fun buildNovelChapterActionUiStates(
 
 /** How long the local-book compile waits for the chapter list of a freshly imported file. */
 private const val LOCAL_BOOK_CHAPTERS_TIMEOUT_MS = 30_000L
-private const val LOCAL_BOOK_CHAPTERS_POLL_MS = 300L
 
 class NovelScreenModel(
     private val lifecycle: Lifecycle,
@@ -219,6 +229,7 @@ class NovelScreenModel(
     private val trackNovelChapter: TrackNovelChapter = Injekt.get(),
     private val trackPreferences: TrackPreferences = Injekt.get(),
     private val novelDownloadManager: NovelDownloadManager = NovelDownloadManager(),
+    private val downloadPreferences: tachiyomi.domain.download.service.DownloadPreferences = Injekt.get(),
     private val novelTranslatedDownloadManager: NovelTranslatedDownloadManager = NovelTranslatedDownloadManager(),
     private val downloadCacheChanges: Flow<NovelDownloadCacheEvent> = runCatching {
         Injekt.get<NovelDownloadCache>().changes
@@ -255,7 +266,15 @@ class NovelScreenModel(
     private val suggestionCoordinator: SuggestionCoordinator = Injekt.get(),
     private val sourcePreferences: SourcePreferences = Injekt.get(),
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
+    private val translationProfiles: TranslationProfileRepository? = runCatching {
+        Injekt.get<NovelDatabaseHandler>()
+        Injekt.get<Json>()
+        TranslationProfileServices.repository
+    }.getOrNull(),
 ) : StateScreenModel<NovelScreenModel.State>(State.Loading) {
+
+    private var hasVerifiedDiskDownloadsOnce = false
+    private var downloadsCleanupOfferShown = false
 
     private val relatedCoordinator = NovelRelatedSuggestionCoordinator()
     private val searchFallbackEngine = NovelSearchFallbackEngine()
@@ -280,7 +299,7 @@ class NovelScreenModel(
     private val successState: State.Success?
         get() = state.value as? State.Success
 
-    private var readerSettingsCache: NovelReaderSettings? = null
+    @Volatile private var readerSettingsCache: NovelReaderSettings? = null
 
     val novel: Novel?
         get() = successState?.novel
@@ -324,10 +343,43 @@ class NovelScreenModel(
         return resolveNovelResumeChapter(state.processedChapters, null, state.bookState)
     }
 
+    // Declared above `init` on purpose: init assigns restoredDownloadedChapterIds synchronously
+    // and launches IO coroutines (loadSuggestions, refreshChapters -> fetchNovelFromSource /
+    // fetchChaptersFromSource, handleDownloadCacheEvent -> enqueueBatchDownloadEvent) that
+    // read/write these fields. Kotlin runs property initializers in declaration order, so
+    // declaring them after init either races the coroutines (null reads - the crash fixed in
+    // MangaScreenModel) or silently wipes the init assignment with the initializer's null.
+    // Guarded by ScreenModelInitOrderTest.
+
+    private var suggestionSeedUsed: SuggestionSeed? = null
+    private var suggestionsJob: Job? = null
+
+    // Lightweight in-memory cache for recent chapter list responses from source.
+    // Dramatically reduces re-parsing cost on repeated screen opens / process death recovery.
+    // Keyed by novelId + very short TTL. Manual refresh always bypasses.
+    private val recentChapterListCache =
+        mutableMapOf<Long, Pair<Long, List<eu.kanade.tachiyomi.novelsource.model.SNovelChapter>>>()
+
+    // Lightweight in-memory TTL cache for recent novel details responses from source.
+    // Bypasses the network for re-opens within the TTL; manual refresh always bypasses the
+    // read but overwrites the entry with the fresh response. Never persists to disk.
+    private val recentNovelDetailsCache =
+        TtlCache<Long, eu.kanade.tachiyomi.novelsource.model.SNovel>(ttlMs = 90_000L)
+
+    /** Downloaded ids restored from the session state cache; consumed by the first InvalidateAll. */
+    private var restoredDownloadedChapterIds: Set<Long>? = null
+
+    private var downloadBatchCollectionJob: kotlinx.coroutines.Job? = null
+    private val downloadBatchLock = Any()
+    private val pendingDownloadBatchEvents = mutableListOf<NovelDownloadCacheEvent.ChaptersChanged>()
+
     init {
         val restoredState = restoreStateFromCache(novelId)
         restoredState?.let {
             mutableState.value = it
+            // Remember the restored download ids: an InvalidateAll event arriving right after
+            // open must not force a full filesystem fallback scan when we can reuse them.
+            restoredDownloadedChapterIds = it.downloadedChapterIds.takeIf { ids -> ids.isNotEmpty() }
             // Refresh chapter action states (translate/download icons) asynchronously
             // to avoid blocking the main thread with SAF filesystem operations.
             refreshChapterActionStatesAsync()
@@ -336,7 +388,10 @@ class NovelScreenModel(
         screenModelScope.launchIO {
             getNovelWithChapters.subscribe(novelId, applyScanlatorFilter = true)
                 .distinctUntilChanged()
-                .collectLatest { (novel, chapters) ->
+                // collect, not collectLatest: the follow-up side effects (syncDownloadedState /
+                // refreshChapterActionStatesAsync) must not be cancelled by a fast burst of DB
+                // emissions. The body itself is cheap (guarded state copy + job restarts).
+                .collect { (novel, chapters) ->
                     logcat(LogPriority.DEBUG) {
                         "Novel chapters flow emission id=${novel.id} source=${novel.source} " +
                             "count=${chapters.size}"
@@ -421,7 +476,9 @@ class NovelScreenModel(
         // in which case updateSuccessState() drops the update. Watch the state flow and, on the
         // first Success, re-apply the latest values so the fields are never left empty. All
         // writers read from the same DB tables, so the copy is idempotent; the guard keeps it
-        // from clobbering a selection the subscriptions already applied.
+        // from clobbering a selection the subscriptions already applied. The single-shot
+        // getNovelBookState subscription is covered the same way (bootstrap awaits the same
+        // value into initialState, but this closes any race in between).
         screenModelScope.launchIO {
             state.dropWhile { it !is State.Success }
                 .take(1)
@@ -429,15 +486,23 @@ class NovelScreenModel(
                     val excludedScanlators = getNovelExcludedScanlators.await(novelId)
                     val availableScanlators = getAvailableNovelScanlators.await(novelId)
                     val scanlatorChapterCounts = getNovelScanlatorChapterCounts.await(novelId)
+                    val bookState = getNovelBookState.await(novelId)
                     updateSuccessState { current ->
-                        if (current.novel.id != novelId || current.excludedScanlators.isNotEmpty()) {
+                        if (current.novel.id != novelId) {
                             current
                         } else {
-                            current.copy(
-                                excludedScanlators = excludedScanlators,
-                                availableScanlators = availableScanlators,
-                                scanlatorChapterCounts = scanlatorChapterCounts,
-                            )
+                            var next = current
+                            if (next.excludedScanlators.isEmpty()) {
+                                next = next.copy(
+                                    excludedScanlators = excludedScanlators,
+                                    availableScanlators = availableScanlators,
+                                    scanlatorChapterCounts = scanlatorChapterCounts,
+                                )
+                            }
+                            if (next.bookState == null && bookState != null) {
+                                next = next.copy(bookState = bookState)
+                            }
+                            next
                         }
                     }
                 }
@@ -519,8 +584,7 @@ class NovelScreenModel(
             val resumeChapterId = resumeChapterIdDeferred.await()
             val initialBookState = bookStateDeferred.await()
             val source = sourceManager.getOrStub(novel.source)
-            val readerSettings = novelReaderPreferences.resolveSettings(novel.source)
-            readerSettingsCache = readerSettings
+            val readerSettings = resolveProfileReaderSettings(novel.source)
             val translatedDownloadFormat = novelReaderPreferences.translatedDownloadFormat(novel.id)
             val isJaomixPagedSource = source.isJaomixPagedSource()
             val isLocalNovel = novel.isLocal()
@@ -623,14 +687,18 @@ class NovelScreenModel(
             }
 
             // Fetch suggestions asynchronously
-            loadSuggestions(
-                buildSuggestionSeed(displayNovel),
-                novel = displayNovel,
-                source = displayNovel.toCatalogueSource(),
-            )
+            if (!shouldAutoRefreshNovel) {
+                loadSuggestions(
+                    buildSuggestionSeed(displayNovel),
+                    novel = displayNovel,
+                    source = displayNovel.toCatalogueSource(),
+                )
+            }
             // Seed the UI with lightweight neutral Gemini actions immediately, then
             // resolve translated download and translation cache state in the background.
-            queuedChapterIds = translationQueueManager.queue.value.mapTo(mutableSetOf()) { it.chapterId }
+            queuedChapterIds = translationQueueManager.queue.value
+                .filter { it.status != TranslationStatus.PAUSED }
+                .mapTo(mutableSetOf()) { it.chapterId }
             refreshChapterActionStatesAsync(delayMs = 0L)
             screenModelScope.launchIO {
                 basePreferences.downloadedOnly().changes()
@@ -642,8 +710,24 @@ class NovelScreenModel(
             screenModelScope.launchIO {
                 novelReaderPreferences.geminiEnabled().changes()
                     .collectLatest {
+                        readerSettingsCache = null
                         refreshChapterActionStatesAsync(delayMs = 100L)
                     }
+            }
+
+            translationProfiles?.let { profiles ->
+                screenModelScope.launchIO {
+                    var seenInitial = false
+                    profiles.observeCatalog()
+                        .collectLatest {
+                            if (!seenInitial) {
+                                seenInitial = true
+                                return@collectLatest
+                            }
+                            readerSettingsCache = null
+                            refreshChapterActionStatesAsync(delayMs = 100L)
+                        }
+                }
             }
 
             screenModelScope.launchIO {
@@ -663,7 +747,9 @@ class NovelScreenModel(
                 translationQueueManager.queue
                     .onEach { items ->
                         val previousQueuedChapterIds = queuedChapterIds
-                        queuedChapterIds = items.mapTo(mutableSetOf()) { it.chapterId }
+                        queuedChapterIds = items
+                            .filter { it.status != TranslationStatus.PAUSED }
+                            .mapTo(mutableSetOf()) { it.chapterId }
                         val addedChapterIds = queuedChapterIds - previousQueuedChapterIds
                         val removedChapterIds = previousQueuedChapterIds - queuedChapterIds
                         val activeChapterId = translationQueueManager.activeTranslation.value?.chapterId
@@ -696,12 +782,14 @@ class NovelScreenModel(
                                 TranslationStatus.COMPLETED,
                                 TranslationStatus.FAILED,
                                 TranslationStatus.CANCELLED,
+                                TranslationStatus.PAUSED,
                                 -> updateChapterTranslateStates(
                                     chapterIds = setOf(update.chapterId),
                                     isTranslating = false,
                                 )
                                 TranslationStatus.IN_PROGRESS,
                                 TranslationStatus.PENDING,
+                                TranslationStatus.WAITING,
                                 -> updateChapterTranslateStates(
                                     chapterIds = setOf(update.chapterId),
                                     isTranslating = true,
@@ -851,8 +939,6 @@ class NovelScreenModel(
     private fun Novel.toCatalogueSource(): NovelCatalogueSource? =
         sourceManager.getOrStub(source) as? NovelCatalogueSource
 
-    private var suggestionSeedUsed: SuggestionSeed? = null
-
     fun getSuggestionSeed(): SuggestionSeed? = suggestionSeedUsed
 
     fun retrySuggestions() {
@@ -884,20 +970,6 @@ class NovelScreenModel(
             updateSuccessState { it.copy(suggestions = SuggestionState.Success(sorted)) }
         }
     }
-
-    private var suggestionsJob: Job? = null
-
-    // Lightweight in-memory cache for recent chapter list responses from source.
-    // Dramatically reduces re-parsing cost on repeated screen opens / process death recovery.
-    // Keyed by novelId + very short TTL. Manual refresh always bypasses.
-    private val recentChapterListCache =
-        mutableMapOf<Long, Pair<Long, List<eu.kanade.tachiyomi.novelsource.model.SNovelChapter>>>()
-
-    // Lightweight in-memory TTL cache for recent novel details responses from source.
-    // Bypasses the network for re-opens within the TTL; manual refresh always bypasses the
-    // read but overwrites the entry with the fresh response. Never persists to disk.
-    private val recentNovelDetailsCache =
-        TtlCache<Long, eu.kanade.tachiyomi.novelsource.model.SNovel>(ttlMs = 90_000L)
 
     private fun loadSuggestions(
         seed: SuggestionSeed,
@@ -935,7 +1007,7 @@ class NovelScreenModel(
 
                 coroutineScope {
                     // Task 1: External Suggestions (AniList/etc)
-                    launch {
+                    val externalJob = launch {
                         try {
                             val externalResult = suggestionCoordinator.fetchSuggestions(seed, limit = 40)
                             if (externalResult.items.isNotEmpty()) {
@@ -958,6 +1030,10 @@ class NovelScreenModel(
                             }
                         } catch (e: CancellationException) {
                             throw e
+                        } catch (e: OutOfMemoryError) {
+                            logcat(LogPriority.WARN) {
+                                "[NovelScreenModel] External suggestions aborted (out of memory): ${e.message}"
+                            }
                         } catch (e: LinkageError) {
                             logcat {
                                 "[NovelScreenModel] External suggestions failed (incompatible extension): ${e.message}"
@@ -968,7 +1044,9 @@ class NovelScreenModel(
                     }
 
                     // Task 2: Native Related suggestions
-                    if (currentNovel != null && currentSource != null) {
+                    val relatedJob = if (currentNovel != null && currentSource != null &&
+                        currentSource.supportsRelatedNovels
+                    ) {
                         launch {
                             try {
                                 val relatedOutcome = relatedCoordinator.fetchRelatedSuggestions(
@@ -987,6 +1065,10 @@ class NovelScreenModel(
                                 }
                             } catch (e: CancellationException) {
                                 throw e
+                            } catch (e: OutOfMemoryError) {
+                                logcat(LogPriority.WARN) {
+                                    "[NovelScreenModel] Native related suggestions aborted (out of memory): ${e.message}"
+                                }
                             } catch (e: LinkageError) {
                                 logcat {
                                     "[NovelScreenModel] Native related suggestions failed (incompatible extension): ${e.message}"
@@ -995,10 +1077,15 @@ class NovelScreenModel(
                                 logcat { "[NovelScreenModel] Native related suggestions failed: ${e.message}" }
                             }
                         }
+                    } else {
+                        null
                     }
 
-                    // Task 3: Search Fallback suggestions
-                    if (currentNovel != null && currentSource != null) {
+                    externalJob.join()
+                    relatedJob?.join()
+
+                    // Task 3: Search Fallback suggestions only when external and related returned nothing
+                    if (currentNovel != null && currentSource != null && suggestionsList.isEmpty()) {
                         launch {
                             try {
                                 val searchOutcome = searchFallbackEngine.fetchSearchFallback(
@@ -1027,6 +1114,10 @@ class NovelScreenModel(
                                 }
                             } catch (e: CancellationException) {
                                 throw e
+                            } catch (e: OutOfMemoryError) {
+                                logcat(LogPriority.WARN) {
+                                    "[NovelScreenModel] Native search suggestions aborted (out of memory): ${e.message}"
+                                }
                             } catch (e: LinkageError) {
                                 logcat {
                                     "[NovelScreenModel] Native search suggestions failed (incompatible extension): ${e.message}"
@@ -1071,6 +1162,13 @@ class NovelScreenModel(
                 updateSuccessState { it.copy(suggestions = nextState) }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: OutOfMemoryError) {
+                // Suggestions are decorative: never let a source that exhausted the heap
+                // take the whole process down while the user is merely reading an entry.
+                logcat(LogPriority.WARN) {
+                    "[NovelScreenModel] Suggestions aborted (out of memory): ${e.message}"
+                }
+                updateSuccessState { it.copy(suggestions = SuggestionState.Empty()) }
             } catch (e: LinkageError) {
                 logcat { "NovelScreenModel suggestions fetch failed (incompatible extension): ${e.message}" }
                 updateSuccessState {
@@ -1087,7 +1185,12 @@ class NovelScreenModel(
     ) {
         mutableState.update {
             when (it) {
-                State.Loading -> it
+                State.Loading -> {
+                    logcat(LogPriority.DEBUG) {
+                        "Dropping updateSuccessState mutation before first Success novel=$novelId"
+                    }
+                    it
+                }
                 is State.Success -> func(it)
                     .also(::cacheState)
             }
@@ -1125,15 +1228,15 @@ class NovelScreenModel(
             try {
                 // The title screen is shown before the chapter list finished syncing. Bailing out on
                 // an empty list meant an imported .epub only became a book on the second visit, so
-                // the list is awaited here instead.
-                var chapters = successState?.chapters.orEmpty().sortedBy { it.sourceOrder }
-                var waitedMs = 0L
-                while (chapters.isEmpty() && waitedMs < LOCAL_BOOK_CHAPTERS_TIMEOUT_MS) {
-                    kotlinx.coroutines.delay(LOCAL_BOOK_CHAPTERS_POLL_MS)
-                    waitedMs += LOCAL_BOOK_CHAPTERS_POLL_MS
-                    chapters = successState?.chapters.orEmpty().sortedBy { it.sourceOrder }
+                // the synced chapter flow is awaited here instead of busy-polling the UI state.
+                val chapters = withTimeoutOrNull(LOCAL_BOOK_CHAPTERS_TIMEOUT_MS) {
+                    getNovelWithChapters.subscribe(novelId)
+                        // Reading order (chapterNumber first): raw sourceOrder is newest-first on
+                        // sources with "0 = newest" numbering and compiled the book backwards.
+                        .map { (_, chapters) -> chapters.sortedByNovelReadingOrder() }
+                        .first { it.isNotEmpty() }
                 }
-                if (chapters.isEmpty()) return@launchIO
+                if (chapters == null || chapters.isEmpty()) return@launchIO
                 val novel = successState?.novel ?: return@launchIO
                 localNovelBookArtifactBuilder.ensureArtifact(
                     novel = novel,
@@ -1144,6 +1247,12 @@ class NovelScreenModel(
                 )
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "Local book artifact build failed for novel=$novelId" }
+                // Surface the failure instead of silently leaving the screen without a book.
+                screenModelScope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = context.stringResource(AYMR.strings.novel_book_build_failed),
+                    )
+                }
             } finally {
                 updateSuccessState { it.copy(bookBuildProgress = null) }
             }
@@ -1164,7 +1273,8 @@ class NovelScreenModel(
     ) {
         val state = successState ?: return
         if (bookBuildJob?.isActive == true) return
-        val sortedChapters = state.chapters.sortedBy { it.sourceOrder }
+        // Reading order, matching the reader and the exporters (see sortChaptersForExport).
+        val sortedChapters = state.chapters.sortedByNovelReadingOrder()
         val chapters = if (buildPartial) {
             sortedChapters.takeWhile { it.id in state.downloadedChapterIds }
         } else {
@@ -1227,7 +1337,7 @@ class NovelScreenModel(
     ) {
         val state = successState ?: return
         if (bookBuildJob?.isActive == true) return
-        val chapters = state.chapters.sortedBy { it.sourceOrder }
+        val chapters = state.chapters.sortedByNovelReadingOrder()
         if (chapters.isEmpty()) return
         updateSuccessState {
             it.copy(
@@ -1320,7 +1430,8 @@ class NovelScreenModel(
         chapterActionStatesJob = screenModelScope.launchIO {
             delay(delayMs)
             val current = successState ?: return@launchIO
-            val resolved = current.withResolvedChapterActionStates()
+            val readerSettings = resolveProfileReaderSettings(current.novel.source)
+            val resolved = current.withResolvedChapterActionStates(readerSettings = readerSettings)
             if (resolved.chapterActionStates != current.chapterActionStates ||
                 resolved.geminiEnabled != current.geminiEnabled ||
                 resolved.translatedDownloadFormat != current.translatedDownloadFormat
@@ -1411,8 +1522,30 @@ class NovelScreenModel(
         }
     }
 
-    private fun resolveReaderSettings(sourceId: Long): NovelReaderSettings {
+    private fun resolveCachedReaderSettings(sourceId: Long): NovelReaderSettings {
         return readerSettingsCache ?: novelReaderPreferences.resolveSettings(sourceId).also { readerSettingsCache = it }
+    }
+
+    private suspend fun resolveProfileReaderSettings(
+        sourceId: Long,
+        rules: List<ReplaceRule>? = null,
+        fallbackOnError: Boolean = true,
+    ): NovelReaderSettings {
+        val base = novelReaderPreferences.resolveSettings(sourceId)
+        val enabledRules = rules ?: novelReaderPreferences.enabledReplaceRules()
+        val resolved = if (fallbackOnError) {
+            try {
+                translationQueueManager.readerProfileSettings(base, novelId, enabledRules)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                base
+            }
+        } else {
+            translationQueueManager.readerProfileSettings(base, novelId, enabledRules)
+        }
+        readerSettingsCache = resolved
+        return resolved
     }
 
     private fun syncDownloadedState(deferFilesystemFallback: Boolean = true) {
@@ -1433,7 +1566,18 @@ class NovelScreenModel(
             } else {
                 null
             }
-            if (cachedIds != null) {
+            if (cachedIds != null && !hasVerifiedDiskDownloadsOnce) {
+                // One cheap batch listing per screen open reconciles externally-deleted files
+                // (manual deletion from a file manager) instead of trusting the persistent cache.
+                hasVerifiedDiskDownloadsOnce = true
+                val elapsed = measureTimeMillis {
+                    downloadedIds = resolveDownloadedChapterIds(state.novel, state.chapters)
+                }
+                logcat(LogPriority.DEBUG) {
+                    "Novel downloaded-state sync: novel=${state.novel.id}, revalidated=true, count=${downloadedIds.size}, elapsedMs=$elapsed"
+                }
+                downloadCache?.updateChapterIds(state.novel.id, downloadedIds)
+            } else if (cachedIds != null) {
                 downloadedIds = cachedIds.intersect(state.chapters.map { it.id }.toSet())
                 logcat(LogPriority.DEBUG) {
                     "Novel downloaded-state sync: novel=${state.novel.id}, from_cache=true, count=${downloadedIds.size}"
@@ -1463,6 +1607,7 @@ class NovelScreenModel(
                     it.copy(downloadedChapterIds = downloadedIds)
                 }
             }
+            maybeOfferDownloadsCleanup()
         }
     }
 
@@ -1472,7 +1617,23 @@ class NovelScreenModel(
                 enqueueBatchDownloadEvent(event)
             }
             NovelDownloadCacheEvent.InvalidateAll -> {
-                syncDownloadedState(deferFilesystemFallback = false)
+                val restoredIds = restoredDownloadedChapterIds
+                if (restoredIds != null && successState != null) {
+                    // Coalesce: the state was just restored from the session cache, so trust its
+                    // downloaded ids instead of forcing a filesystem fallback scan on every open.
+                    // The flag is one-shot: later genuine InvalidateAll events rescan as before.
+                    restoredDownloadedChapterIds = null
+                    updateSuccessState { current ->
+                        val ids = restoredIds.intersect(current.chapters.mapTo(mutableSetOf()) { it.id })
+                        if (ids == current.downloadedChapterIds) {
+                            current
+                        } else {
+                            current.copy(downloadedChapterIds = ids)
+                        }
+                    }
+                } else {
+                    syncDownloadedState(deferFilesystemFallback = false)
+                }
             }
             is NovelDownloadCacheEvent.NovelRemoved -> {
                 updateDownloadedStateForRemovedNovel(event.novelId)
@@ -1515,10 +1676,6 @@ class NovelScreenModel(
         }
     }
 
-    private var downloadBatchCollectionJob: kotlinx.coroutines.Job? = null
-    private val downloadBatchLock = Any()
-    private val pendingDownloadBatchEvents = mutableListOf<NovelDownloadCacheEvent.ChaptersChanged>()
-
     private fun enqueueBatchDownloadEvent(event: NovelDownloadCacheEvent.ChaptersChanged) {
         val state = successState ?: return
         if (event.novelId != state.novel.id) return
@@ -1554,13 +1711,16 @@ class NovelScreenModel(
     }
 
     private fun State.Success.withResolvedChapterActionStates(
+        readerSettings: NovelReaderSettings = resolveCachedReaderSettings(novel.source),
         queueState: NovelDownloadQueueState = NovelDownloadQueueManager.state.value,
     ): State.Success {
-        val readerSettings = novelReaderPreferences.resolveSettings(novel.source)
         readerSettingsCache = readerSettings
+        val translationCacheRequirements = readerSettings.toTranslationCacheRequirements(
+            replaceRulesFingerprint = replaceRulesFingerprint(novelReaderPreferences.enabledReplaceRules()),
+        )
         val translatedCacheChapterIds = NovelReaderTranslationDiskCacheStore.chapterIds(
             chapters.map { it.id },
-            readerSettings.geminiTargetLang,
+            translationCacheRequirements,
         )
         val translatedDownloadFormat = novelReaderPreferences.translatedDownloadFormat(novel.id)
         val translatedQueueChapterIds = resolveTranslatedQueueChapterIds(
@@ -1851,6 +2011,12 @@ class NovelScreenModel(
         state: State.Success,
         manualFetch: Boolean,
     ) {
+        // PERF: resolve the rating concurrently with the details fetch instead of serializing
+        // it behind the network round-trip + DB write below.
+        refreshNovelRating(
+            state = state,
+            forceRefresh = manualFetch,
+        )
         // PERF: short-lived details cache (mirrors recentChapterListCache) so re-opening a
         // title shortly after a refresh does not re-hit the network; manual refresh bypasses
         // the read but still refreshes the entry with the fresh response.
@@ -1924,10 +2090,6 @@ class NovelScreenModel(
                 rating = current.rating,
             )
         }
-        refreshNovelRating(
-            state = state,
-            forceRefresh = manualFetch,
-        )
     }
 
     private fun refreshNovelRating(
@@ -2184,7 +2346,9 @@ class NovelScreenModel(
     }
 
     private fun NovelSource.isJaomixPagedSource(): Boolean {
-        return (this as? NovelJsSource)?.isJaomixPagedPlugin() == true
+        // Capability interface: sources are registered wrapped in NovelConfigurableJsSource, so a
+        // cast to the concrete NovelJsSource never succeeded here.
+        return (this as? NovelJaomixPagedSource)?.isJaomixPagedPlugin() == true
     }
 
     /**
@@ -2226,6 +2390,8 @@ class NovelScreenModel(
                 )
             }
             if (newRead) {
+                maybeDeleteReadDownloads(listOf(chapter))
+                maybeOfferDownloadsCleanup()
                 maybeTrackMarkedRead(chapter.chapterNumber)
             }
         }
@@ -2286,18 +2452,49 @@ class NovelScreenModel(
                 val maxChapter = chaptersBecomingRead.maxOf { it.chapterNumber }
                 maybeTrackMarkedRead(maxChapter)
             }
+            if (chaptersBecomingRead.isNotEmpty()) {
+                maybeDeleteReadDownloads(chaptersBecomingRead)
+                maybeOfferDownloadsCleanup()
+            }
         }
     }
 
-    fun toggleSelection(chapterId: Long) {
-        val state = successState ?: return
-        val selected = state.selectedChapterIds.contains(chapterId)
-        updateSuccessState {
-            if (selected) {
-                it.copy(selectedChapterIds = it.selectedChapterIds - chapterId)
+    fun toggleSelection(
+        chapterId: Long,
+        userSelected: Boolean = false,
+        fromLongPress: Boolean = false,
+    ) {
+        if (successState == null) return
+        updateSuccessState { state ->
+            val visible = state.processedChapters
+            val selectedIndex = visible.indexOfFirst { it.id == chapterId }
+            // Only chapters currently rendered in the list are selectable.
+            if (selectedIndex < 0) return@updateSuccessState state
+
+            val wasSelected = state.selectedChapterIds.contains(chapterId)
+            val result = state.selectedChapterIds.toMutableSet()
+            if (wasSelected) {
+                result -= chapterId
             } else {
-                it.copy(selectedChapterIds = it.selectedChapterIds + chapterId)
+                result += chapterId
+                // Long-press selection fills the gap between the tapped chapter and the
+                // existing selection range, mirroring the manga/anime chapter lists. The
+                // anchors are derived from the current visible selection on every press so
+                // filtering and chapter paging can never leave a stale index behind.
+                if (userSelected && fromLongPress) {
+                    val anchorFirst = visible.indexOfFirst { it.id in state.selectedChapterIds }
+                    val anchorLast = visible.indexOfLast { it.id in state.selectedChapterIds }
+                    if (anchorFirst >= 0 && anchorLast >= 0) {
+                        val range = when {
+                            selectedIndex < anchorFirst -> (selectedIndex + 1)..<anchorFirst
+                            selectedIndex > anchorLast -> (anchorLast + 1)..<selectedIndex
+                            else -> null
+                        }
+                        range?.forEach { index -> result += visible[index].id }
+                    }
+                }
             }
+            state.copy(selectedChapterIds = result)
         }
     }
 
@@ -2376,6 +2573,8 @@ class NovelScreenModel(
                         durationMs = 0L,
                     )
                 }
+                maybeDeleteReadDownloads(chaptersToMarkRead)
+                maybeOfferDownloadsCleanup()
             }
             if (!markRead || chaptersToMarkRead.isEmpty()) {
                 toggleAllSelection(false)
@@ -2419,6 +2618,8 @@ class NovelScreenModel(
             if (chaptersToAchieve.isNotEmpty()) {
                 val maxChapter = chaptersToAchieve.maxOf { it.chapterNumber }
                 maybeTrackMarkedRead(maxChapter)
+                maybeDeleteReadDownloads(chaptersToAchieve)
+                maybeOfferDownloadsCleanup()
             }
             toggleAllSelection(false)
         }
@@ -2760,15 +2961,34 @@ class NovelScreenModel(
         chapterIds: Set<Long>,
         isTranslating: Boolean,
     ) {
-        successState ?: return
+        val current = successState ?: return
         if (chapterIds.isEmpty()) return
 
-        updateSuccessState { current ->
-            val translatedCacheChapterIds = NovelReaderTranslationDiskCacheStore.chapterIds(
-                current.chapters.map { it.id },
-                resolveReaderSettings(current.novel.source).geminiTargetLang,
+        if (isTranslating) {
+            val needsUpdate = chapterIds.any { chapterId ->
+                val state = current.chapterActionStates[chapterId]
+                state != null && state.translateState != NovelChapterActionIconState.InProgress
+            }
+            if (!needsUpdate) return
+        }
+
+        val translatedCacheChapterIds = if (isTranslating) {
+            emptySet()
+        } else {
+            val requirements = resolveCachedReaderSettings(current.novel.source).toTranslationCacheRequirements(
+                replaceRulesFingerprint = replaceRulesFingerprint(novelReaderPreferences.enabledReplaceRules()),
             )
-            val updatedChapterActionStates = current.chapterActionStates.toMutableMap()
+            chapterIds.filterTo(mutableSetOf()) { chapterId ->
+                current.chapterActionStates.containsKey(chapterId) &&
+                    NovelReaderTranslationDiskCacheStore.has(
+                        chapterId = chapterId,
+                        requirements = requirements,
+                    )
+            }
+        }
+
+        updateSuccessState { latest ->
+            val updatedChapterActionStates = latest.chapterActionStates.toMutableMap()
             var changed = false
 
             chapterIds.forEach { chapterId ->
@@ -2785,21 +3005,141 @@ class NovelScreenModel(
                 }
             }
 
-            if (!changed) current else current.copy(chapterActionStates = updatedChapterActionStates)
+            if (!changed) latest else latest.copy(chapterActionStates = updatedChapterActionStates)
         }
     }
 
     fun deleteDownloadedSelectedChapters() {
-        val state = successState ?: return
-        val selectedDownloadedIds = state.selectedChapterIds.intersect(state.downloadedChapterIds)
-        if (selectedDownloadedIds.isEmpty()) return
+        deleteDownloadedChapters(NovelDownloadDeletionMode.SELECTED)
+    }
 
+    fun deleteDownloadedChapters(mode: NovelDownloadDeletionMode) {
+        val state = successState ?: return
+        val ids: Set<Long> = when (mode) {
+            NovelDownloadDeletionMode.SELECTED -> state.selectedChapterIds.intersect(state.downloadedChapterIds)
+            NovelDownloadDeletionMode.ALL -> state.downloadedChapterIds
+            NovelDownloadDeletionMode.READ -> state.chapters.asSequence()
+                .filter { it.read && it.id in state.downloadedChapterIds }
+                .map { it.id }
+                .toSet()
+        }
+        if (ids.isEmpty()) return
+        startDownloadedChaptersDeletion(
+            ids = ids,
+            silent = false,
+            clearSelection = mode == NovelDownloadDeletionMode.SELECTED,
+        )
+    }
+
+    fun hideDeletionProgress() {
+        updateSuccessState { it.copy(deletionProgress = null) }
+    }
+
+    /**
+     * Runs the deletion with NonCancellable so leaving the screen never aborts a batch midway
+     * (a half-deleted 2000-chapter batch with a stale cache was the reported production bug).
+     * Full cleanup (ids == all downloaded) reuses deleteNovel: one SAF directory delete instead
+     * of thousands of per-file operations.
+     */
+    private fun startDownloadedChaptersDeletion(
+        ids: Set<Long>,
+        silent: Boolean,
+        clearSelection: Boolean,
+    ) {
+        val state = successState ?: return
+        if (ids.isEmpty()) return
+        val novel = state.novel
+        val isFullCleanup = ids == state.downloadedChapterIds
         screenModelScope.launchIO {
-            novelDownloadManager.deleteChapters(state.novel, selectedDownloadedIds)
-            updateSuccessState {
-                it.copy(downloadedChapterIds = it.downloadedChapterIds - selectedDownloadedIds)
+            withContext(NonCancellable) {
+                if (!silent) {
+                    updateSuccessState {
+                        it.copy(deletionProgress = State.Success.ChapterDeletionProgress(0, ids.size))
+                    }
+                }
+                val deleted = if (isFullCleanup) {
+                    novelDownloadManager.deleteNovel(novel)
+                    ids.size
+                } else if (!silent) {
+                    novelDownloadManager.deleteChapters(novel, ids) { done, total ->
+                        updateSuccessState {
+                            it.copy(deletionProgress = State.Success.ChapterDeletionProgress(done, total))
+                        }
+                    }
+                } else {
+                    novelDownloadManager.deleteChapters(novel, ids)
+                }
+                updateSuccessState {
+                    it.copy(
+                        downloadedChapterIds = it.downloadedChapterIds - ids,
+                        deletionProgress = null,
+                    )
+                }
+                if (clearSelection) toggleAllSelection(false)
+                if (!silent) {
+                    runCatching {
+                        snackbarHostState.showSnackbar(
+                            message = context.stringResource(AYMR.strings.novel_delete_downloaded_done, deleted),
+                        )
+                    }
+                }
             }
-            toggleAllSelection(false)
+        }
+    }
+
+    /**
+     * Manga-parity auto-cleanup (cf. SetReadStatus + MangaDownloadManager.getChaptersToDelete):
+     * when "Remove when marked as read" is on, delete the downloads of chapters that just became
+     * read. Bookmarked chapters are kept unless the user opted in; novels in excluded categories
+     * keep their read-chapter downloads. Silent: no dialog, no snackbar — state updates only.
+     */
+    private suspend fun maybeDeleteReadDownloads(chaptersMarkedRead: List<NovelChapter>) {
+        if (chaptersMarkedRead.isEmpty()) return
+        if (!downloadPreferences.removeAfterMarkedAsRead().get()) return
+        val state = successState ?: return
+        val downloadedIds = state.downloadedChapterIds
+        if (downloadedIds.isEmpty()) return
+        val allowBookmarked = downloadPreferences.removeBookmarkedChapters().get()
+        var candidates = chaptersMarkedRead.filter { it.id in downloadedIds && (allowBookmarked || !it.bookmark) }
+        val excludedCategories = downloadPreferences.removeExcludeNovelCategories().get()
+            .mapNotNull { it.toLongOrNull() }
+        if (candidates.isNotEmpty() && excludedCategories.isNotEmpty()) {
+            val novelCategoryIds = getNovelCategories.await(state.novel.id).mapTo(mutableSetOf()) { it.id }
+            if (novelCategoryIds.intersect(excludedCategories).isNotEmpty()) {
+                candidates = emptyList()
+            }
+        }
+        if (candidates.isEmpty()) return
+        startDownloadedChaptersDeletion(
+            ids = candidates.mapTo(mutableSetOf()) { it.id },
+            silent = true,
+            clearSelection = false,
+        )
+    }
+
+    /**
+     * One-shot, non-intrusive offer per screen instance: when the novel just became fully read
+     * (or already is, on open) and still has downloads, suggest cleaning them up. Skipped when
+     * removeAfterMarkedAsRead is on — the auto-cleanup handles that case.
+     */
+    private suspend fun maybeOfferDownloadsCleanup() {
+        if (downloadsCleanupOfferShown) return
+        if (downloadPreferences.removeAfterMarkedAsRead().get()) return
+        val state = successState ?: return
+        val downloadedCount = state.downloadedChapterIds.size
+        if (downloadedCount == 0) return
+        if (!state.chapters.all { it.read }) return
+        downloadsCleanupOfferShown = true
+        val result = runCatching {
+            snackbarHostState.showSnackbar(
+                message = context.stringResource(AYMR.strings.novel_delete_downloaded_offer, downloadedCount),
+                actionLabel = context.stringResource(MR.strings.action_delete),
+                duration = SnackbarDuration.Long,
+                withDismissAction = true,
+            )
+        }.getOrNull() ?: return
+        if (result == SnackbarResult.ActionPerformed) {
+            deleteDownloadedChapters(NovelDownloadDeletionMode.ALL)
         }
     }
 
@@ -2839,7 +3179,7 @@ class NovelScreenModel(
         onProgress: (NovelEpubExportProgress) -> Unit = {},
     ): NovelEpubExportResult {
         val state = successState ?: return NovelEpubExportResult.Failure(NovelEpubExportFailure.UNKNOWN)
-        val readerSettings = resolveReaderSettings(state.novel.source)
+        val readerSettings = resolveProfileReaderSettings(state.novel.source)
         val stylesheet = NovelEpubStyleBuilder.buildStylesheet(
             settings = readerSettings,
             sourceId = state.novel.source,
@@ -3075,6 +3415,7 @@ class NovelScreenModel(
             val bookBuildProgress: eu.kanade.tachiyomi.data.book.novel.NovelBookBuildProgress? = null,
             /** Set when a build was refused because some chapters are not downloaded yet. */
             val bookMissingChapterCount: Int? = null,
+            val deletionProgress: ChapterDeletionProgress? = null,
         ) : State {
             /**
              * True when the compiled book was built from a different chapter set than the title
@@ -3117,10 +3458,51 @@ class NovelScreenModel(
             val trackingAvailable: Boolean
                 get() = trackingCount > 0
 
-            val processedChapters by lazy {
-                val displayChapters = chapterSourcePreview ?: chapters
+            val processedChapters: List<NovelChapter>
+                get() {
+                    synchronized(processedMemoLock) {
+                        if (processedMemoKey?.matches(this) != true) {
+                            recomputeProcessedChaptersMemo()
+                        }
+                        return processedMemoProcessed
+                    }
+                }
+
+            val targetChapterIndex: Int
+                get() {
+                    synchronized(processedMemoLock) {
+                        if (processedMemoKey?.matches(this) != true) {
+                            recomputeProcessedChaptersMemo()
+                        }
+                        var index = processedMemoTargetIndex
+                        if (index == null) {
+                            index = TargetChapterCalculator.calculate(processedMemoProcessed) { it.read }
+                            processedMemoTargetIndex = index
+                        }
+                        return index
+                    }
+                }
+
+            private fun displayChaptersForProcessing(): List<NovelChapter> =
+                chapterSourcePreview ?: chapters
+
+            private fun recomputeProcessedChaptersMemo() {
+                processedMemoKey = ProcessedChaptersKey(
+                    display = displayChaptersForProcessing(),
+                    preview = chapterSourcePreview,
+                    unreadFilter = novel.unreadFilter,
+                    downloadedFilterRaw = novel.downloadedFilterRaw,
+                    downloadedOnly = downloadedOnly,
+                    bookmarkedFilter = novel.bookmarkedFilter,
+                    sorting = novel.sorting,
+                    sortDescending = novel.sortDescending(),
+                    chapterPageEnabled = chapterPageEnabled,
+                    visibleUrls = chapterPageVisibleUrls,
+                    downloadedIds = downloadedChapterIds,
+                )
+                val displayChapters = displayChaptersForProcessing()
                 val chapterSort = Comparator(getNovelChapterSort(novel))
-                displayChapters
+                processedMemoProcessed = displayChapters
                     .asSequence()
                     .filter { chapter ->
                         (
@@ -3136,10 +3518,60 @@ class NovelScreenModel(
                     }
                     .sortedWith(chapterSort)
                     .toList()
+                processedMemoTargetIndex = null
             }
 
-            val targetChapterIndex by lazy {
-                TargetChapterCalculator.calculate(processedChapters) { it.read }
+            @Immutable
+            data class ChapterDeletionProgress(val deleted: Int, val total: Int)
+
+            /**
+             * PERF: updateSuccessState copies this state object on every unrelated mutation
+             * (dialog toggles, progress flags, per-chapter translation updates). Computing the
+             * filter+sort eagerly or via `by lazy` would redo an O(n log n) pass after every copy
+             * even when none of the inputs changed. The memo below caches the result across copies
+             * keyed by the actual inputs, so recomputation happens only when an input really changes.
+             */
+            companion object {
+                private val processedMemoLock = Any()
+                private var processedMemoKey: ProcessedChaptersKey? = null
+                private var processedMemoProcessed: List<NovelChapter> = emptyList()
+                private var processedMemoTargetIndex: Int? = null
+
+                fun clearProcessedMemo() {
+                    synchronized(processedMemoLock) {
+                        processedMemoKey = null
+                        processedMemoProcessed = emptyList()
+                        processedMemoTargetIndex = null
+                    }
+                }
+            }
+
+            private class ProcessedChaptersKey(
+                @JvmField val display: List<NovelChapter>,
+                @JvmField val preview: List<NovelChapter>?,
+                @JvmField val unreadFilter: TriState,
+                @JvmField val downloadedFilterRaw: Long,
+                @JvmField val downloadedOnly: Boolean,
+                @JvmField val bookmarkedFilter: TriState,
+                @JvmField val sorting: Long,
+                @JvmField val sortDescending: Boolean,
+                @JvmField val chapterPageEnabled: Boolean,
+                @JvmField val visibleUrls: Set<String>,
+                @JvmField val downloadedIds: Set<Long>,
+            ) {
+                fun matches(state: Success): Boolean {
+                    return display === state.displayChaptersForProcessing() &&
+                        preview === state.chapterSourcePreview &&
+                        unreadFilter == state.novel.unreadFilter &&
+                        downloadedFilterRaw == state.novel.downloadedFilterRaw &&
+                        downloadedOnly == state.downloadedOnly &&
+                        bookmarkedFilter == state.novel.bookmarkedFilter &&
+                        sorting == state.novel.sorting &&
+                        sortDescending == state.novel.sortDescending() &&
+                        chapterPageEnabled == state.chapterPageEnabled &&
+                        visibleUrls === state.chapterPageVisibleUrls &&
+                        downloadedIds === state.downloadedChapterIds
+                }
             }
         }
     }
@@ -3167,7 +3599,6 @@ class NovelScreenModel(
         val state = successState ?: return
         screenModelScope.launchIO {
             try {
-                val readerSettings = resolveReaderSettings(state.novel.source)
                 val selectedChapterIds = state.selectedChapterIds.ifEmpty { setOf(anchorChapterId) }
                 val resolvedChapterIds = resolveTranslationBatchChapterIds(
                     scope = scope,
@@ -3185,7 +3616,16 @@ class NovelScreenModel(
                     return@launchIO
                 }
 
-                val translationCacheRequirements = readerSettings.toTranslationCacheRequirements()
+                val batchRules = novelReaderPreferences.enabledReplaceRules()
+                val readerSettings = resolveProfileReaderSettings(
+                    sourceId = state.novel.source,
+                    rules = batchRules,
+                    fallbackOnError = false,
+                )
+                val batchReplaceRulesFingerprint = replaceRulesFingerprint(batchRules)
+                val translationCacheRequirements = readerSettings.toTranslationCacheRequirements(
+                    replaceRulesFingerprint = batchReplaceRulesFingerprint,
+                )
                 val alreadyTranslatedChapterIds = resolvedChapterIds.filterTo(mutableSetOf()) { chapterId ->
                     NovelReaderTranslationDiskCacheStore.has(
                         chapterId = chapterId,
@@ -3209,26 +3649,35 @@ class NovelScreenModel(
                         novelId = state.novel.id,
                         batchToken = "",
                         chapterIds = filteredSelection.chapterIdsToEnqueue,
-                        profileSnapshot = readerSettings.toTranslationQueueProfileSnapshot(),
+                        profileSnapshot = readerSettings.toTranslationQueueProfileSnapshot(
+                            replaceRulesFingerprint = batchReplaceRulesFingerprint,
+                            replaceRulesSnapshot = batchRules,
+                        ),
                         forceRetranslate = forceRetranslate,
                     ),
                 )
                 if (result.enqueuedCount > 0) {
-                    TranslationJob.runImmediately(context.applicationContext)
                     dismissDialog()
-                    val skippedText = if (filteredSelection.skippedAlreadyTranslatedCount > 0) {
-                        " Пропущено уже переведённых: ${filteredSelection.skippedAlreadyTranslatedCount}."
-                    } else {
-                        ""
-                    }
                     snackbarHostState.showSnackbar(
-                        message = "Поставлено в очередь: ${result.enqueuedCount} глав.$skippedText",
+                        message = context.stringResource(
+                            AYMR.strings.novel_ai_translation_batch_queued,
+                            result.enqueuedCount,
+                            filteredSelection.skippedAlreadyTranslatedCount,
+                            result.conflictingCount,
+                        ),
                     )
                 } else {
                     snackbarHostState.showSnackbar(
-                        message = "Не удалось добавить главы в очередь.",
+                        message = context.stringResource(
+                            AYMR.strings.novel_ai_translation_batch_queued,
+                            result.enqueuedCount,
+                            filteredSelection.skippedAlreadyTranslatedCount,
+                            result.conflictingCount,
+                        ),
                     )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 snackbarHostState.showSnackbar(
                     message = "Не удалось запустить очередь перевода: ${e.message}",
@@ -3243,6 +3692,7 @@ class NovelScreenModel(
 
     companion object {
         private const val FAST_CACHE_MAX_ITEMS = 24
+        private const val CACHE_WRITE_THROTTLE_MS = 2_000L
         private val stateCache = object : LinkedHashMap<Long, State.Success>(
             FAST_CACHE_MAX_ITEMS + 1,
             1f,
@@ -3252,6 +3702,7 @@ class NovelScreenModel(
                 return size > FAST_CACHE_MAX_ITEMS
             }
         }
+        private val lastCacheWriteMs = HashMap<Long, Long>()
 
         @Synchronized
         private fun restoreStateFromCache(novelId: Long): State.Success? {
@@ -3261,6 +3712,10 @@ class NovelScreenModel(
         @Synchronized
         private fun cacheState(state: State.Success?) {
             if (state == null) return
+            if (state.chapterSourcePreview != null) return
+            val now = System.currentTimeMillis()
+            if (now - (lastCacheWriteMs[state.novel.id] ?: 0L) < CACHE_WRITE_THROTTLE_MS) return
+            lastCacheWriteMs[state.novel.id] = now
             stateCache[state.novel.id] = state.copy(
                 isRefreshingData = false,
                 dialog = null,
@@ -3270,6 +3725,13 @@ class NovelScreenModel(
                 scrollIndex = 0,
                 scrollOffset = 0,
             )
+        }
+
+        @Synchronized
+        fun clearMemoryCaches() {
+            stateCache.clear()
+            lastCacheWriteMs.clear()
+            NovelSuggestionsSessionCache.clear()
         }
 
         internal fun selectChaptersForDownload(
@@ -3343,6 +3805,11 @@ class NovelScreenModel(
                     hasTranslationCache(chapter)
             }
         }
+    }
+
+    override fun onDispose() {
+        super.onDispose()
+        State.Success.clearProcessedMemo()
     }
 }
 
@@ -3812,6 +4279,7 @@ internal fun shouldApplyDefaultChapterFlags(novel: Novel): Boolean {
  */
 private object NovelSuggestionsSessionCache {
     private const val TTL_MS = 12 * 60 * 60 * 1000L
+    private const val MAX_ENTRIES = 48
 
     private data class Entry(
         val seed: SuggestionSeed,
@@ -3819,8 +4287,13 @@ private object NovelSuggestionsSessionCache {
         val cachedAt: Long,
     )
 
-    private val entries = java.util.concurrent.ConcurrentHashMap<Long, Entry>()
+    private val entries = object : java.util.LinkedHashMap<Long, Entry>(MAX_ENTRIES + 1, 1f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Entry>?): Boolean {
+            return size > MAX_ENTRIES
+        }
+    }
 
+    @Synchronized
     fun get(novelId: Long, seed: SuggestionSeed? = null): SuggestionState.Success? {
         val entry = entries[novelId] ?: return null
         if (System.currentTimeMillis() - entry.cachedAt > TTL_MS) {
@@ -3831,7 +4304,13 @@ private object NovelSuggestionsSessionCache {
         return entry.state
     }
 
+    @Synchronized
     fun put(novelId: Long, seed: SuggestionSeed, state: SuggestionState.Success) {
         entries[novelId] = Entry(seed, state, System.currentTimeMillis())
+    }
+
+    @Synchronized
+    fun clear() {
+        entries.clear()
     }
 }

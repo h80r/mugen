@@ -6,8 +6,6 @@ import android.content.Intent
 import android.provider.Settings
 import android.webkit.WebStorage
 import android.webkit.WebView
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
@@ -34,10 +32,15 @@ import eu.kanade.domain.source.model.IncognitoPolicy
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.source.service.SourcePreferences.DataSaver
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.components.AuroraFrostCancel
+import eu.kanade.presentation.components.AuroraFrostConfirm
+import eu.kanade.presentation.components.AuroraFrostDialog
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.components.TabbedScreen
+import eu.kanade.presentation.more.settings.LocalSettingsUiStyle
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.PreferenceScreen
+import eu.kanade.presentation.more.settings.SettingsUiStyle
 import eu.kanade.presentation.more.settings.screen.advanced.ClearAnimeDatabaseScreen
 import eu.kanade.presentation.more.settings.screen.advanced.ClearDatabaseScreen
 import eu.kanade.presentation.more.settings.screen.advanced.ClearNovelDatabaseScreen
@@ -505,9 +508,12 @@ object SettingsAdvancedScreen : Screen() {
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_refresh_library_covers),
                     onClick = {
-                        AnimeLibraryUpdateJob.startNow(context)
-                        MangaLibraryUpdateJob.startNow(context)
-                        NovelLibraryUpdateJob.startNow(context)
+                        // I15: library startNow is suspend (blocking WM guard) - off MAIN.
+                        scope.launch {
+                            AnimeLibraryUpdateJob.startNow(context)
+                            MangaLibraryUpdateJob.startNow(context)
+                            NovelLibraryUpdateJob.startNow(context)
+                        }
                         AnimeMetadataUpdateJob.startNow(context)
                         MangaMetadataUpdateJob.startNow(context)
                     },
@@ -537,16 +543,6 @@ object SettingsAdvancedScreen : Screen() {
     private fun getReaderGroup(
         basePreferences: BasePreferences,
     ): Preference.PreferenceGroup {
-        val context = LocalContext.current
-        val chooseColorProfile = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenDocument(),
-        ) { uri ->
-            uri?.let {
-                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                context.contentResolver.takePersistableUriPermission(uri, flags)
-                basePreferences.displayProfile().set(uri.toString())
-            }
-        }
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_reader),
             preferenceItems = persistentListOf(
@@ -569,18 +565,6 @@ object SettingsAdvancedScreen : Screen() {
                     },
                     enabled = !ImageUtil.HARDWARE_BITMAP_UNSUPPORTED &&
                         GLUtil.DEVICE_TEXTURE_LIMIT > GLUtil.SAFE_TEXTURE_LIMIT,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = basePreferences.alwaysDecodeLongStripWithSSIV(),
-                    title = stringResource(MR.strings.pref_always_decode_long_strip_with_ssiv_2),
-                    subtitle = stringResource(MR.strings.pref_always_decode_long_strip_with_ssiv_summary),
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(MR.strings.pref_display_profile),
-                    subtitle = basePreferences.displayProfile().get(),
-                    onClick = {
-                        chooseColorProfile.launch(arrayOf("*/*"))
-                    },
                 ),
             ),
         )
@@ -606,84 +590,153 @@ object SettingsAdvancedScreen : Screen() {
 
         if (shizukuMissing) {
             val dismiss = { shizukuMissing = false }
-            AlertDialog(
-                onDismissRequest = dismiss,
-                title = { Text(text = stringResource(MR.strings.ext_installer_shizuku)) },
-                text = {
-                    Text(
-                        text = stringResource(MR.strings.ext_installer_shizuku_unavailable_dialog),
-                    )
-                },
-                dismissButton = {
-                    TextButton(onClick = dismiss) {
-                        Text(text = stringResource(MR.strings.action_cancel))
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            dismiss()
-                            uriHandler.openUri("https://shizuku.rikka.app/download")
-                        },
-                    ) {
-                        Text(text = stringResource(MR.strings.action_ok))
-                    }
-                },
-            )
+            val dialogContent: @Composable () -> Unit = {
+                Text(
+                    text = stringResource(MR.strings.ext_installer_shizuku_unavailable_dialog),
+                )
+            }
+            if (LocalSettingsUiStyle.current == SettingsUiStyle.Aurora) {
+                AuroraFrostDialog(
+                    onDismiss = dismiss,
+                    title = stringResource(MR.strings.ext_installer_shizuku),
+                    footer = {
+                        AuroraFrostCancel(
+                            label = stringResource(MR.strings.action_cancel),
+                            onClick = dismiss,
+                        )
+                        AuroraFrostConfirm(
+                            label = stringResource(MR.strings.action_ok),
+                            onClick = {
+                                dismiss()
+                                uriHandler.openUri("https://shizuku.rikka.app/download")
+                            },
+                        )
+                    },
+                ) {
+                    dialogContent()
+                }
+            } else {
+                AlertDialog(
+                    onDismissRequest = dismiss,
+                    title = { Text(text = stringResource(MR.strings.ext_installer_shizuku)) },
+                    text = { dialogContent() },
+                    dismissButton = {
+                        TextButton(onClick = dismiss) {
+                            Text(text = stringResource(MR.strings.action_cancel))
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                dismiss()
+                                uriHandler.openUri("https://shizuku.rikka.app/download")
+                            },
+                        ) {
+                            Text(text = stringResource(MR.strings.action_ok))
+                        }
+                    },
+                )
+            }
         }
         if (dhizukuMissing) {
             val dismiss = { dhizukuMissing = false }
-            AlertDialog(
-                onDismissRequest = dismiss,
-                title = { Text(text = stringResource(MR.strings.ext_installer_dhizuku)) },
-                text = {
-                    Text(
-                        text = stringResource(MR.strings.ext_installer_dhizuku_unavailable_dialog),
-                    )
-                },
-                dismissButton = {
-                    TextButton(onClick = dismiss) {
-                        Text(text = stringResource(MR.strings.action_cancel))
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            dismiss()
-                            uriHandler.openUri("https://github.com/iamr0s/Dhizuku")
-                        },
-                    ) {
-                        Text(text = stringResource(MR.strings.action_ok))
-                    }
-                },
-            )
+            val dialogContent: @Composable () -> Unit = {
+                Text(
+                    text = stringResource(MR.strings.ext_installer_dhizuku_unavailable_dialog),
+                )
+            }
+            if (LocalSettingsUiStyle.current == SettingsUiStyle.Aurora) {
+                AuroraFrostDialog(
+                    onDismiss = dismiss,
+                    title = stringResource(MR.strings.ext_installer_dhizuku),
+                    footer = {
+                        AuroraFrostCancel(
+                            label = stringResource(MR.strings.action_cancel),
+                            onClick = dismiss,
+                        )
+                        AuroraFrostConfirm(
+                            label = stringResource(MR.strings.action_ok),
+                            onClick = {
+                                dismiss()
+                                uriHandler.openUri("https://github.com/iamr0s/Dhizuku")
+                            },
+                        )
+                    },
+                ) {
+                    dialogContent()
+                }
+            } else {
+                AlertDialog(
+                    onDismissRequest = dismiss,
+                    title = { Text(text = stringResource(MR.strings.ext_installer_dhizuku)) },
+                    text = { dialogContent() },
+                    dismissButton = {
+                        TextButton(onClick = dismiss) {
+                            Text(text = stringResource(MR.strings.action_cancel))
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                dismiss()
+                                uriHandler.openUri("https://github.com/iamr0s/Dhizuku")
+                            },
+                        ) {
+                            Text(text = stringResource(MR.strings.action_ok))
+                        }
+                    },
+                )
+            }
         }
         if (autoUpdateSecurityNotice) {
             val dismiss = { autoUpdateSecurityNotice = false }
-            AlertDialog(
-                onDismissRequest = dismiss,
-                title = { Text(text = stringResource(MR.strings.ext_auto_update_security_title)) },
-                text = {
-                    Text(
-                        text = stringResource(MR.strings.ext_auto_update_security_dialog),
-                    )
-                },
-                dismissButton = {
-                    TextButton(onClick = dismiss) {
-                        Text(text = stringResource(MR.strings.action_cancel))
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            dismiss()
-                            autoUpdatePref.set(true)
-                        },
-                    ) {
-                        Text(text = stringResource(MR.strings.action_ok))
-                    }
-                },
-            )
+            val dialogContent: @Composable () -> Unit = {
+                Text(
+                    text = stringResource(MR.strings.ext_auto_update_security_dialog),
+                )
+            }
+            if (LocalSettingsUiStyle.current == SettingsUiStyle.Aurora) {
+                AuroraFrostDialog(
+                    onDismiss = dismiss,
+                    title = stringResource(MR.strings.ext_auto_update_security_title),
+                    footer = {
+                        AuroraFrostCancel(
+                            label = stringResource(MR.strings.action_cancel),
+                            onClick = dismiss,
+                        )
+                        AuroraFrostConfirm(
+                            label = stringResource(MR.strings.action_ok),
+                            onClick = {
+                                dismiss()
+                                autoUpdatePref.set(true)
+                            },
+                        )
+                    },
+                ) {
+                    dialogContent()
+                }
+            } else {
+                AlertDialog(
+                    onDismissRequest = dismiss,
+                    title = { Text(text = stringResource(MR.strings.ext_auto_update_security_title)) },
+                    text = { dialogContent() },
+                    dismissButton = {
+                        TextButton(onClick = dismiss) {
+                            Text(text = stringResource(MR.strings.action_cancel))
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                dismiss()
+                                autoUpdatePref.set(true)
+                            },
+                        ) {
+                            Text(text = stringResource(MR.strings.action_ok))
+                        }
+                    },
+                )
+            }
         }
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.label_extensions),

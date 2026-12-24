@@ -109,10 +109,24 @@ internal fun resolveRendererSettingsAvailability(
 }
 
 internal fun areChapterSwipeControlsEnabled(
-    swipeGesturesEnabled: Boolean,
     pageReaderEnabled: Boolean,
 ): Boolean {
-    return swipeGesturesEnabled && !pageReaderEnabled
+    return !pageReaderEnabled
+}
+
+internal data class SpreadSettingsAvailability(
+    val spreadEnabled: Boolean,
+    val cutoutGuardEnabled: Boolean,
+)
+
+internal fun resolveSpreadSettingsAvailability(
+    bookModeEnabled: Boolean,
+): SpreadSettingsAvailability {
+    val enabled = !bookModeEnabled
+    return SpreadSettingsAvailability(
+        spreadEnabled = enabled,
+        cutoutGuardEnabled = enabled,
+    )
 }
 
 internal fun shouldDismissReaderSettingsDialogAfterFamilyChange(

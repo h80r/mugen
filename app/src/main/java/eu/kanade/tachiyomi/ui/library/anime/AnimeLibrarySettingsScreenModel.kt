@@ -1,11 +1,17 @@
 package eu.kanade.tachiyomi.ui.library.anime
 
 import cafe.adriel.voyager.core.model.ScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.getAndSet
@@ -28,6 +34,26 @@ class AnimeLibrarySettingsScreenModel(
     trackerManager: TrackerManager = Injekt.get(),
 ) : ScreenModel {
 
+    /**
+     * Owned process-lifetime scope - deliberately NOT Voyager's screenModelScope store
+     * dependency. This model is held by tab data objects for the whole process (J1), but
+     * ScreenModelStore keys the scope of an UNREGISTERED model under lastScreenModelKey -
+     * whichever screen model was remembered last app-wide (e.g. a pushed MangaScreen). When
+     * that screen pops, the store's prefix sweep cancels the borrowed scope: every pipeline
+     * and preference collector of this model dies silently, later gate re-writes are no-ops
+     * and the library section is stuck on LoadingScreen until a process restart (the v0.62.8
+     * "Manga section spins forever after finishing a manhwa" report). This member shadows the
+     * imported extension for the whole class; same pattern as ReaderSettingsScreenModel.
+     * Regression net: LibrarySharedModelScopeTest.
+     */
+    private val screenModelScope: CoroutineScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate + CoroutineName("AnimeLibrarySettingsScreenModel"),
+    )
+
+    override fun onDispose() {
+        screenModelScope.cancel()
+    }
+
     val trackersFlow = trackerManager.loggedInTrackersFlow()
         .stateIn(
             scope = screenModelScope,
@@ -49,13 +75,20 @@ class AnimeLibrarySettingsScreenModel(
         setAnimeDisplayMode.await(mode)
     }
 
+    // D4: serialize setSort - the interactor writes the sort preference BEFORE suspending on
+    // the category-flags DB update, so concurrent launches (fast taps on sort options) could
+    // finish out of order and leave the preference and the library order permanently desynced.
+    private val sortMutex = Mutex()
+
     fun setSort(
         category: Category?,
         mode: AnimeLibrarySort.Type,
         direction: AnimeLibrarySort.Direction,
     ) {
         screenModelScope.launchIO {
-            setSortModeForCategory.await(category, mode, direction)
+            sortMutex.withLock {
+                setSortModeForCategory.await(category, mode, direction)
+            }
         }
     }
 }

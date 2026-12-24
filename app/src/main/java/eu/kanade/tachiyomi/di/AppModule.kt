@@ -2,9 +2,12 @@ package eu.kanade.tachiyomi.di
 
 import android.app.Application
 import android.content.Context
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.os.Build
 import android.util.Log
+import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import aniyomi.core.common.torrent.TorrentServerApi
@@ -16,9 +19,16 @@ import data.Mangas
 import dataanime.Animehistory
 import dataanime.Animes
 import dataanime.Episodes
+import dataanime.Reels_album_watched
+import dataanime.Reels_albums
+import dataanime.Reels_candidate
+import dataanime.Reels_consumption
+import dataanime.Reels_favorites
+import dataanime.Reels_follows
+import dataanime.Reels_hidden
+import dataanime.Reels_watch_history
 import datanovel.Novel_chapters
 import datanovel.Novel_history
-import datanovel.Novel_quotes
 import datanovel.Novels
 import dev.h80r.mugen.BuildConfig
 import eu.kanade.domain.extension.novel.interactor.TrustNovelExtension
@@ -39,6 +49,8 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadProvider
 import eu.kanade.tachiyomi.data.download.novel.NovelDownloadCache
+import eu.kanade.tachiyomi.data.download.novel.NovelDownloadManager
+import eu.kanade.tachiyomi.data.download.novel.NovelTranslatedDownloadManager
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.sync.service.GoogleDriveService
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -66,7 +78,6 @@ import eu.kanade.tachiyomi.extension.novel.api.NovelPluginIndexFetcher
 import eu.kanade.tachiyomi.extension.novel.api.NovelPluginIndexParser
 import eu.kanade.tachiyomi.extension.novel.api.NovelPluginRepoProvider
 import eu.kanade.tachiyomi.extension.novel.kotlin.KotlinNovelExtensionInstaller
-import eu.kanade.tachiyomi.extension.novel.repo.InMemoryNovelPluginStorage
 import eu.kanade.tachiyomi.extension.novel.repo.NovelPluginRepoParser
 import eu.kanade.tachiyomi.extension.novel.repo.NovelPluginRepoService
 import eu.kanade.tachiyomi.extension.novel.repo.NovelPluginRepoServiceContract
@@ -90,6 +101,7 @@ import eu.kanade.tachiyomi.ui.player.subtitle.translation.SubtitleTranslationCoo
 import eu.kanade.tachiyomi.ui.player.subtitle.translation.SubtitleTranslationDiskCache
 import eu.kanade.tachiyomi.ui.player.subtitle.translation.SubtitleTranslationProviderId
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.util.system.DeviceUtil
 import io.requery.android.database.sqlite.RequerySQLiteOpenHelperFactory
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -97,6 +109,7 @@ import mihon.domain.extensionrepo.novel.interactor.GetNovelExtensionRepo
 import nl.adaptivity.xmlutil.XmlDeclMode.Charset
 import nl.adaptivity.xmlutil.core.XmlVersion
 import nl.adaptivity.xmlutil.serialization.XML
+import nl.adaptivity.xmlutil.serialization.XmlConfig
 import tachiyomi.core.common.storage.AndroidStorageFolderProvider
 import tachiyomi.data.AnimeUpdateStrategyColumnAdapter
 import tachiyomi.`data`.Database
@@ -141,7 +154,9 @@ import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.api.addSingletonFactory
 import uy.kohesive.injekt.api.get
 import java.io.File
-import eu.kanade.tachiyomi.extension.novel.repo.NovelPluginStorage as NovelRepoPluginStorage
+import io.requery.android.database.DatabaseErrorHandler as RequeryDatabaseErrorHandler
+import io.requery.android.database.sqlite.SQLiteDatabase as RequerySQLiteDatabase
+import io.requery.android.database.sqlite.SQLiteDatabaseConfiguration as RequerySQLiteDatabaseConfiguration
 
 class AppModule(val app: Application) : InjektModule {
     companion object {
@@ -150,57 +165,192 @@ class AppModule(val app: Application) : InjektModule {
 
     /**
      * If a previous/dev build created an incompatible or partially initialized SQLite file
-     * (e.g. correct user_version but missing tables after an interrupted migration), the app
-     * will crash on the first query. Self-heal by deleting the file so SQLDelight recreates it.
+     * (e.g. non-zero user_version but missing required tables after an interrupted migration),
+     * or the file is explicitly corrupted, self-heal by deleting it so SQLDelight recreates it.
      *
-     * This helper is intentionally generic: pass the database file name and one required table
-     * name. If the table is absent (or the file cannot be opened), the DB files are deleted.
+     * CRITICAL:
+     * 1. Always inspect with the same SQLite engine that owns the file (Requery in release builds)
+     *    and with OPEN_READWRITE, NEVER OPEN_READONLY: WAL-mode databases with an uncheckpointed
+     *    `-wal` or missing `-shm` (e.g. after OEM background kill or app update) fail to open in
+     *    read-only mode.
+     * 2. Never delete user databases on transient open errors (lock contention, I/O errors,
+     *    WAL recovery errors) — only on verified missing-table schema (user_version > 0) or
+     *    explicit SQLite corruption.
      */
-    private fun ensureDatabaseIsUsable(context: Context, dbName: String, requiredTable: String) {
+    private fun ensureDatabaseIsUsable(
+        context: Context,
+        dbName: String,
+        requiredTable: String,
+        useFrameworkSqlite: Boolean,
+    ) {
         val dbFile = context.getDatabasePath(dbName)
         if (!dbFile.exists()) return
 
-        val shouldDelete = runCatching {
-            val db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
-            val cursor = db.rawQuery(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=? LIMIT 1",
-                arrayOf(requiredTable),
-            )
-            val hasRequiredTable = cursor.moveToFirst()
-            cursor.close()
-            db.close()
-            !hasRequiredTable
-        }.getOrElse { true }
+        val outcome = inspectDatabaseUsability(
+            dbFile = dbFile,
+            requiredTable = requiredTable,
+            useFrameworkSqlite = useFrameworkSqlite,
+        )
 
-        if (shouldDelete) {
-            // `Context.deleteDatabase()` can fail if the DB is locked/open in another process.
-            // Be aggressive: try deleteDatabase first, then delete DB/WAL/SHM files directly.
-            Log.w(LOG_TAG, "DB '$dbName' missing required table '$requiredTable', recreating: ${dbFile.absolutePath}")
+        when (outcome) {
+            DatabaseUsabilityOutcome.Usable -> return
+            DatabaseUsabilityOutcome.KeepOnTransientError -> {
+                Log.w(
+                    LOG_TAG,
+                    "Transient error inspecting DB '$dbName'; keeping existing files so SQLDelight can open/recover it: ${dbFile.absolutePath}",
+                )
+                return
+            }
+            DatabaseUsabilityOutcome.RecreateMissingRequiredTable,
+            DatabaseUsabilityOutcome.RecreateCorrupted,
+            -> {
+                Log.w(
+                    LOG_TAG,
+                    "DB '$dbName' unusable ($outcome, requiredTable='$requiredTable'), recreating: ${dbFile.absolutePath}",
+                )
 
-            runCatching { context.deleteDatabase(dbName) }
+                runCatching { context.deleteDatabase(dbName) }
 
-            // Defensive cleanup to avoid the "no such table" crash loop.
-            runCatching { dbFile.delete() }
-            runCatching { File(dbFile.absolutePath + "-wal").delete() }
-            runCatching { File(dbFile.absolutePath + "-shm").delete() }
+                // Defensive cleanup to avoid the "no such table" / corruption crash loop.
+                runCatching { dbFile.delete() }
+                runCatching { File(dbFile.absolutePath + "-wal").delete() }
+                runCatching { File(dbFile.absolutePath + "-shm").delete() }
 
-            if (dbFile.exists()) {
-                Log.e(LOG_TAG, "Failed to delete DB file '$dbName'; app may crash. path=${dbFile.absolutePath}")
+                if (dbFile.exists()) {
+                    Log.e(LOG_TAG, "Failed to delete DB file '$dbName'; app may crash. path=${dbFile.absolutePath}")
+                }
             }
         }
     }
 
-    private fun ensureNovelDatabaseIsUsable(context: Context) =
-        ensureDatabaseIsUsable(context, "tachiyomi.noveldb", "novelsources")
+    /**
+     * Mugen shipped its own novel migration 26 (`novel_quotes`), while upstream's 26 creates
+     * `novel_highlights` and its 27 alters it. A device that ran mugen's 26 would skip upstream's
+     * and then fail on 27. Before upstream's migrations run, rebuild the highlights table in its
+     * 26 shape, move the saved quotes into it and drop `novel_quotes`, so the schema matches
+     * upstream exactly. No-op on databases that never had `novel_quotes`.
+     */
+    private fun reconcileForkNovelQuotes(db: SupportSQLiteDatabase) {
+        val hasForkQuotes = db.query(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'novel_quotes'",
+        ).use { it.moveToFirst() }
+        if (!hasForkQuotes) return
 
-    private fun ensureMangaDatabaseIsUsable(context: Context) =
-        ensureDatabaseIsUsable(context, "tachiyomi.db", "mangas")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS novel_highlights (
+                _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                novel_id INTEGER NOT NULL,
+                chapter_id INTEGER NOT NULL,
+                block_index INTEGER NOT NULL DEFAULT 0,
+                char_start INTEGER NOT NULL DEFAULT 0,
+                char_end_exclusive INTEGER NOT NULL DEFAULT 0,
+                normalized_text TEXT NOT NULL DEFAULT '',
+                color_argb INTEGER NOT NULL DEFAULT 4294688813,
+                note TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY(novel_id) REFERENCES novels(_id) ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS novel_highlights_novel_id_index ON novel_highlights(novel_id)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS novel_highlights_chapter_id_index ON novel_highlights(chapter_id)",
+        )
+        // Offsets stay 0: the quote's text is kept in normalized_text, and the reader finds the
+        // passage by text when no anchor is stored (same matching mugen's quotes used).
+        db.execSQL(
+            """
+            INSERT INTO novel_highlights(novel_id, chapter_id, normalized_text, created_at, updated_at)
+            SELECT c.novel_id, q.chapter_id, q.quote_text, q.saved_at, q.saved_at
+            FROM novel_quotes q
+            JOIN novel_chapters c ON c._id = q.chapter_id
+            """.trimIndent(),
+        )
+        db.execSQL("DROP TABLE novel_quotes")
+    }
 
-    private fun ensureAnimeDatabaseIsUsable(context: Context) =
-        ensureDatabaseIsUsable(context, "tachiyomi.animedb", "animes")
+    private fun inspectDatabaseUsability(
+        dbFile: File,
+        requiredTable: String,
+        useFrameworkSqlite: Boolean,
+    ): DatabaseUsabilityOutcome {
+        var corruptionReported = false
+        return runCatching {
+            if (useFrameworkSqlite) {
+                SQLiteDatabase.openDatabase(
+                    dbFile.absolutePath,
+                    null,
+                    SQLiteDatabase.OPEN_READWRITE,
+                    DatabaseErrorHandler { corruptionReported = true },
+                ).use { db ->
+                    if (corruptionReported) {
+                        return@use DatabaseUsabilityOutcome.RecreateCorrupted
+                    }
+                    val userVersion = db.version
+                    val hasRequiredTable = db.rawQuery(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=? LIMIT 1",
+                        arrayOf(requiredTable),
+                    ).use { cursor ->
+                        cursor.moveToFirst()
+                    }
+                    classifyDatabaseUsability(
+                        hasRequiredTable = hasRequiredTable,
+                        userVersion = userVersion,
+                    )
+                }
+            } else {
+                val config = RequerySQLiteDatabaseConfiguration(
+                    dbFile.absolutePath,
+                    RequerySQLiteDatabase.OPEN_READWRITE,
+                )
+                RequerySQLiteDatabase.openDatabase(
+                    config,
+                    null,
+                    RequeryDatabaseErrorHandler { corruptionReported = true },
+                ).use { db ->
+                    if (corruptionReported) {
+                        return@use DatabaseUsabilityOutcome.RecreateCorrupted
+                    }
+                    val userVersion = db.version
+                    val hasRequiredTable = db.query(
+                        SimpleSQLiteQuery(
+                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=? LIMIT 1",
+                            arrayOf<Any>(requiredTable),
+                        ),
+                    ).use { cursor ->
+                        cursor.moveToFirst()
+                    }
+                    classifyDatabaseUsability(
+                        hasRequiredTable = hasRequiredTable,
+                        userVersion = userVersion,
+                    )
+                }
+            }
+        }.getOrElse { error ->
+            Log.w(LOG_TAG, "DB usability inspection threw for '${dbFile.name}'", error)
+            if (corruptionReported) {
+                DatabaseUsabilityOutcome.RecreateCorrupted
+            } else {
+                classifyDatabaseInspectionFailure(error)
+            }
+        }
+    }
 
-    private fun ensureActivityDatabaseIsUsable(context: Context) =
-        ensureDatabaseIsUsable(context, ActivityDatabase.NAME, "activity_log")
+    private fun ensureNovelDatabaseIsUsable(context: Context, useFrameworkSqlite: Boolean) =
+        ensureDatabaseIsUsable(context, "tachiyomi.noveldb", "novelsources", useFrameworkSqlite)
+
+    private fun ensureMangaDatabaseIsUsable(context: Context, useFrameworkSqlite: Boolean) =
+        ensureDatabaseIsUsable(context, "tachiyomi.db", "mangas", useFrameworkSqlite)
+
+    private fun ensureAnimeDatabaseIsUsable(context: Context, useFrameworkSqlite: Boolean) =
+        ensureDatabaseIsUsable(context, "tachiyomi.animedb", "animes", useFrameworkSqlite)
+
+    private fun ensureActivityDatabaseIsUsable(context: Context, useFrameworkSqlite: Boolean) =
+        ensureDatabaseIsUsable(context, ActivityDatabase.NAME, "activity_log", useFrameworkSqlite)
 
     private fun ensureNotesSchema(
         db: SupportSQLiteDatabase,
@@ -359,116 +509,112 @@ class AppModule(val app: Application) : InjektModule {
         return NovelPluginRuntimeOverrides.fromJson(json, payload)
     }
 
+    private fun setPragma(db: SupportSQLiteDatabase, pragma: String) {
+        val cursor = db.query("PRAGMA $pragma")
+        try {
+            cursor.moveToFirst()
+        } finally {
+            cursor.close()
+        }
+    }
+
+    private fun configureSqlitePerformancePragmas(db: SupportSQLiteDatabase, isLowRam: Boolean) {
+        setPragma(db, "foreign_keys = ON")
+        setPragma(db, "journal_mode = WAL")
+        setPragma(db, "synchronous = NORMAL")
+        setPragma(db, "busy_timeout = 5000")
+        setPragma(db, "temp_store = MEMORY")
+        setPragma(db, "cache_size = ${if (isLowRam) -8000 else -16000}")
+        setPragma(db, "mmap_size = ${if (isLowRam) 0 else 33554432}")
+    }
+
     override fun InjektRegistrar.registerInjectables() {
         addSingleton(app)
 
-        ensureMangaDatabaseIsUsable(app)
-        ensureAnimeDatabaseIsUsable(app)
-        ensureNovelDatabaseIsUsable(app)
-        ensureActivityDatabaseIsUsable(app)
-
-        val sqlDriverManga = AndroidSqliteDriver(
-            schema = Database.Schema,
-            context = app,
-            name = "tachiyomi.db",
-            factory = if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val isLowRam by lazy { DeviceUtil.isLowRamDevice(app) }
+        val useFrameworkSqlite = BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val sqliteFactory = {
+            if (useFrameworkSqlite) {
                 // Support database inspector in Android Studio
                 FrameworkSQLiteOpenHelperFactory()
             } else {
                 RequerySQLiteOpenHelperFactory()
-            },
-            callback = object : AndroidSqliteDriver.Callback(Database.Schema) {
-                override fun onOpen(db: SupportSQLiteDatabase) {
-                    super.onOpen(db)
-                    setPragma(db, "foreign_keys = ON")
-                    setPragma(db, "journal_mode = WAL")
-                    setPragma(db, "synchronous = NORMAL")
-                    migrateMangaNotesSchema(db)
-                }
-                private fun setPragma(db: SupportSQLiteDatabase, pragma: String) {
-                    val cursor = db.query("PRAGMA $pragma")
-                    cursor.moveToFirst()
-                    cursor.close()
-                }
-            },
-        )
+            }
+        }
 
-        val sqlDriverAnime = AndroidSqliteDriver(
-            schema = AnimeDatabase.Schema,
-            context = app,
-            name = "tachiyomi.animedb",
-            factory = if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // Support database inspector in Android Studio
-                FrameworkSQLiteOpenHelperFactory()
-            } else {
-                RequerySQLiteOpenHelperFactory()
-            },
-            callback = object : AndroidSqliteDriver.Callback(AnimeDatabase.Schema) {
-                override fun onOpen(db: SupportSQLiteDatabase) {
-                    super.onOpen(db)
-                    setPragma(db, "foreign_keys = ON")
-                    setPragma(db, "journal_mode = WAL")
-                    setPragma(db, "synchronous = NORMAL")
-                    migrateAnimeNotesSchema(db)
-                }
-                private fun setPragma(db: SupportSQLiteDatabase, pragma: String) {
-                    val cursor = db.query("PRAGMA $pragma")
-                    cursor.moveToFirst()
-                    cursor.close()
-                }
-            },
-        )
+        // Defer ensure*DatabaseIsUsable() out of attachBaseContext() on the main thread:
+        // each DB file is validated lazily (OPEN_READWRITE using the matching SQLite engine)
+        // only when its driver is first requested.
+        val sqlDriverManga by lazy {
+            ensureMangaDatabaseIsUsable(app, useFrameworkSqlite)
+            AndroidSqliteDriver(
+                schema = Database.Schema,
+                context = app,
+                name = "tachiyomi.db",
+                factory = sqliteFactory(),
+                callback = object : AndroidSqliteDriver.Callback(Database.Schema) {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        configureSqlitePerformancePragmas(db, isLowRam)
+                        migrateMangaNotesSchema(db)
+                    }
+                },
+            )
+        }
 
-        val sqlDriverActivity = AndroidSqliteDriver(
-            schema = tachiyomi.db.activity.ActivityDatabase.Schema,
-            context = app,
-            name = ActivityDatabase.NAME,
-            factory = if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // Support database inspector in Android Studio
-                FrameworkSQLiteOpenHelperFactory()
-            } else {
-                RequerySQLiteOpenHelperFactory()
-            },
-            callback = object : AndroidSqliteDriver.Callback(tachiyomi.db.activity.ActivityDatabase.Schema) {
-                override fun onOpen(db: SupportSQLiteDatabase) {
-                    super.onOpen(db)
-                    setPragma(db, "foreign_keys = ON")
-                    setPragma(db, "journal_mode = WAL")
-                    setPragma(db, "synchronous = NORMAL")
-                }
-                private fun setPragma(db: SupportSQLiteDatabase, pragma: String) {
-                    val cursor = db.query("PRAGMA $pragma")
-                    cursor.moveToFirst()
-                    cursor.close()
-                }
-            },
-        )
+        val sqlDriverAnime by lazy {
+            ensureAnimeDatabaseIsUsable(app, useFrameworkSqlite)
+            AndroidSqliteDriver(
+                schema = AnimeDatabase.Schema,
+                context = app,
+                name = "tachiyomi.animedb",
+                factory = sqliteFactory(),
+                callback = object : AndroidSqliteDriver.Callback(AnimeDatabase.Schema) {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        configureSqlitePerformancePragmas(db, isLowRam)
+                        migrateAnimeNotesSchema(db)
+                    }
+                },
+            )
+        }
 
-        val sqlDriverNovel = AndroidSqliteDriver(
-            schema = NovelDatabase.Schema,
-            context = app,
-            name = "tachiyomi.noveldb",
-            factory = if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // Support database inspector in Android Studio
-                FrameworkSQLiteOpenHelperFactory()
-            } else {
-                RequerySQLiteOpenHelperFactory()
-            },
-            callback = object : AndroidSqliteDriver.Callback(NovelDatabase.Schema) {
-                override fun onOpen(db: SupportSQLiteDatabase) {
-                    super.onOpen(db)
-                    setPragma(db, "foreign_keys = ON")
-                    setPragma(db, "journal_mode = WAL")
-                    setPragma(db, "synchronous = NORMAL")
-                    migrateNovelNotesSchema(db)
-                }
-                private fun setPragma(db: SupportSQLiteDatabase, pragma: String) {
-                    val cursor = db.query("PRAGMA $pragma")
-                    cursor.moveToFirst()
-                    cursor.close()
-                }
-            },
-        )
+        val sqlDriverActivity by lazy {
+            ensureActivityDatabaseIsUsable(app, useFrameworkSqlite)
+            AndroidSqliteDriver(
+                schema = tachiyomi.db.activity.ActivityDatabase.Schema,
+                context = app,
+                name = ActivityDatabase.NAME,
+                factory = sqliteFactory(),
+                callback = object : AndroidSqliteDriver.Callback(tachiyomi.db.activity.ActivityDatabase.Schema) {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        configureSqlitePerformancePragmas(db, isLowRam)
+                    }
+                },
+            )
+        }
+
+        val sqlDriverNovel by lazy {
+            ensureNovelDatabaseIsUsable(app, useFrameworkSqlite)
+            AndroidSqliteDriver(
+                schema = NovelDatabase.Schema,
+                context = app,
+                name = "tachiyomi.noveldb",
+                factory = sqliteFactory(),
+                callback = object : AndroidSqliteDriver.Callback(NovelDatabase.Schema) {
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                        reconcileForkNovelQuotes(db)
+                        super.onUpgrade(db, oldVersion, newVersion)
+                    }
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        configureSqlitePerformancePragmas(db, isLowRam)
+                        migrateNovelNotesSchema(db)
+                    }
+                },
+            )
+        }
 
         addSingletonFactory {
             Database(
@@ -499,9 +645,6 @@ class AppModule(val app: Application) : InjektModule {
                     custom_genreAdapter = StringListColumnAdapter,
                     update_strategyAdapter = MangaUpdateStrategyColumnAdapter,
                 ),
-                novel_quotesAdapter = Novel_quotes.Adapter(
-                    saved_atAdapter = DateColumnAdapter,
-                ),
             )
         }
 
@@ -518,6 +661,34 @@ class AppModule(val app: Application) : InjektModule {
                     custom_genreAdapter = StringListColumnAdapter,
                     update_strategyAdapter = AnimeUpdateStrategyColumnAdapter,
                     fetch_typeAdapter = FetchTypeColumnAdapter,
+                ),
+                reels_favoritesAdapter = Reels_favorites.Adapter(
+                    added_atAdapter = DateColumnAdapter,
+                ),
+                reels_followsAdapter = Reels_follows.Adapter(
+                    added_atAdapter = DateColumnAdapter,
+                ),
+                reels_watch_historyAdapter = Reels_watch_history.Adapter(
+                    watched_atAdapter = DateColumnAdapter,
+                ),
+                reels_hiddenAdapter = Reels_hidden.Adapter(
+                    hidden_atAdapter = DateColumnAdapter,
+                ),
+                reels_albumsAdapter = Reels_albums.Adapter(
+                    added_atAdapter = DateColumnAdapter,
+                ),
+                reels_album_watchedAdapter = Reels_album_watched.Adapter(
+                    marked_atAdapter = DateColumnAdapter,
+                ),
+                reels_consumptionAdapter = Reels_consumption.Adapter(
+                    watched_qualified_atAdapter = DateColumnAdapter,
+                    skipped_forward_atAdapter = DateColumnAdapter,
+                    last_action_atAdapter = DateColumnAdapter,
+                ),
+                reels_candidateAdapter = Reels_candidate.Adapter(
+                    discovered_atAdapter = DateColumnAdapter,
+                    last_validated_atAdapter = DateColumnAdapter,
+                    retry_afterAdapter = DateColumnAdapter,
                 ),
             )
         }
@@ -561,15 +732,19 @@ class AppModule(val app: Application) : InjektModule {
             }
         }
         addSingletonFactory {
-            XML {
-                defaultPolicy {
-                    ignoreUnknownChildren()
-                }
-                autoPolymorphic = true
-                xmlDeclMode = Charset
-                indent = 2
-                xmlVersion = XmlVersion.XML10
-            }
+            XML(
+                XmlConfig(
+                    XmlConfig.DefaultBuilder().apply {
+                        policy {
+                            ignoreUnknownChildren()
+                            autoPolymorphic = true
+                        }
+                        xmlDeclMode = Charset
+                        indentString = "  "
+                        xmlVersion = XmlVersion.XML10
+                    },
+                ),
+            )
         }
         addSingletonFactory<ProtoBuf> {
             ProtoBuf
@@ -741,6 +916,7 @@ class AppModule(val app: Application) : InjektModule {
                     ShizukuApkInstallBackendAdapter(app),
                     DhizukuApkInstallBackendAdapter(app),
                 ),
+                pendingInstallStore = PendingApkInstallStore(get()),
             )
         }
         addSingletonFactory { KotlinNovelExtensionInstaller(app, get<NetworkHelper>().client, get(), get()) }
@@ -750,7 +926,6 @@ class AppModule(val app: Application) : InjektModule {
         }
         addSingletonFactory { NovelExtensionUpdateChecker() }
         addSingletonFactory { NovelPluginRepoParser(get()) }
-        addSingletonFactory<NovelRepoPluginStorage> { InMemoryNovelPluginStorage() }
         addSingletonFactory { NovelPluginRepoService(get<NetworkHelper>().client, get()) }
         addSingletonFactory<NovelPluginRepoServiceContract> { get<NovelPluginRepoService>() }
         addSingletonFactory { NovelPluginRepoUpdateInteractor(get(), get(), get()) }
@@ -770,6 +945,10 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { AnimeDownloadManager(app) }
         addSingletonFactory { AnimeDownloadCache(app) }
         addSingletonFactory { NovelDownloadCache() }
+        // F9: shared singletons - per-screen NovelDownloadManager instances defeated the SAF
+        // scan caches (the same pattern was already fixed once elsewhere, see BMG-10).
+        addSingletonFactory { NovelDownloadManager() }
+        addSingletonFactory { NovelTranslatedDownloadManager() }
 
         addSingletonFactory { TrackerManager(app) }
         addSingletonFactory { DelayedAnimeTrackingStore(app) }
@@ -848,7 +1027,11 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { ExternalIntents() }
 
         // Translation system
-        addSingletonFactory { TranslationQueueManager() }
+        addSingletonFactory {
+            TranslationQueueManager(
+                profileRepository = eu.kanade.tachiyomi.data.translation.profile.TranslationProfileServices.repository,
+            )
+        }
         addSingletonFactory { TranslationNotificationManager(app) }
 
         addSingletonFactory<tachiyomi.domain.achievement.repository.ActivityDataRepository> {
@@ -880,4 +1063,50 @@ class AppModule(val app: Application) : InjektModule {
             get<AnimeDownloadManager>()
         }
     }
+}
+
+internal enum class DatabaseUsabilityOutcome {
+    Usable,
+    RecreateMissingRequiredTable,
+    RecreateCorrupted,
+    KeepOnTransientError,
+}
+
+internal fun classifyDatabaseUsability(
+    hasRequiredTable: Boolean,
+    userVersion: Int,
+): DatabaseUsabilityOutcome {
+    return if (!hasRequiredTable && userVersion > 0) {
+        DatabaseUsabilityOutcome.RecreateMissingRequiredTable
+    } else {
+        DatabaseUsabilityOutcome.Usable
+    }
+}
+
+internal fun classifyDatabaseInspectionFailure(error: Throwable): DatabaseUsabilityOutcome {
+    return if (isExplicitDatabaseCorruption(error)) {
+        DatabaseUsabilityOutcome.RecreateCorrupted
+    } else {
+        DatabaseUsabilityOutcome.KeepOnTransientError
+    }
+}
+
+internal fun isExplicitDatabaseCorruption(error: Throwable): Boolean {
+    var current: Throwable? = error
+    val visited = HashSet<Throwable>()
+    while (current != null && visited.add(current)) {
+        val simpleName = current::class.java.simpleName
+        val message = current.message.orEmpty()
+        if (
+            current is SQLiteDatabaseCorruptException ||
+            simpleName == "SQLiteDatabaseCorruptException" ||
+            simpleName == "SQLiteNotADatabaseException" ||
+            message.contains("file is not a database", ignoreCase = true) ||
+            message.contains("database disk image is malformed", ignoreCase = true)
+        ) {
+            return true
+        }
+        current = current.cause
+    }
+    return false
 }

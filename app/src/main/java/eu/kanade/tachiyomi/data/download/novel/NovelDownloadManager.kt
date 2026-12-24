@@ -8,6 +8,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import logcat.LogPriority
+import tachiyomi.core.common.storage.renameToOrCopy
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.novel.model.Novel
 import tachiyomi.domain.items.novelchapter.model.NovelChapter
@@ -16,7 +17,9 @@ import tachiyomi.domain.storage.service.StorageManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.coroutineContext
 import kotlin.system.measureTimeMillis
 
@@ -26,6 +29,7 @@ class NovelDownloadManager(
     private val storageManager: StorageManager? = runCatching { Injekt.get<StorageManager>() }.getOrNull(),
     private val downloadCache: NovelDownloadCache? = runCatching { Injekt.get<NovelDownloadCache>() }.getOrNull(),
     private val chapterFetchTimeoutMillis: Long = DEFAULT_CHAPTER_FETCH_TIMEOUT_MILLIS,
+    internal val clock: () -> Long = System::currentTimeMillis,
     private val fetchChapterText: suspend (Novel, NovelChapter) -> String? = { novel, chapter ->
         sourceManager?.get(novel.source)?.getChapterText(chapter.toSNovelChapter())
     },
@@ -42,9 +46,22 @@ class NovelDownloadManager(
     // is not registered at read time, renamed novel title, etc.). See issue #143.
     private val resolvedNovelDirCache = ConcurrentHashMap<Long, UniFile>()
 
+    // Negative scan cache: a failed full-tree scan (chapter not found anywhere) is remembered
+    // per novel for a short TTL so repeated downloaded-state checks (library refresh, Updates
+    // tab, entry screen) do not re-walk the whole downloads tree every time. The tree is
+    // walked over SAF/DocumentFile, so each scan allocates heavily -- repeated misses on a
+    // large library were an OOM driver on low-heap devices (crash log #bug 0.60).
+    private val failedScanAt = ConcurrentHashMap<Long, Long>()
+
+    private val scanCount = AtomicInteger(0)
+
+    /** Number of full downloads-tree scans performed (test observability). */
+    internal fun debugScanCount(): Int = scanCount.get()
+
     fun invalidateCache() {
         cachedTotalCount = null
         cachedTotalSize = null
+        failedScanAt.clear()
     }
 
     private val legacyRootDir: File?
@@ -134,13 +151,25 @@ class NovelDownloadManager(
             return false
         } ?: return false
         coroutineContext.ensureActive()
-        val file = chapterFile(novel, chapter.id, create = true) ?: return false
-        file.parentFile?.let { resolvedNovelDirCache[novel.id] = it }
+        val novelDir = novelDirectory(novel, create = true) ?: return false
+        resolvedNovelDirCache[novel.id] = novelDir
         var writeElapsed = 0L
         writeElapsed = measureTimeMillis {
-            val outputStream = file.openOutputStream()
-            outputStream.bufferedWriter(Charsets.UTF_8).use { writer ->
-                writer.write(text)
+            val finalName = "${chapter.id}.html"
+            val tempFile = novelDir.findFile("${chapter.id}.html.tmp")
+                ?: novelDir.createFile("${chapter.id}.html.tmp")
+                ?: throw IOException("Failed to create temp file for chapter=${chapter.id}")
+            try {
+                tempFile.openOutputStream().use { output ->
+                    output.bufferedWriter(Charsets.UTF_8).use { writer ->
+                        writer.write(text)
+                    }
+                }
+                novelDir.findFile(finalName)?.delete()
+                tempFile.renameToOrCopy(finalName)
+            } catch (e: Throwable) {
+                tempFile.delete()
+                throw e
             }
         }
         logcat(LogPriority.DEBUG) {
@@ -167,33 +196,80 @@ class NovelDownloadManager(
     }
 
     fun deleteChapter(novel: Novel, chapterId: Long) {
-        findChapterFile(novel, chapterId)?.delete()
-        legacyChapterFile(novel, chapterId)?.delete()
-        invalidateCache()
-        cleanupDirectories(novel)
-        downloadCache?.onChaptersChanged(
-            novel = novel,
-            chapterIds = setOf(chapterId),
-            downloaded = false,
-        )
+        deleteChapters(novel, setOf(chapterId))
     }
 
-    fun deleteChapters(novel: Novel, chapterIds: Collection<Long>) {
-        chapterIds.forEach { chapterId ->
-            findChapterFile(novel, chapterId)?.delete()
-            legacyChapterFile(novel, chapterId)?.delete()
+    /**
+     * Batch-deletes downloaded chapter files.
+     *
+     * Lists each candidate novel directory ONCE (READABLE / READABLE_LEGACY / STABLE_ID /
+     * memoized drift dir, plus the legacy java File dir) instead of running a SAF findFile
+     * (a full directory listing) per chapter — the per-chapter walk made deleting ~2000
+     * chapters take tens of minutes and look like "nothing happens".
+     *
+     * A missing file is not an error: the id is still reconciled in the download cache so
+     * externally-deleted chapters stop showing as downloaded. One failing delete() does not
+     * abort the batch.
+     *
+     * @return number of chapter files actually deleted on disk.
+     */
+    fun deleteChapters(
+        novel: Novel,
+        chapterIds: Collection<Long>,
+        onProgress: ((deleted: Int, total: Int) -> Unit)? = null,
+    ): Int {
+        if (chapterIds.isEmpty()) return 0
+        val wanted = chapterIds.toSet()
+        var targets = collectChapterFiles(novel, wanted)
+        if (targets.isEmpty()) {
+            // Directory-name drift: one full-tree scan memoizes the real directory, then the
+            // cheap batch listing is repeated once. Bounded to a single tree walk per call.
+            findChapterFileByScan(novel, wanted.first())
+            targets = collectChapterFiles(novel, wanted)
+        }
+        val legacyDir = legacyNovelDirectory(novel)
+        val legacyTargets = if (legacyDir?.exists() == true) {
+            wanted.mapNotNull { id -> File(legacyDir, "$id.html").takeIf { it.isFile } }
+        } else {
+            emptyList()
+        }
+        val total = targets.size + legacyTargets.size
+        var deleted = 0
+        targets.forEach { file ->
+            if (runCatching { file.delete() }.getOrDefault(false)) deleted++
+            onProgress?.invoke(deleted, total)
+        }
+        legacyTargets.forEach { file ->
+            if (runCatching { file.delete() }.getOrDefault(false)) deleted++
+            onProgress?.invoke(deleted, total)
         }
         invalidateCache()
         cleanupDirectories(novel)
-        downloadCache?.onChaptersChanged(
-            novel = novel,
-            chapterIds = chapterIds.toSet(),
-            downloaded = false,
-        )
+        downloadCache?.onChaptersChanged(novel = novel, chapterIds = wanted, downloaded = false)
+        return deleted
+    }
+
+    private fun collectChapterFiles(novel: Novel, wanted: Set<Long>): List<UniFile> {
+        if (wanted.isEmpty()) return emptyList()
+        val result = mutableListOf<UniFile>()
+        scopedNovelDirectories(novel).forEach { dir ->
+            dir.listFiles()?.forEach { file ->
+                if (!file.isFile) return@forEach
+                val name = file.name ?: return@forEach
+                if (!name.endsWith(".html")) return@forEach
+                val id = name.substringBeforeLast(".html").toLongOrNull() ?: return@forEach
+                if (id in wanted) result.add(file)
+            }
+        }
+        return result
     }
 
     fun deleteNovel(novel: Novel) {
         NovelDownloadPath.entries.forEach { path ->
+            // The legacy title-only directory can be shared by same-title novels of one source;
+            // removing it wholesale would delete the other novel's chapters. It is cleaned
+            // per-chapter by deleteChapter and removed by cleanupDirectories once empty.
+            if (path == NovelDownloadPath.READABLE_LEGACY) return@forEach
             val scopedDir = novelDirectory(novel, path = path)
             if (scopedDir?.exists() == true) {
                 scopedDir.delete()
@@ -244,6 +320,9 @@ class NovelDownloadManager(
 
     private fun resolveChapterFile(novel: Novel, chapterId: Long): UniFile? {
         chapterFile(novel, chapterId)?.let { return it }
+        // Pre-unique-naming readable directory (title only): still holds downloads from before
+        // the folder scheme gained the novel id suffix.
+        chapterFile(novel, chapterId, path = NovelDownloadPath.READABLE_LEGACY)?.let { return it }
         val stableFile = chapterFile(novel, chapterId, path = NovelDownloadPath.STABLE_ID)
             ?: return findChapterFileByScan(novel, chapterId)
         val readableFile = chapterFile(novel, chapterId, create = true) ?: return stableFile
@@ -259,11 +338,20 @@ class NovelDownloadManager(
                 }
             }
             readableFile
-        }.getOrElse { stableFile }
+        }.getOrElse { error ->
+            // A partially copied READABLE file would shadow the intact STABLE file on the next
+            // lookup (READABLE is checked first), so never leave the truncated copy behind.
+            runCatching { readableFile.delete() }
+            logcat(LogPriority.WARN, error) {
+                "NovelDownloadManager: failed to migrate chapter=$chapterId to the readable dir"
+            }
+            stableFile
+        }
     }
 
     private fun findChapterFile(novel: Novel, chapterId: Long): UniFile? {
         return chapterFile(novel, chapterId)
+            ?: chapterFile(novel, chapterId, path = NovelDownloadPath.READABLE_LEGACY)
             ?: chapterFile(novel, chapterId, path = NovelDownloadPath.STABLE_ID)
             ?: findChapterFileByScan(novel, chapterId)
     }
@@ -288,7 +376,13 @@ class NovelDownloadManager(
             }
         }
 
+        // A recent full-tree scan already ended without this file; walking the whole SAF
+        // tree again within the TTL would just repeat the same heavy IO + allocations.
+        val lastFailedScan = failedScanAt[novel.id]
+        if (lastFailedScan != null && clock() - lastFailedScan < FAILED_SCAN_TTL_MS) return null
+
         val baseDir = rootDir ?: return null
+        scanCount.incrementAndGet()
         baseDir.listFiles()?.forEach { sourceDir ->
             if (!sourceDir.isDirectory) return@forEach
             sourceDir.listFiles()?.forEach { novelDir ->
@@ -296,10 +390,12 @@ class NovelDownloadManager(
                 val file = novelDir.findFile(chapterName)
                 if (file != null && file.isFile) {
                     resolvedNovelDirCache[novel.id] = novelDir
+                    failedScanAt.remove(novel.id)
                     return file
                 }
             }
         }
+        failedScanAt[novel.id] = clock()
         return null
     }
 
@@ -387,7 +483,9 @@ class NovelDownloadManager(
 
     private fun getSourceDirName(novel: Novel, path: NovelDownloadPath): String {
         return when (path) {
-            NovelDownloadPath.READABLE -> getReadableSourceDirName(novel)
+            NovelDownloadPath.READABLE,
+            NovelDownloadPath.READABLE_LEGACY,
+            -> getReadableSourceDirName(novel)
             NovelDownloadPath.STABLE_ID -> DiskUtil.buildValidFilename(novel.source.toString())
         }
     }
@@ -395,6 +493,7 @@ class NovelDownloadManager(
     private fun getNovelDirName(novel: Novel, path: NovelDownloadPath): String {
         return when (path) {
             NovelDownloadPath.READABLE -> getReadableNovelDirName(novel)
+            NovelDownloadPath.READABLE_LEGACY -> getReadableNovelDirNameLegacy(novel)
             NovelDownloadPath.STABLE_ID -> DiskUtil.buildValidFilename(novel.id.toString())
         }
     }
@@ -413,6 +512,13 @@ class NovelDownloadManager(
 
     private fun getReadableNovelDirName(novel: Novel): String {
         val title = novel.title.ifBlank { novel.id.toString() }
+        // Unique per novel id: two same-title novels of one source used to share the folder, and
+        // deleteNovel on one of them wiped the other's chapters.
+        return DiskUtil.buildValidFilename("$title [${novel.id}]")
+    }
+
+    private fun getReadableNovelDirNameLegacy(novel: Novel): String {
+        val title = novel.title.ifBlank { novel.id.toString() }
         return DiskUtil.buildValidFilename(title)
     }
 
@@ -424,10 +530,14 @@ class NovelDownloadManager(
     private companion object {
         const val ROOT_DIR_NAME = "novels"
         const val DEFAULT_CHAPTER_FETCH_TIMEOUT_MILLIS = 30_000L
+
+        // How long a failed full-tree scan result stays trusted before rescanning.
+        const val FAILED_SCAN_TTL_MS = 60_000L
     }
 
     private enum class NovelDownloadPath {
         READABLE,
+        READABLE_LEGACY,
         STABLE_ID,
     }
 }

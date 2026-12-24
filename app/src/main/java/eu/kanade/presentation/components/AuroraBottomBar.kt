@@ -34,10 +34,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import eu.kanade.presentation.theme.AuroraTheme
 import tachiyomi.presentation.core.components.material.NavigationBar
 
@@ -75,14 +76,14 @@ fun AuroraBottomBar(
             .clip(shape)
             .then(
                 if (hazeState != null) {
-                    Modifier.hazeEffect(
-                        state = hazeState,
-                        style = HazeStyle(
-                            backgroundColor = colors.background,
-                            tint = HazeTint(colors.surface.copy(alpha = 0.65f)),
-                            blurRadius = 24.dp,
-                            noiseFactor = 0.12f,
-                        ),
+                    Modifier.hazeBlur(
+                        input = HazeInput.Sources(hazeState),
+                        style = HazeBlurStyle {
+                            backgroundColor(colors.background)
+                            colorEffects(listOf(HazeColorEffect.tint(colors.surface.copy(alpha = 0.65f))))
+                            blurRadius(24.dp)
+                            noiseFactor(0.12f)
+                        },
                     )
                 } else {
                     Modifier.background(colors.surface.copy(alpha = 0.65f))
@@ -98,14 +99,14 @@ fun AuroraBottomBar(
             .clip(shape)
             .then(
                 if (hazeState != null) {
-                    Modifier.hazeEffect(
-                        state = hazeState,
-                        style = HazeStyle(
-                            backgroundColor = colors.background,
-                            tint = HazeTint(colors.surface.copy(alpha = 0.65f)),
-                            blurRadius = 24.dp,
-                            noiseFactor = 0.12f,
-                        ),
+                    Modifier.hazeBlur(
+                        input = HazeInput.Sources(hazeState),
+                        style = HazeBlurStyle {
+                            backgroundColor(colors.background)
+                            colorEffects(listOf(HazeColorEffect.tint(colors.surface.copy(alpha = 0.65f))))
+                            blurRadius(24.dp)
+                            noiseFactor(0.12f)
+                        },
                     )
                 } else {
                     Modifier.background(colors.surface.copy(alpha = 0.65f))

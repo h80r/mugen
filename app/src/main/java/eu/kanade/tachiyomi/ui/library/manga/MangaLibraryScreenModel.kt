@@ -9,7 +9,6 @@ import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMapNotNull
 import cafe.adriel.voyager.core.model.StateScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.fastFilterNot
@@ -28,6 +27,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.library.LibrarySearchQuery
+import eu.kanade.tachiyomi.ui.library.leadingDebounce
 import eu.kanade.tachiyomi.ui.library.resolveLibraryRangeSelectionAdditions
 import eu.kanade.tachiyomi.ui.library.sortPinnedSeriesFirst
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
@@ -44,13 +44,17 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -60,14 +64,17 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.TriState
-import tachiyomi.core.common.util.lang.compareToWithCollator
+import tachiyomi.core.common.util.lang.compareCollationKeys
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
+import tachiyomi.core.common.util.lang.toCollationKey
 import tachiyomi.core.common.util.lang.withIOContext
+import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.manga.interactor.GetVisibleMangaCategories
 import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
@@ -87,8 +94,10 @@ import tachiyomi.domain.library.model.LibraryTrackStatus
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.series.manga.interactor.AddMangasToSeries
 import tachiyomi.domain.series.manga.interactor.CreateMangaSeries
+import tachiyomi.domain.series.manga.interactor.DeleteMangaSeries
 import tachiyomi.domain.series.manga.interactor.GetLibraryMangaSeries
 import tachiyomi.domain.series.manga.interactor.GetMangaIdsInAnySeries
+import tachiyomi.domain.series.manga.interactor.RemoveMangaFromSeries
 import tachiyomi.domain.series.manga.interactor.UpdateMangaSeries
 import tachiyomi.domain.series.manga.model.MangaSeries
 import tachiyomi.domain.source.manga.service.MangaSourceManager
@@ -97,6 +106,7 @@ import tachiyomi.domain.track.manga.model.MangaTrack
 import tachiyomi.source.local.entries.manga.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.text.CollationKey
 import kotlin.random.Random
 
 /**
@@ -118,6 +128,8 @@ class MangaLibraryScreenModel(
     private val createMangaSeries: CreateMangaSeries = Injekt.get(),
     private val addMangasToSeries: AddMangasToSeries = Injekt.get(),
     private val updateMangaSeries: UpdateMangaSeries = Injekt.get(),
+    private val deleteMangaSeries: DeleteMangaSeries = Injekt.get(),
+    private val removeMangaFromSeries: RemoveMangaFromSeries = Injekt.get(),
     private val preferences: BasePreferences = Injekt.get(),
     val libraryPreferences: LibraryPreferences = Injekt.get(),
     private val coverCache: MangaCoverCache = Injekt.get(),
@@ -137,9 +149,43 @@ class MangaLibraryScreenModel(
     ),
 ) {
 
+    /**
+     * Owned process-lifetime scope - deliberately NOT Voyager's screenModelScope store
+     * dependency. This model is held by tab data objects for the whole process (J1), but
+     * ScreenModelStore keys the scope of an UNREGISTERED model under lastScreenModelKey -
+     * whichever screen model was remembered last app-wide (e.g. a pushed MangaScreen). When
+     * that screen pops, the store's prefix sweep cancels the borrowed scope: every pipeline
+     * and preference collector of this model dies silently, later gate re-writes are no-ops
+     * and the library section is stuck on LoadingScreen until a process restart (the v0.62.8
+     * "Manga section spins forever after finishing a manhwa" report). This member shadows the
+     * imported extension for the whole class; same pattern as ReaderSettingsScreenModel.
+     * Regression net: LibrarySharedModelScopeTest.
+     */
+    private val screenModelScope: CoroutineScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate + CoroutineName("MangaLibraryScreenModel"),
+    )
+
+    override fun onDispose() {
+        super.onDispose()
+        screenModelScope.cancel()
+    }
+
     var activeCategoryIndex: Int by libraryPreferences.lastUsedMangaCategory().asState(
         screenModelScope,
     )
+
+    // F1: one shared instance - the raw factory was subscribed 6 times inside the same
+    // pipeline, and each copy emitted independently into the top-level combine, so a single
+    // preference toggle re-ran the full O(N log N) library recompute up to 4 times.
+    private val sharedItemPreferencesFlow: Flow<ItemPreferences> =
+        getLibraryItemPreferencesFlow()
+            .distinctUntilChanged()
+            .shareIn(screenModelScope, SharingStarted.Eagerly, replay = 1)
+
+    // D-M3: all-categories interactor for membership edits (setMangaCategories). Lazy property
+    // rather than a constructor default: the constructor injection list is pinned by the test
+    // harnesses, and this dependency is only needed on the category-edit path.
+    private val getAllCategories: GetMangaCategories by lazy { Injekt.get() }
 
     private val libraryPipelineActive = MutableStateFlow(startActive)
 
@@ -152,7 +198,7 @@ class MangaLibraryScreenModel(
             libraryPipelineActive
                 .flatMapLatest { active ->
                     if (!active) {
-                        emptyFlow<Pair<MangaLibraryMap, List<String>>>()
+                        emptyFlow<Triple<MangaLibraryMap, List<String>, Int>>()
                     } else {
                         val baseLibraryFlow = combine(
                             getLibraryFlow(),
@@ -160,7 +206,7 @@ class MangaLibraryScreenModel(
                             getTrackingFilterFlow(),
                             state.map { it.groupType }.distinctUntilChanged(),
                             getDownloadFilterInvalidationFlow(),
-                            getLibraryItemPreferencesFlow(),
+                            sharedItemPreferencesFlow,
                         ) { flowsArray ->
                             @Suppress("UNCHECKED_CAST")
                             val library = flowsArray[0] as MangaLibraryMap
@@ -176,15 +222,21 @@ class MangaLibraryScreenModel(
                             val sourceCategories = library.keys.toList()
 
                             val languageCache = HashMap<Long, String>()
-                            val libraryLanguages = library.values.flatten()
-                                .mapNotNull { item ->
+                            // F4: collect the language set in place - the whole-library
+                            // flatten+mapNotNull ran on every emission and allocated an
+                            // item-sized list just to derive a tiny set.
+                            val languageSet = HashSet<String>()
+                            library.values.forEach { items ->
+                                items.forEach { item ->
                                     val sourceId = (item as? MangaLibraryItem.Single)?.libraryManga?.manga?.source
                                         ?: (item as? MangaLibraryItem.Series)?.librarySeries?.entries
                                             ?.firstOrNull()?.manga?.source
-                                    sourceId?.let { languageCache.getOrPut(it) { sourceManager.getOrStub(it).lang } }
+                                    sourceId?.let {
+                                        languageSet += languageCache.getOrPut(it) { sourceManager.getOrStub(it).lang }
+                                    }
                                 }
-                                .distinct()
-                                .sorted()
+                            }
+                            val libraryLanguages = languageSet.sorted()
 
                             MangaBaseLibraryResult(
                                 groupType = groupType,
@@ -192,50 +244,65 @@ class MangaLibraryScreenModel(
                                 libraryLanguages = libraryLanguages,
                                 library = library
                                     .applyFilters(itemPreferences, tracks, trackingFilter)
-                                    .applySort(tracks, trackingFilter.keys)
+                                    // E1: grouping BEFORE sorting - applySort sorts each map key's
+                                    // list, and the pseudo-categories produced by applyGrouping
+                                    // carry the effective global sort in their flags
+                                    // (SetSortModeForMangaCategory persists it when grouping is
+                                    // active). The old order sorted only within real categories,
+                                    // so grouped views showed a concatenation of per-category runs
+                                    // and the sort selection was silently ignored.
                                     .applyGrouping(groupType, tracks)
+                                    .applySort(tracks, trackingFilter.keys)
                                     .withFilteredEmptyPlaceholder(sourceCategories, hasActiveFilters),
                             )
                         }
 
                         combine(
                             baseLibraryFlow,
-                            state.map { it.searchQuery }.distinctUntilChanged().debounce(SEARCH_DEBOUNCE_MILLIS),
+                            state.map { it.searchQuery }.distinctUntilChanged().leadingDebounce(SEARCH_DEBOUNCE_MILLIS),
                         ) { baseLibrary, searchQuery ->
                             val librarySearchQuery = searchQuery?.let(::LibrarySearchQuery)
-                            val filteredMap = baseLibrary.library
-                                .mapValues { (_, value) ->
-                                    if (librarySearchQuery != null) {
+                            // F4: with no active query the per-category lists are unchanged -
+                            // rebuilding the whole PersistentMap per emission was pure churn.
+                            val searchedMap = if (librarySearchQuery == null) {
+                                baseLibrary.library
+                            } else {
+                                baseLibrary.library
+                                    .mapValues { (_, value) ->
                                         value.filter { it.matches(librarySearchQuery) }.toPersistentList()
-                                    } else {
-                                        value
                                     }
-                                }
-                                .toPersistentMap()
-                                .let { map ->
-                                    if (
-                                        baseLibrary.groupType == LibraryGroup.BY_DEFAULT ||
-                                        searchQuery != null ||
-                                        baseLibrary.hasActiveFilters
-                                    ) {
-                                        // Keep categories visible when searching so empty-result pages can
-                                        // still show the global search action.
-                                        map
-                                    } else {
-                                        map.filterValues { it.isNotEmpty() }.toPersistentMap()
-                                    }
-                                }
-                            filteredMap to baseLibrary.libraryLanguages
+                                    .toPersistentMap()
+                            }
+                            val filteredMap = if (
+                                baseLibrary.groupType == LibraryGroup.BY_DEFAULT ||
+                                searchQuery != null ||
+                                baseLibrary.hasActiveFilters
+                            ) {
+                                // Keep categories visible when searching so empty-result pages can
+                                // still show the global search action.
+                                searchedMap
+                            } else {
+                                searchedMap.filterValues { it.isNotEmpty() }.toPersistentMap()
+                            }
+                            // F2: deduped entry count computed here (background dispatcher) in a single
+                            // pass without allocating intermediate flattened/deduped lists.
+                            val seenEntryIds = HashSet<Long>()
+                            filteredMap.values.forEach { items ->
+                                items.forEach { item -> seenEntryIds.add(item.libraryManga.manga.id) }
+                            }
+                            val libraryCount = seenEntryIds.size
+                            Triple(filteredMap, baseLibrary.libraryLanguages, libraryCount)
                         }
                     }
                 }
                 .flowOn(libraryDispatcher)
-                .collectLatest { (libraryMap, libraryLanguages) ->
+                .collectLatest { (libraryMap, libraryLanguages, libraryCount) ->
                     mutableState.update { state ->
                         state.copy(
                             isLoading = false,
                             library = libraryMap,
                             libraryLanguages = libraryLanguages,
+                            libraryCount = libraryCount,
                         )
                     }
                 }
@@ -258,7 +325,7 @@ class MangaLibraryScreenModel(
             .launchIn(screenModelScope)
 
         combine(
-            getLibraryItemPreferencesFlow(),
+            sharedItemPreferencesFlow,
             getTrackingFilterFlow(),
         ) { prefs, trackFilter ->
             prefs.hasActiveFilters(trackFilter)
@@ -271,7 +338,7 @@ class MangaLibraryScreenModel(
             }
             .launchIn(screenModelScope)
 
-        getLibraryItemPreferencesFlow()
+        sharedItemPreferencesFlow
             .onEach { prefs ->
                 mutableState.update { state ->
                     state.copy(languageFilter = prefs.filterLanguages)
@@ -287,6 +354,11 @@ class MangaLibraryScreenModel(
                 if (isGlobal) globalType else mediaType
             }
             .onEach { groupType ->
+                // B1: the pref flows emit their current value at collection start. Resetting
+                // activeCategoryIndex on that initial emission zeroed the persisted "last used
+                // category" on every screen model creation (category restore was dead). React
+                // only to an actual group type change.
+                if (state.value.groupType == groupType) return@onEach
                 mutableState.update { it.copy(groupType = groupType) }
                 activeCategoryIndex = 0
             }
@@ -294,9 +366,13 @@ class MangaLibraryScreenModel(
     }
 
     private fun getDownloadFilterInvalidationFlow(): Flow<Unit> {
-        return getLibraryItemPreferencesFlow()
-            .flatMapLatest { prefs ->
-                if (prefs.globalFilterDownloaded || prefs.filterDownloaded != TriState.DISABLED) {
+        return sharedItemPreferencesFlow
+            // F1: gate on the CONDITION, not the whole prefs object - any unrelated preference
+            // change used to restart this flow and re-emit into the pipeline.
+            .map { it.globalFilterDownloaded || it.filterDownloaded != TriState.DISABLED }
+            .distinctUntilChanged()
+            .flatMapLatest { enabled ->
+                if (enabled) {
                     downloadCache.changes.conflate()
                 } else {
                     flowOf(Unit)
@@ -305,9 +381,11 @@ class MangaLibraryScreenModel(
     }
 
     private fun getDownloadBadgeInvalidationFlow(): Flow<Unit> {
-        return getLibraryItemPreferencesFlow()
-            .flatMapLatest { prefs ->
-                if (prefs.downloadBadge) {
+        return sharedItemPreferencesFlow
+            .map { it.downloadBadge } // F1: see getDownloadFilterInvalidationFlow
+            .distinctUntilChanged()
+            .flatMapLatest { enabled ->
+                if (enabled) {
                     downloadCache.changes.conflate()
                 } else {
                     flowOf(Unit)
@@ -320,6 +398,9 @@ class MangaLibraryScreenModel(
         trackMap: Map<Long, List<MangaTrack>>,
         trackingFilter: Map<Long, TriState>,
     ): MangaLibraryMap {
+        if (!prefs.globalFilterDownloaded && !prefs.hasActiveFilters(trackingFilter)) {
+            return this
+        }
         val downloadedOnly = prefs.globalFilterDownloaded
         val skipOutsideReleasePeriod = prefs.skipOutsideReleasePeriod
         val filterDownloaded = if (downloadedOnly) TriState.ENABLED_IS else prefs.filterDownloaded
@@ -334,7 +415,9 @@ class MangaLibraryScreenModel(
         fun MangaLibraryItem.sourceLang(): String {
             val sourceId = when (this) {
                 is MangaLibraryItem.Single -> libraryManga.manga.source
-                is MangaLibraryItem.Series -> librarySeries.entries.firstOrNull()?.manga?.source
+                // D-M4: the most recent volume represents the series (first volume's source can
+                // differ in mixed-source series).
+                is MangaLibraryItem.Series -> librarySeries.entries.lastOrNull()?.manga?.source
             } ?: return ""
             return languageBySourceId.getOrPut(sourceId) { sourceManager.getOrStub(sourceId).lang }
         }
@@ -410,14 +493,29 @@ class MangaLibraryScreenModel(
             }
         }
 
-        fun MangaLibraryItem.trackerIds(): List<Long> {
-            val trackedEntries = when (this) {
-                is MangaLibraryItem.Single -> listOfNotNull(trackMap[libraryManga.id])
-                is MangaLibraryItem.Series -> librarySeries.entries.fastMap { entry ->
-                    trackMap[entry.id].orEmpty()
+        fun MangaLibraryItem.matchesTrackingFilter(): Boolean {
+            var hasIncluded = includedTracks.isEmpty()
+            when (this) {
+                is MangaLibraryItem.Single -> {
+                    val tracks = trackMap[libraryManga.id] ?: return hasIncluded
+                    for (track in tracks) {
+                        val trackerId = track.trackerId
+                        if (excludedTracks.isNotEmpty() && trackerId in excludedTracks) return false
+                        if (!hasIncluded && trackerId in includedTracks) hasIncluded = true
+                    }
+                }
+                is MangaLibraryItem.Series -> {
+                    for (entry in librarySeries.entries) {
+                        val tracks = trackMap[entry.id] ?: continue
+                        for (track in tracks) {
+                            val trackerId = track.trackerId
+                            if (excludedTracks.isNotEmpty() && trackerId in excludedTracks) return false
+                            if (!hasIncluded && trackerId in includedTracks) hasIncluded = true
+                        }
+                    }
                 }
             }
-            return trackedEntries.flatten().map { it.trackerId }
+            return hasIncluded
         }
 
         val filterFnDownloaded: (MangaLibraryItem) -> Boolean = {
@@ -450,13 +548,7 @@ class MangaLibraryScreenModel(
 
         val filterFnTracking: (MangaLibraryItem) -> Boolean = tracking@{ item ->
             if (isNotLoggedInAnyTrack || trackFiltersIsIgnored) return@tracking true
-
-            val mangaTracks = item.trackerIds()
-
-            val isExcluded = excludedTracks.isNotEmpty() && mangaTracks.fastAny { it in excludedTracks }
-            val isIncluded = includedTracks.isEmpty() || mangaTracks.fastAny { it in includedTracks }
-
-            !isExcluded && isIncluded
+            item.matchesTrackingFilter()
         }
 
         val filterFn: (MangaLibraryItem) -> Boolean = {
@@ -478,12 +570,17 @@ class MangaLibraryScreenModel(
         trackMap: Map<Long, List<MangaTrack>>,
         loggedInTrackerIds: Set<Long>,
     ): MangaLibraryMap {
-        val alphabeticSortKeys = HashMap<Long, String>()
-        fun MangaLibraryItem.alphabeticSortKey(): String {
-            return alphabeticSortKeys.getOrPut(id) { title.lowercase() }
+        val alphabeticSortKeys = HashMap<Long, Pair<String, CollationKey?>>()
+        fun MangaLibraryItem.alphabeticSortKey(): Pair<String, CollationKey?> {
+            return alphabeticSortKeys.getOrPut(id) {
+                val lowered = title.lowercase()
+                lowered to lowered.toCollationKey()
+            }
         }
         val sortAlphabetically: (MangaLibraryItem, MangaLibraryItem) -> Int = { i1, i2 ->
-            i1.alphabeticSortKey().compareToWithCollator(i2.alphabeticSortKey())
+            val left = i1.alphabeticSortKey()
+            val right = i2.alphabeticSortKey()
+            compareCollationKeys(left.second, left.first, right.second, right.first)
         }
         val isPinned: (MangaLibraryItem) -> Boolean = {
             when (it) {
@@ -628,7 +725,12 @@ class MangaLibraryScreenModel(
             LibraryGroup.BY_STATUS -> {
                 val statusCategories = LinkedHashMap<Long, Pair<Category, MutableList<MangaLibraryItem>>>()
                 items.forEach { item ->
-                    val status = item.libraryManga.manga.status
+                    // D-M4: series group by their MOST RECENT volume's status (entries are
+                    // position-sorted); the first volume's status is often stale for the series.
+                    val status = when (item) {
+                        is MangaLibraryItem.Series -> item.latestManga.manga.status
+                        is MangaLibraryItem.Single -> item.libraryManga.manga.status
+                    }
                     val statusInt = status.toInt()
                     val (statusName, statusId) = when (statusInt) {
                         SManga.ONGOING -> "Ongoing" to -21L
@@ -658,7 +760,11 @@ class MangaLibraryScreenModel(
             LibraryGroup.BY_SOURCE -> {
                 val sourceCategories = LinkedHashMap<Long, Pair<Category, MutableList<MangaLibraryItem>>>()
                 items.forEach { item ->
-                    val sourceId = item.libraryManga.manga.source
+                    // D-M4: series group by their most recent volume's source (see BY_STATUS).
+                    val sourceId = when (item) {
+                        is MangaLibraryItem.Series -> item.latestManga.manga.source
+                        is MangaLibraryItem.Single -> item.libraryManga.manga.source
+                    }
                     val sourceName = sourceManager.getOrStub(sourceId).name
                     val categoryId = -sourceId - 1000L
                     val (_, list) = sourceCategories.getOrPut(categoryId) {
@@ -681,7 +787,13 @@ class MangaLibraryScreenModel(
                 val trackMapper = MapMangaTrackStatusToLibrary(trackerManager)
                 val trackCategories = LinkedHashMap<Long, Pair<Category, MutableList<MangaLibraryItem>>>()
                 items.forEach { item ->
-                    val itemTracks = tracks[item.libraryManga.manga.id].orEmpty()
+                    // D-M4: a series is "tracked" when ANY of its volumes has tracks (was only
+                    // the first volume, sending series with later-volume tracks to "Untracked").
+                    val itemTracks = when (item) {
+                        is MangaLibraryItem.Series ->
+                            item.librarySeries.entries.flatMap { tracks[it.manga.id].orEmpty() }
+                        is MangaLibraryItem.Single -> tracks[item.libraryManga.manga.id].orEmpty()
+                    }
                     if (itemTracks.isEmpty()) {
                         val categoryId = -2L
                         val (_, list) = trackCategories.getOrPut(categoryId) {
@@ -800,30 +912,40 @@ class MangaLibraryScreenModel(
      * Get the categories and all its manga from the database.
      */
     private fun getLibraryFlow(): Flow<MangaLibraryMap> {
+        // Slice to badge-only preferences so toggling filter chips does not rebuild every
+        // MangaLibraryItem and re-query downloadManager.getDownloadCount() across the library.
+        val badgePreferencesFlow = sharedItemPreferencesFlow
+            .map { Triple(it.downloadBadge, it.localBadge, it.languageBadge) }
+            .distinctUntilChanged()
         val libraryMangasFlow = combine(
             getLibraryManga.subscribe(),
             getLibraryMangaSeries.subscribe(),
-            getMangaIdsInAnySeries.subscribe(),
-            getLibraryItemPreferencesFlow(),
+            badgePreferencesFlow,
             getDownloadBadgeInvalidationFlow(),
-        ) { libraryMangaList, librarySeriesList, idsInSeries, prefs, _ ->
+        ) { libraryMangaList, librarySeriesList, (downloadBadge, localBadge, languageBadge), _ ->
+            // F6: membership ids derived from the already-loaded series entries - the extra
+            // getMangaIdsInAnySeries subscription re-queried the same series-entries table on
+            // every DB change.
+            val idsInSeries = librarySeriesList.flatMapTo(HashSet()) { librarySeries ->
+                librarySeries.entries.map { it.manga.id }
+            }
+            val languageCache = if (languageBadge) HashMap<Long, String>() else null
+            fun resolveLang(sourceId: Long): String {
+                return languageCache?.getOrPut(sourceId) { sourceManager.getOrStub(sourceId).lang }.orEmpty()
+            }
             val singleItems = libraryMangaList
                 .filterNot { it.manga.id in idsInSeries }
                 .map { libraryManga ->
                     // Display mode based on user preference: take it from global library setting or category
                     MangaLibraryItem.Single(
                         libraryMangaValue = libraryManga,
-                        downloadCountValue = if (prefs.downloadBadge) {
+                        downloadCountValue = if (downloadBadge) {
                             downloadManager.getDownloadCount(libraryManga.manga).toLong()
                         } else {
                             0
                         },
-                        isLocalValue = if (prefs.localBadge) libraryManga.manga.isLocal() else false,
-                        sourceLanguageValue = if (prefs.languageBadge) {
-                            sourceManager.getOrStub(libraryManga.manga.source).lang
-                        } else {
-                            ""
-                        },
+                        isLocalValue = if (localBadge) libraryManga.manga.isLocal() else false,
+                        sourceLanguageValue = resolveLang(libraryManga.manga.source),
                         sourceManager = sourceManager,
                     )
                 }
@@ -832,40 +954,52 @@ class MangaLibraryScreenModel(
                 .map { librarySeries ->
                     MangaLibraryItem.Series(
                         librarySeries = librarySeries,
-                        downloadCountValue = if (prefs.downloadBadge) {
+                        downloadCountValue = if (downloadBadge) {
                             librarySeries.entries.sumOf { downloadManager.getDownloadCount(it.manga).toLong() }
                         } else {
                             0
                         },
-                        isLocalValue = if (prefs.localBadge) {
+                        isLocalValue = if (localBadge) {
                             librarySeries.entries.fastAny { it.manga.isLocal() }
                         } else {
                             false
                         },
-                        sourceLanguageValue = if (prefs.languageBadge) {
-                            librarySeries.entries.firstOrNull()?.manga?.source?.let { source ->
-                                sourceManager.getOrStub(source).lang
-                            } ?: ""
-                        } else {
-                            ""
-                        },
+                        sourceLanguageValue = librarySeries.entries.firstOrNull()?.manga?.source?.let(
+                            ::resolveLang,
+                        ).orEmpty(),
                         sourceManager = sourceManager,
                     )
                 }
 
             (singleItems + seriesItems)
-                .groupBy { it.category }
         }
 
-        return combine(getCategories.subscribe(), libraryMangasFlow) { categories, libraryManga ->
-            val displayCategories = if (libraryManga.isNotEmpty() && !libraryManga.containsKey(0)) {
+        return combine(getCategories.subscribe(), libraryMangasFlow) { categories, libraryItems ->
+            val displayCategories = if (libraryItems.isNotEmpty() && libraryItems.none { it.category == 0L }) {
                 categories.fastFilterNot { it.isSystemCategory }
             } else {
                 categories
             }
 
+            // DECISION-3: a series is placed by its own category, but when that category is
+            // hidden the whole series used to vanish (its volumes are suppressed as singles via
+            // idsInSeries). Mirror the singles' survival rule: fall back to the first VISIBLE
+            // category any of its volumes belongs to. Only a series with no visible category at
+            // all disappears - that is the intended hiding.
+            val visibleIds = displayCategories.fastMap { it.id }.toHashSet()
+            val grouped = libraryItems.groupBy { item ->
+                if (item is MangaLibraryItem.Series && item.category !in visibleIds) {
+                    item.librarySeries.entries
+                        .map { it.category }
+                        .firstOrNull { it in visibleIds }
+                        ?: item.category
+                } else {
+                    item.category
+                }
+            }
+
             displayCategories
-                .associateWith { libraryManga[it.id].orEmpty().toPersistentList() }
+                .associateWith { grouped[it.id].orEmpty().toPersistentList() }
                 .toPersistentMap()
         }
     }
@@ -952,6 +1086,8 @@ class MangaLibraryScreenModel(
                                 chapter.scanlator,
                                 manga.title,
                                 manga.source,
+                                mangaId = manga.id,
+                                chapterId = chapter.id,
                             )
                     }
                     .let { if (amount != null) it.take(amount) else it }
@@ -984,7 +1120,12 @@ class MangaLibraryScreenModel(
      * @param deleteFromLibrary whether to delete manga from library.
      * @param deleteChapters whether to delete downloaded chapters.
      */
-    fun removeMangas(mangaList: List<Manga>, deleteFromLibrary: Boolean, deleteChapters: Boolean) {
+    fun removeMangas(
+        mangaList: List<Manga>,
+        deleteFromLibrary: Boolean,
+        deleteChapters: Boolean,
+        seriesIds: List<Long> = emptyList(),
+    ) {
         screenModelScope.launchNonCancellable {
             val mangaToDelete = mangaList.distinctBy { it.id }
 
@@ -997,6 +1138,12 @@ class MangaLibraryScreenModel(
                     )
                 }
                 updateManga.awaitAll(toDelete)
+                mangaToDelete.forEach {
+                    removeMangaFromSeries.await(it.id)
+                }
+                seriesIds.forEach {
+                    deleteMangaSeries.await(it)
+                }
             }
 
             if (deleteChapters) {
@@ -1024,7 +1171,10 @@ class MangaLibraryScreenModel(
     ) {
         screenModelScope.launchNonCancellable {
             mangaList.forEach { manga ->
-                val categoryIds = getCategories.await(manga.id)
+                // D-M3: read ALL categories, not the visible ones - getCategories here is
+                // GetVisibleMangaCategories (hidden=0), and setMangaCategories REPLACES the whole
+                // membership set, so every category edit silently dropped hidden memberships.
+                val categoryIds = getAllCategories.await(manga.id)
                     .map { it.id }
                     .subtract(removeCategories.toSet())
                     .plus(addCategories)
@@ -1035,34 +1185,39 @@ class MangaLibraryScreenModel(
         }
     }
 
+    // G1: cache the preference-backed states per model - every asState() call registers a
+    // permanent collector in screenModelScope, and callers (pager pages, dialogs) used to
+    // create fresh instances per recomposition (unbounded leak).
+    private val separateDisplayModeState by lazy {
+        libraryPreferences.mangaDisplayMode().asState(screenModelScope)
+    }
+    private val sharedDisplayModeState by lazy {
+        libraryPreferences.displayMode().asState(screenModelScope)
+    }
+    private val portraitColumnsState by lazy {
+        libraryPreferences.mangaPortraitColumns().asState(screenModelScope)
+    }
+    private val landscapeColumnsState by lazy {
+        libraryPreferences.mangaLandscapeColumns().asState(screenModelScope)
+    }
+
     fun getDisplayMode(useSeparateDisplayModePerMedia: Boolean): PreferenceMutableState<LibraryDisplayMode> {
-        return (
-            if (useSeparateDisplayModePerMedia) {
-                libraryPreferences.mangaDisplayMode()
-            } else {
-                libraryPreferences.displayMode()
-            }
-            ).asState(screenModelScope)
+        return if (useSeparateDisplayModePerMedia) separateDisplayModeState else sharedDisplayModeState
     }
 
     fun getColumnsPreferenceForCurrentOrientation(isLandscape: Boolean): PreferenceMutableState<Int> {
-        return (
-            if (isLandscape) {
-                libraryPreferences.mangaLandscapeColumns()
-            } else {
-                libraryPreferences.mangaPortraitColumns()
-            }
-            ).asState(
-            screenModelScope,
-        )
+        return if (isLandscape) landscapeColumnsState else portraitColumnsState
     }
 
     suspend fun getRandomLibraryItemForCurrentCategory(): MangaLibraryItem? {
         if (state.value.categories.isEmpty()) return null
 
         return withIOContext {
-            state.value
-                .getLibraryItemsByCategoryId(state.value.categories[activeCategoryIndex].id)
+            // D-M8: activeCategoryIndex is a persistent pref that can go stale when categories
+            // shrink - indexed access crashed with IOOB.
+            state.value.categories
+                .getOrNull(activeCategoryIndex)
+                ?.let { state.value.getLibraryItemsByCategoryId(it.id) }
                 ?.randomOrNull()
         }
     }
@@ -1078,7 +1233,9 @@ class MangaLibraryScreenModel(
     fun openAddToSeries() {
         screenModelScope.launch {
             val allSeries = getLibraryMangaSeries.subscribe().first()
-            val series = allSeries.map { it.series }
+            // Empty (zombie) series must not be offered: the grid hides them, so listing them
+            // here made the library look like it holds more series than it actually shows.
+            val series = allSeries.filter { it.entries.isNotEmpty() }.map { it.series }
             mutableState.update { it.copy(dialog = Dialog.AddToSeries(series)) }
         }
     }
@@ -1111,9 +1268,14 @@ class MangaLibraryScreenModel(
         }
         mutableState.update { state ->
             val newSelection = state.selection.mutate { list ->
-                val visibleGroups = state.library.values.map { items ->
-                    items.filterIsInstance<MangaLibraryItem.Single>()
-                }
+                // F5: only the group that actually contains the target can contribute - copying
+                // EVERY visible group per long-press-drag event was an O(library) allocation
+                // on the main thread.
+                val targetGroup = state.library.values
+                    .firstOrNull { items -> items.any { it.id == item.id } }
+                val visibleGroups = targetGroup
+                    ?.let { items -> listOf(items.filterIsInstance<MangaLibraryItem.Single>()) }
+                    .orEmpty()
                 val newSelections = resolveLibraryRangeSelectionAdditions(
                     selectedItems = list.filterIsInstance<MangaLibraryItem.Single>(),
                     targetItem = item,
@@ -1140,10 +1302,25 @@ class MangaLibraryScreenModel(
         }
     }
 
+    fun deselectAll(index: Int) {
+        mutableState.update { state ->
+            val categoryId = state.categories.getOrNull(index)?.id ?: return@update state
+            val categoryItemIds = state.getLibraryItemsByCategoryId(categoryId)
+                ?.mapTo(HashSet()) { it.id }
+                ?: return@update state
+            val newSelection = state.selection.mutate { list ->
+                list.removeAll { it.id in categoryItemIds }
+            }
+            state.copy(selection = newSelection)
+        }
+    }
+
     fun invertSelection(index: Int) {
         mutableState.update { state ->
+            // D-M8: guard the stale index (selectAll already uses getOrNull; this sibling did
+            // not) - invert from the toolbar crashed with IOOB after categories shrank.
+            val categoryId = state.categories.getOrNull(index)?.id ?: return@update state
             val newSelection = state.selection.mutate { list ->
-                val categoryId = state.categories[index].id
                 val items = state.getLibraryItemsByCategoryId(categoryId)
                     ?.filterIsInstance<MangaLibraryItem.Single>()
                     .orEmpty()
@@ -1207,21 +1384,24 @@ class MangaLibraryScreenModel(
         val mangaList = state.value.selection
             .selectedMangaEntries()
             .map { it.manga }
-        mutableState.update { it.copy(dialog = Dialog.DeleteManga(mangaList)) }
+        val seriesIds = state.value.selection
+            .filterIsInstance<MangaLibraryItem.Series>()
+            .map { it.librarySeries.series.id }
+        mutableState.update { it.copy(dialog = Dialog.DeleteManga(mangaList, seriesIds)) }
     }
 
     fun createSeries(name: String) {
         val selection = state.value.selection
         if (selection.isEmpty()) return
 
-        screenModelScope.launchIO {
-            val mangaIds = selection
-                .selectedMangaEntries()
-                .map { it.manga.id }
-            if (mangaIds.isNotEmpty()) {
-                createMangaSeries.await(name, 0L, mangaIds)
-            }
-            clearSelection()
+        // D3: capture the ids and clear the selection synchronously - clearing only after the
+        // DB inserts left a window where a re-opened dialog passed the guard again and created
+        // a duplicate series. D2: non-cancellable so navigation cannot cut the writes in half.
+        val mangaIds = selection.selectedMangaEntries().map { it.manga.id }
+        clearSelection()
+        if (mangaIds.isEmpty()) return
+        screenModelScope.launchNonCancellable {
+            createMangaSeries.await(name, 0L, mangaIds)
         }
     }
 
@@ -1229,14 +1409,12 @@ class MangaLibraryScreenModel(
         val selection = state.value.selection
         if (selection.isEmpty()) return
 
-        screenModelScope.launchIO {
-            val mangaIds = selection
-                .selectedMangaEntries()
-                .map { it.manga.id }
-            if (mangaIds.isNotEmpty()) {
-                addMangasToSeries.await(series.id, mangaIds)
-            }
-            clearSelection()
+        // D3/D2: see createSeries.
+        val mangaIds = selection.selectedMangaEntries().map { it.manga.id }
+        clearSelection()
+        if (mangaIds.isEmpty()) return
+        screenModelScope.launchNonCancellable {
+            addMangasToSeries.await(series.id, mangaIds)
         }
     }
 
@@ -1245,7 +1423,8 @@ class MangaLibraryScreenModel(
     }
 
     fun setPinned(item: MangaLibraryItem, pinned: Boolean) {
-        screenModelScope.launchIO {
+        // D1: non-cancellable - a tab switch mid-write used to silently drop the pin.
+        screenModelScope.launchNonCancellable {
             setPinnedInternal(item, pinned)
         }
     }
@@ -1255,7 +1434,7 @@ class MangaLibraryScreenModel(
     }
 
     fun setPinned(manga: LibraryManga, pinned: Boolean) {
-        screenModelScope.launchIO {
+        screenModelScope.launchNonCancellable {
             val item = state.value.library.values
                 .flatten()
                 .firstOrNull { libraryItem ->
@@ -1263,8 +1442,20 @@ class MangaLibraryScreenModel(
                         is MangaLibraryItem.Single -> libraryItem.libraryManga.id == manga.id
                         is MangaLibraryItem.Series -> libraryItem.librarySeries.entries.any { it.id == manga.id }
                     }
-                } ?: return@launchIO
+                } ?: return@launchNonCancellable
             setPinnedInternal(item, pinned)
+        }
+    }
+
+    /**
+     * D1: one non-cancellable batch for the bottom-menu pin action - the previous per-item
+     * cancellable launches could be cut in half by a tab switch (partial pin application).
+     */
+    fun setPinnedSelection(pinned: Boolean) {
+        val items = state.value.selection.toList()
+        if (items.isEmpty()) return
+        screenModelScope.launchNonCancellable {
+            items.forEach { setPinnedInternal(it, pinned) }
         }
     }
 
@@ -1294,7 +1485,7 @@ class MangaLibraryScreenModel(
             val manga: List<Manga>,
             val initialSelection: ImmutableList<CheckboxState<Category>>,
         ) : Dialog
-        data class DeleteManga(val manga: List<Manga>) : Dialog
+        data class DeleteManga(val manga: List<Manga>, val seriesIds: List<Long> = emptyList()) : Dialog
         data object CreateSeries : Dialog
         data class AddToSeries(val series: List<MangaSeries>) : Dialog
     }
@@ -1333,6 +1524,7 @@ class MangaLibraryScreenModel(
         val hasActiveFilters: Boolean = false,
         val languageFilter: Set<String> = emptySet(),
         val libraryLanguages: List<String> = emptyList(),
+        val libraryCount: Int = 0,
         val showCategoryTabs: Boolean = false,
         val showMangaCount: Boolean = false,
         val showMangaContinueButton: Boolean = false,
@@ -1347,13 +1539,11 @@ class MangaLibraryScreenModel(
         val rawItems: List<MangaLibraryItem>
             get() = items
 
-        private val libraryCount by lazy {
-            items
-                .fastDistinctBy { it.libraryManga.manga.id }
-                .size
-        }
-
-        val isLibraryEmpty by lazy { libraryCount == 0 }
+        // F2: libraryCount is a pipeline-computed field now (see the second combine) - the
+        // per-State lazy recomputed flatten+distinctBy over the whole library on MAIN for
+        // every selection/keystroke state copy that read isLibraryEmpty or the toolbar count.
+        val isLibraryEmpty: Boolean
+            get() = libraryCount == 0
 
         val selectionMode = selection.isNotEmpty()
 

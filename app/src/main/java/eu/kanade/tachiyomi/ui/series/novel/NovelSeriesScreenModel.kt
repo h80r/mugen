@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import tachiyomi.domain.category.novel.interactor.GetNovelCategories
 import tachiyomi.domain.category.novel.interactor.SetNovelCategories
 import tachiyomi.domain.category.novel.model.NovelCategory
+import tachiyomi.domain.history.novel.repository.NovelHistoryRepository
 import tachiyomi.domain.items.novelchapter.interactor.GetNovelChapters
 import tachiyomi.domain.items.novelchapter.model.NovelChapter
 import tachiyomi.domain.library.novel.LibraryNovel
@@ -43,9 +44,11 @@ class NovelSeriesScreenModel(
     private val removeNovelFromSeries: RemoveNovelFromSeries = Injekt.get(),
     private val reorderSeriesEntries: ReorderSeriesEntries = Injekt.get(),
     private val getNovelChapters: GetNovelChapters = Injekt.get(),
+    private val getNovelBookState: tachiyomi.domain.book.novel.interactor.GetNovelBookState = Injekt.get(),
     private val getNovelCategories: GetNovelCategories = Injekt.get(),
     private val setNovelCategories: SetNovelCategories = Injekt.get(),
     private val seriesCoverCache: SeriesCoverCache = Injekt.get(),
+    private val novelHistoryRepository: NovelHistoryRepository = Injekt.get(),
 ) : ScreenModel {
 
     private val customCoverState = MutableStateFlow(
@@ -68,23 +71,50 @@ class NovelSeriesScreenModel(
         }
         .stateIn(screenModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    // Book-mode positions of the series entries, so the reading target resolves a compiled book
+    // to its stored chapter instead of the per-chapter heuristic.
+    private val bookStatesState: StateFlow<Map<Long, tachiyomi.domain.book.novel.model.NovelBookState>> =
+        getNovelSeriesWithEntries.subscribe(seriesId)
+            .filterNotNull()
+            .flatMapLatest { wrapper ->
+                flow {
+                    emit(
+                        getNovelBookState.awaitAll()
+                            .filter { bookState -> wrapper.series.entries.any { it.id == bookState.novelId } }
+                            .associateBy { it.novelId },
+                    )
+                }
+            }
+            .stateIn(screenModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     val state: StateFlow<State> = combine(
         getNovelSeriesWithEntries.subscribe(seriesId),
         getNovelCategories.subscribe(),
         chaptersState,
         customCoverState,
-    ) { wrapper, categories, chapters, customCoverFile ->
+        bookStatesState,
+    ) { wrapper, categories, chapters, customCoverFile, bookStates ->
         if (wrapper == null) {
             State(isLoading = false, series = null, categories = categories, chapters = chapters)
         } else {
+            val resumeChapterId = wrapper.series.entries.maxByOrNull { it.lastRead }
+                ?.takeIf { it.lastRead > 0L }
+                ?.let { entry ->
+                    novelHistoryRepository.getHistoryByNovelId(entry.id)
+                        .filter { (it.readAt?.time ?: 0L) > 0L }
+                        .maxByOrNull { it.readAt?.time ?: 0L }
+                        ?.chapterId
+                }
             State(
                 isLoading = false,
                 series = wrapper.series,
                 entryIds = wrapper.entryIds,
                 categories = categories,
                 chapters = chapters,
+                resumeChapterId = resumeChapterId,
                 hasCustomCover = customCoverFile?.exists() == true,
                 customCoverFile = customCoverFile,
+                bookStates = bookStates,
             )
         }
     }.stateIn(screenModelScope, SharingStarted.WhileSubscribed(5000), State())
@@ -198,5 +228,7 @@ class NovelSeriesScreenModel(
         val hasCustomCover: Boolean = false,
         val customCoverFile: File? = null,
         val searchQuery: String? = null,
+        val resumeChapterId: Long? = null,
+        val bookStates: Map<Long, tachiyomi.domain.book.novel.model.NovelBookState> = emptyMap(),
     )
 }

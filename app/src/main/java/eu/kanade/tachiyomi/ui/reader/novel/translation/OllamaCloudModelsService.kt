@@ -8,16 +8,19 @@ import okhttp3.Headers
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
 import tachiyomi.core.common.util.lang.withIOContext
+import java.io.IOException
 
 class OllamaCloudModelsService(
-    private val client: OkHttpClient,
+    client: OkHttpClient,
     private val json: Json,
 ) {
+    private val client = client.translationSafeClient().newBuilder().cache(null).build()
 
     suspend fun fetchModels(baseUrl: String, apiKey: String): List<String> {
         val normalizedBaseUrl = normalizeOllamaCloudBaseUrl(baseUrl)
         if (normalizedBaseUrl.isBlank()) return emptyList()
         if (apiKey.isBlank()) return emptyList()
+        validateTranslationCredential(apiKey)
 
         val responseText = withIOContext {
             val request = GET(
@@ -26,10 +29,10 @@ class OllamaCloudModelsService(
             )
             val response = client.newCall(request).await()
             response.use {
-                if (!it.isSuccessful) return@withIOContext null
+                if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
                 it.body.string()
             }
-        } ?: return emptyList()
+        }
 
         val payload = runCatching { json.parseToJsonElement(responseText) as? JsonObject }
             .getOrNull()

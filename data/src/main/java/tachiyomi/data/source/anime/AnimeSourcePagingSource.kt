@@ -94,15 +94,16 @@ abstract class AnimeSourcePagingSource(
     override fun getRefreshKey(state: PagingState<Long, Anime>): Long? {
         return state.anchorPosition?.let { anchorPosition ->
             val anchorPage = state.closestPageToPosition(anchorPosition)
-            anchorPage?.prevKey ?: anchorPage?.nextKey
+            // BRM-11: upstream formula - adjacent keys, corrected to the anchor page itself.
+            anchorPage?.prevKey?.plus(1) ?: anchorPage?.nextKey?.minus(1)
         }
     }
 }
 
 private fun SAnime.toDomainAnime(sourceId: Long): Anime {
     return Anime.create().copy(
-        url = url,
-        title = title,
+        url = url.trim(),
+        title = title.trim(),
         artist = artist,
         author = author,
         description = description,

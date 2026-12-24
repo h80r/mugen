@@ -159,6 +159,10 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_always_show_chapter_transition),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.showFinaleCard(),
+                    title = stringResource(MR.strings.pref_reader_finale_card),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.preserveReadingPosition(),
                     title = stringResource(AYMR.strings.pref_preserve_reading_position),
                 ),
@@ -218,6 +222,31 @@ object SettingsReaderScreen : SearchableSettings {
                         chapterCache.setMaxSizeMb(it)
                         true
                     },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.hardwareTilesEnabled(),
+                    title = stringResource(AYMR.strings.pref_reader_hardware_tiles),
+                    subtitle = stringResource(AYMR.strings.pref_reader_hardware_tiles_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.rgb565ForGrayscale(),
+                    title = stringResource(AYMR.strings.pref_reader_rgb565_tiles),
+                    subtitle = stringResource(AYMR.strings.pref_reader_rgb565_tiles_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.pauseShadersOnFling(),
+                    title = stringResource(AYMR.strings.pref_reader_pause_shaders_on_fling),
+                    subtitle = stringResource(AYMR.strings.pref_reader_pause_shaders_on_fling_summary),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.decoderThreadCount(),
+                    entries = persistentMapOf(
+                        0 to stringResource(AYMR.strings.pref_reader_decoder_threads_auto),
+                        2 to stringResource(AYMR.strings.pref_reader_decoder_threads_count, 2),
+                        4 to stringResource(AYMR.strings.pref_reader_decoder_threads_count, 4),
+                        6 to stringResource(AYMR.strings.pref_reader_decoder_threads_count, 6),
+                    ),
+                    title = stringResource(AYMR.strings.pref_reader_decoder_threads),
                 ),
             ),
         )
@@ -305,7 +334,7 @@ object SettingsReaderScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.landscapeZoom(),
                     title = stringResource(MR.strings.pref_landscape_zoom),
-                    enabled = imageScaleType == 1,
+                    enabled = imageScaleType == 1 || imageScaleType == 6,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.navigateToPan(),
@@ -424,6 +453,10 @@ object SettingsReaderScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.cropBordersWebtoon(),
                     title = stringResource(MR.strings.pref_crop_borders),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.webtoonSmartFit(),
+                    title = stringResource(MR.strings.pref_webtoon_smart_fit),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.enablePinchToZoom(),

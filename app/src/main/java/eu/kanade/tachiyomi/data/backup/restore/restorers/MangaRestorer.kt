@@ -7,7 +7,6 @@ import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupTracking
 import eu.kanade.tachiyomi.data.backup.restore.resolveRestoredText
-import tachiyomi.data.MangaUpdateStrategyColumnAdapter
 import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.entries.manga.interactor.GetMangaByUrlAndSourceId
@@ -120,6 +119,7 @@ class MangaRestorer(
             customDescription = newer.customDescription ?: this.customDescription,
             customGenre = newer.customGenre ?: this.customGenre,
             customStatus = newer.customStatus ?: this.customStatus,
+            completedAt = newer.completedAt ?: this.completedAt,
         )
     }
 
@@ -132,7 +132,7 @@ class MangaRestorer(
                 author = manga.author,
                 description = manga.description,
                 notes = manga.notes,
-                genre = manga.genre?.joinToString(separator = ", "),
+                genre = manga.genre,
                 title = manga.title,
                 status = manga.status,
                 rating = manga.rating.toDouble(),
@@ -148,9 +148,10 @@ class MangaRestorer(
                 coverLastModified = manga.coverLastModified,
                 dateAdded = manga.dateAdded,
                 mangaId = manga.id,
-                updateStrategy = manga.updateStrategy.let(MangaUpdateStrategyColumnAdapter::encode),
+                updateStrategy = manga.updateStrategy,
                 version = manga.version,
                 isSyncing = 1,
+                completedAt = manga.completedAt,
             )
             db.mangasQueries.updateMetadata(
                 customTitle = manga.customTitle,
@@ -301,6 +302,7 @@ class MangaRestorer(
                 updateStrategy = manga.updateStrategy,
                 version = manga.version,
                 memo = manga.memo,
+                completedAt = manga.completedAt,
             )
             val mangaId = db.mangasQueries.selectLastInsertedRowId().executeAsOne()
             db.mangasQueries.updateMetadata(
@@ -328,7 +330,7 @@ class MangaRestorer(
         restoreCategories(manga, categories, backupCategories)
         restoreChapters(manga, chapters)
         restoreTracking(manga, tracks)
-        restoreHistory(history)
+        restoreHistory(manga.id, history)
         restoreExcludedScanlators(manga, excludedScanlators)
         updateManga.awaitUpdateFetchInterval(manga, now, currentFetchWindow)
         return manga
@@ -368,13 +370,20 @@ class MangaRestorer(
         }
     }
 
-    private suspend fun restoreHistory(backupHistory: List<BackupHistory>) {
+    private suspend fun restoreHistory(mangaId: Long, backupHistory: List<BackupHistory>) {
+        // E-L: both lookups were scoped by the GLOBAL chapter URL only - identical chapter URLs
+        // across different manga (typical for Local or one source) merged readAt/readDuration
+        // into a foreign manga's history row. The scoped chapter query existed but was unused.
         val toUpdate = backupHistory.mapNotNull { history ->
-            val dbHistory = handler.awaitOneOrNull { db -> db.historyQueries.getHistoryByChapterUrl(history.url) }
+            val dbHistory = handler.awaitOneOrNull { db ->
+                db.historyQueries.getHistoryByChapterUrlAndMangaId(history.url, mangaId)
+            }
             val item = history.getHistoryImpl()
 
             if (dbHistory == null) {
-                val chapter = handler.awaitOneOrNull { db -> db.chaptersQueries.getChapterByUrl(history.url) }
+                val chapter = handler.awaitOneOrNull { db ->
+                    db.chaptersQueries.getChapterByUrlAndMangaId(history.url, mangaId)
+                }
                 return@mapNotNull if (chapter == null) {
                     // Chapter doesn't exist; skip
                     null

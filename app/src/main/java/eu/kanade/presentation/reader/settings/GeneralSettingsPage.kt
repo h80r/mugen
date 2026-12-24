@@ -83,11 +83,14 @@ internal fun ColumnScope.GeneralPage(screenModel: ReaderSettingsScreenModel) {
             selectedIndex = themes.indexOfFirst { it.second == readerTheme },
             onSelect = { screenModel.preferences.readerTheme().set(themes[it].second) },
         )
+        val fullscreen by screenModel.preferences.fullscreen().collectAsState()
         AuroraToggleRow(
             label = stringResource(MR.strings.pref_fullscreen),
             pref = screenModel.preferences.fullscreen(),
         )
-        if (screenModel.hasDisplayCutout && screenModel.preferences.fullscreen().get()) {
+        // B-M5: was a one-shot fullscreen().get() in the condition - the cutout row never
+        // appeared/disappeared when the toggle flipped until the dialog was reopened.
+        if (screenModel.hasDisplayCutout && fullscreen) {
             AuroraToggleRow(
                 label = stringResource(MR.strings.pref_cutout_short),
                 pref = screenModel.preferences.cutoutShort(),
@@ -105,6 +108,13 @@ internal fun ColumnScope.GeneralPage(screenModel: ReaderSettingsScreenModel) {
             label = stringResource(MR.strings.pref_show_reading_time_left),
             pref = screenModel.preferences.showReadingTimeLeft(),
         )
+        val showThinProgressBar by screenModel.preferences.showThinProgressBar().collectAsState()
+        AuroraToggleRow(
+            label = stringResource(AYMR.strings.pref_reader_thin_progress_bar),
+            subtitle = stringResource(AYMR.strings.pref_reader_thin_progress_bar_summary),
+            checked = showThinProgressBar,
+            onClick = { screenModel.preferences.showThinProgressBar().set(!showThinProgressBar) },
+        )
     }
 
     // Section: reading behavior.
@@ -118,9 +128,47 @@ internal fun ColumnScope.GeneralPage(screenModel: ReaderSettingsScreenModel) {
             label = stringResource(MR.strings.pref_read_with_long_tap),
             pref = screenModel.preferences.readWithLongTap(),
         )
+        val volumeKeysAdjustAutoScroll by screenModel.preferences.volumeKeysAdjustAutoScroll().collectAsState()
+        AuroraToggleRow(
+            label = stringResource(AYMR.strings.pref_volume_keys_adjust_auto_scroll),
+            subtitle = stringResource(AYMR.strings.pref_volume_keys_adjust_auto_scroll_summary),
+            checked = volumeKeysAdjustAutoScroll,
+            onClick = {
+                screenModel.preferences.volumeKeysAdjustAutoScroll().set(!volumeKeysAdjustAutoScroll)
+            },
+        )
+        val chapterChangeHaptics by screenModel.preferences.chapterChangeHaptics().collectAsState()
+        AuroraToggleRow(
+            label = stringResource(AYMR.strings.pref_chapter_change_haptics),
+            subtitle = stringResource(AYMR.strings.pref_chapter_change_haptics_summary),
+            checked = chapterChangeHaptics,
+            onClick = {
+                screenModel.preferences.chapterChangeHaptics().set(!chapterChangeHaptics)
+            },
+        )
+        val edgeTapGuardDp by screenModel.preferences.edgeTapGuardDp().collectAsState()
+        AuroraFieldLabel(stringResource(AYMR.strings.pref_edge_tap_guard))
+        AuroraChipFlow {
+            listOf(0, 12, 20, 28).forEach { dp ->
+                val chipLabel = if (dp == 0) {
+                    stringResource(AYMR.strings.pref_edge_tap_guard_off)
+                } else {
+                    "$dp dp"
+                }
+                AuroraChip(
+                    selected = edgeTapGuardDp == dp,
+                    onClick = { screenModel.preferences.edgeTapGuardDp().set(dp) },
+                    label = chipLabel,
+                )
+            }
+        }
         AuroraToggleRow(
             label = stringResource(MR.strings.pref_always_show_chapter_transition),
             pref = screenModel.preferences.alwaysShowChapterTransition(),
+        )
+        AuroraToggleRow(
+            label = stringResource(MR.strings.pref_reader_finale_card),
+            pref = screenModel.preferences.showFinaleCard(),
         )
         AuroraToggleRow(
             label = stringResource(MR.strings.pref_page_transitions),
@@ -155,10 +203,17 @@ internal fun ColumnScope.GeneralPage(screenModel: ReaderSettingsScreenModel) {
     }
 
     // Section: page slider / scrollbar — separate from toolbar (own studio panel).
+    val navigatorScrubPreview by screenModel.preferences.navigatorScrubPreview().collectAsState()
     AuroraGlassSection(title = stringResource(MR.strings.pref_navigator_settings)) {
         AuroraNavRow(
             label = stringResource(MR.strings.action_settings),
             onClick = { showNavigatorSettings = true },
+        )
+        AuroraToggleRow(
+            label = stringResource(AYMR.strings.pref_navigator_scrub_preview),
+            subtitle = stringResource(AYMR.strings.pref_navigator_scrub_preview_summary),
+            checked = navigatorScrubPreview,
+            onClick = { screenModel.preferences.navigatorScrubPreview().set(!navigatorScrubPreview) },
         )
     }
 
@@ -168,7 +223,12 @@ internal fun ColumnScope.GeneralPage(screenModel: ReaderSettingsScreenModel) {
         listOf("reading_mode", "orientation", "crop_borders", "chapter_list", "settings")
     }
 
-    val orderListState = remember(bottomBarButtonsOrder) {
+    // B-M6: the order list is built ONCE from the initial pref value. It used to be keyed on
+    // bottomBarButtonsOrder while the drag callback wrote the pref on EVERY move - each write
+    // recreated the SnapshotStateList under the live reorder gesture (index churn and drag
+    // jitter; a stale-index removeAt could land out of bounds). The drag callback's pref write
+    // no longer feeds back into list identity.
+    val orderListState = remember {
         val list = bottomBarButtonsOrder.split(",").filter { it.isNotBlank() && it in defaultOrder }.toMutableList()
         defaultOrder.forEach { if (it !in list) list.add(it) }
         list.toMutableStateList()
@@ -226,6 +286,47 @@ internal fun ColumnScope.GeneralPage(screenModel: ReaderSettingsScreenModel) {
                         )
                     }
                 }
+            }
+        }
+    }
+
+    // Section: decoder & tile memory (Phase 5.3).
+    val hardwareTiles by screenModel.preferences.hardwareTilesEnabled().collectAsState()
+    val rgb565Tiles by screenModel.preferences.rgb565ForGrayscale().collectAsState()
+    val pauseShadersOnFling by screenModel.preferences.pauseShadersOnFling().collectAsState()
+    val decoderThreads by screenModel.preferences.decoderThreadCount().collectAsState()
+    AuroraGlassSection(title = stringResource(AYMR.strings.aurora_reader_decoder_section)) {
+        AuroraToggleRow(
+            label = stringResource(AYMR.strings.pref_reader_hardware_tiles),
+            subtitle = stringResource(AYMR.strings.pref_reader_hardware_tiles_summary),
+            checked = hardwareTiles,
+            onClick = { screenModel.preferences.hardwareTilesEnabled().set(!hardwareTiles) },
+        )
+        AuroraToggleRow(
+            label = stringResource(AYMR.strings.pref_reader_rgb565_tiles),
+            subtitle = stringResource(AYMR.strings.pref_reader_rgb565_tiles_summary),
+            checked = rgb565Tiles,
+            onClick = { screenModel.preferences.rgb565ForGrayscale().set(!rgb565Tiles) },
+        )
+        AuroraToggleRow(
+            label = stringResource(AYMR.strings.pref_reader_pause_shaders_on_fling),
+            subtitle = stringResource(AYMR.strings.pref_reader_pause_shaders_on_fling_summary),
+            checked = pauseShadersOnFling,
+            onClick = { screenModel.preferences.pauseShadersOnFling().set(!pauseShadersOnFling) },
+        )
+        AuroraFieldLabel(stringResource(AYMR.strings.pref_reader_decoder_threads))
+        AuroraChipFlow {
+            listOf(0, 2, 4, 6).forEach { count ->
+                val chipLabel = if (count == 0) {
+                    stringResource(AYMR.strings.pref_reader_decoder_threads_auto)
+                } else {
+                    stringResource(AYMR.strings.pref_reader_decoder_threads_count, count)
+                }
+                AuroraChip(
+                    selected = decoderThreads == count,
+                    onClick = { screenModel.preferences.decoderThreadCount().set(count) },
+                    label = chipLabel,
+                )
             }
         }
     }

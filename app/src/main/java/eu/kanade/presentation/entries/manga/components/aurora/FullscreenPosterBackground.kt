@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,10 +29,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
-import coil3.request.ImageRequest
 import eu.kanade.presentation.components.AuroraCoverPlaceholderVariant
+import eu.kanade.presentation.components.buildAuroraCoverImageRequest
 import eu.kanade.presentation.components.rememberAuroraCoverPlaceholderPainter
-import eu.kanade.presentation.components.resolveAuroraCoverPlaceholderMemoryCacheKey
 import eu.kanade.presentation.entries.components.aurora.AuroraPosterBackgroundSpec
 import eu.kanade.presentation.entries.components.aurora.auroraPosterBackgroundSpec
 import eu.kanade.presentation.entries.components.aurora.auroraPosterBlur
@@ -46,6 +46,7 @@ import eu.kanade.tachiyomi.data.coil.AuroraPosterRequest
 import eu.kanade.tachiyomi.util.debugTitleCoverFlow
 import eu.kanade.tachiyomi.util.previewTitleCoverUrl
 import kotlinx.coroutines.flow.collectLatest
+import okhttp3.Call
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaCover
 import uy.kohesive.injekt.Injekt
@@ -55,14 +56,15 @@ import uy.kohesive.injekt.api.get
  * Fixed fullscreen poster background with scroll-based dimming and blur effects.
  *
  * @param manga Manga object containing cover information
- * @param scrollOffset Current scroll offset from LazyListState
- * @param firstVisibleItemIndex Current first visible item index from LazyListState
+ * @param scrollOffsetState Scroll offset state from LazyListState; read inside this
+ * composable's scope so per-pixel updates stay confined here.
+ * @param firstVisibleItemIndexState First visible item index state from LazyListState
  */
 @Composable
 fun FullscreenPosterBackground(
     manga: Manga,
-    scrollOffset: Int,
-    firstVisibleItemIndex: Int,
+    scrollOffsetState: State<Int>,
+    firstVisibleItemIndexState: State<Int>,
     minimumBlurOverlayAlpha: Float = 0f,
     posterScrimAlpha: Float? = null,
     modifier: Modifier = Modifier,
@@ -70,11 +72,14 @@ fun FullscreenPosterBackground(
     resolvedCoverUrlFallback: String? = null,
     refererUrl: String? = null,
     sourceHeaders: Map<String, String>? = null,
+    sourceClient: Call.Factory? = null,
     onPosterLongPress: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
+    val scrollOffset = scrollOffsetState.value
+    val firstVisibleItemIndex = firstVisibleItemIndexState.value
     val placeholderPainter = rememberAuroraCoverPlaceholderPainter(AuroraCoverPlaceholderVariant.Wide)
     val coverCache = remember { Injekt.get<MangaCoverCache>() }
     // Issue #154: surface the user-set custom cover on the details poster,
@@ -87,6 +92,7 @@ fun FullscreenPosterBackground(
         resolvedCoverUrlFallback,
         refererUrl,
         sourceHeaders,
+        sourceClient,
         manga.thumbnailUrl,
         customCoverFile,
         manga.coverLastModified,
@@ -96,6 +102,7 @@ fun FullscreenPosterBackground(
             fallbackUrl = resolvedCoverUrlFallback?.takeIf { it.isNotBlank() } ?: manga.thumbnailUrl,
             refererUrl = refererUrl?.takeIf { it.isNotBlank() },
             headers = sourceHeaders,
+            client = sourceClient,
             customCoverFile = customCoverFile,
             coverLastModified = manga.coverLastModified,
         )
@@ -133,24 +140,9 @@ fun FullscreenPosterBackground(
     val containerWidthPx = with(density) { configuration.screenWidthDp.dp.roundToPx() }
     val containerHeightPx = with(density) { configuration.screenHeightDp.dp.roundToPx() }
     val placeholderPosterUrl = resolvedCoverUrlFallback?.takeIf { it.isNotBlank() } ?: manga.thumbnailUrl
-    val placeholderCover = remember(
-        manga.id,
-        manga.source,
-        manga.favorite,
-        manga.coverLastModified,
-        placeholderPosterUrl,
-    ) {
-        MangaCover(
-            mangaId = manga.id,
-            sourceId = manga.source,
-            isMangaFavorite = manga.favorite,
-            url = placeholderPosterUrl,
-            lastModified = manga.coverLastModified,
-        )
-    }
     // Stable preview from manga's thumbnail (the one visible in library/browse grid).
     // Full/resolves poster will fade in over it.
-    val previewCoverModel = remember(manga.id, manga.thumbnailUrl, manga.coverLastModified) {
+    val previewCoverModel = remember(manga.id) {
         MangaCover(
             mangaId = manga.id,
             sourceId = manga.source,
@@ -200,7 +192,7 @@ fun FullscreenPosterBackground(
         if (posterModel != null) {
             val backgroundRequest = remember(
                 posterRequest,
-                placeholderCover,
+                previewCoverModel,
                 previousSuccessfulBackgroundSpec?.memoryCacheKey,
                 backgroundSpec.memoryCacheKey,
                 containerWidthPx,
@@ -214,7 +206,7 @@ fun FullscreenPosterBackground(
                     containerHeightPx = containerHeightPx,
                     placeholderData = previousSuccessfulBackgroundSpec
                         ?.takeIf { it.memoryCacheKey != backgroundSpec.memoryCacheKey }
-                        ?: placeholderCover,
+                        ?: previewCoverModel,
                 )
             }
             val backgroundPainter = rememberAuroraPosterBackgroundPainter(
@@ -224,14 +216,10 @@ fun FullscreenPosterBackground(
 
             // Preview layer from original thumbnail for instant non-black on enter.
             // Full poster (with resolved if any) overlays via fade animation.
+            // Preview layer: reuse the exact grid request so the thumbnail resolves
+            // from the memory cache instantly — never the "no poster" placeholder.
             val previewRequest = remember(manga.id, previewCoverModel) {
-                ImageRequest.Builder(context)
-                    .data(previewCoverModel)
-                    .size(containerWidthPx, containerHeightPx)
-                    .placeholderMemoryCacheKey(
-                        resolveAuroraCoverPlaceholderMemoryCacheKey(previewCoverModel),
-                    )
-                    .build()
+                buildAuroraCoverImageRequest(context, previewCoverModel)
             }
             val previewLayerPainter = rememberAsyncImagePainter(
                 model = previewRequest,
@@ -261,6 +249,11 @@ fun FullscreenPosterBackground(
                     if (state is AsyncImagePainter.State.Success) {
                         previousSuccessfulBackgroundSpec = backgroundSpec
                         isHighResPosterReady = true
+                    } else if (state is AsyncImagePainter.State.Error) {
+                        // Full poster failed (e.g. Cloudflare on the generic poster
+                        // client): hide the overlay so the preview thumbnail stays
+                        // visible instead of showing the "no poster" placeholder.
+                        isHighResPosterReady = false
                     }
                     debugTitleCoverFlow(
                         scope = "manga-bg",
@@ -302,7 +295,9 @@ fun FullscreenPosterBackground(
                     },
             )
 
-            // PERF (backported from novel): only pay expensive blur layer on scroll or significant blur.
+            val activePosterPainter = if (isHighResPosterReady) backgroundPainter else previewLayerPainter
+
+            // PERF: only pay the expensive blur layer cost when user has scrolled or blur is significant.
             // Avoids double full-res + blur modifier on initial Aurora title launch.
             val shouldApplyBlurLayer by remember {
                 derivedStateOf {
@@ -312,14 +307,14 @@ fun FullscreenPosterBackground(
             }
             if (shouldApplyBlurLayer) {
                 Image(
-                    painter = backgroundPainter,
+                    painter = activePosterPainter,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     colorFilter = posterColorFilter,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            alpha = blurOverlayAlpha * highResAlpha
+                            alpha = blurOverlayAlpha
                         }
                         .auroraPosterBlur(20.dp),
                 )

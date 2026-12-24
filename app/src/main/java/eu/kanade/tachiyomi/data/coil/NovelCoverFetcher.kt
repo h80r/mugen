@@ -12,7 +12,9 @@ import coil3.request.Options
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.cache.NovelCoverCache
 import eu.kanade.tachiyomi.network.await
+import eu.kanade.tachiyomi.network.interceptor.CoverRequestPolicy
 import eu.kanade.tachiyomi.network.toAsciiUrl
+import eu.kanade.tachiyomi.network.withCoverTimeouts
 import eu.kanade.tachiyomi.source.novel.NovelImageRequestSource
 import eu.kanade.tachiyomi.source.novel.NovelPluginImage
 import eu.kanade.tachiyomi.source.novel.NovelPluginImageResolver
@@ -20,9 +22,13 @@ import eu.kanade.tachiyomi.source.novel.NovelSiteSource
 import eu.kanade.tachiyomi.util.debugTitleCoverFlow
 import eu.kanade.tachiyomi.util.previewTitleCoverUrl
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import okhttp3.CacheControl
 import okhttp3.Call
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okio.Buffer
@@ -35,6 +41,7 @@ import okio.source
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.novel.interactor.GetNovel
 import tachiyomi.domain.entries.novel.model.NovelCover
+import tachiyomi.domain.entries.novel.model.asNovelCover
 import tachiyomi.domain.source.novel.service.NovelSourceManager
 import uy.kohesive.injekt.injectLazy
 import java.io.File
@@ -53,6 +60,7 @@ class NovelCoverFetcher(
     private val imageLoader: ImageLoader,
     private val pluginImageResolver: suspend (String) -> eu.kanade.tachiyomi.source.novel.NovelPluginImagePayload? =
         NovelPluginImageResolver::resolve,
+    private val awaitSourceReady: suspend () -> Unit = {},
 ) : Fetcher {
 
     private lateinit var diskCacheKey: String
@@ -90,6 +98,7 @@ class NovelCoverFetcher(
             Type.URL -> httpLoader(rawUrl)
             Type.PLUGIN_IMAGE -> pluginImageLoader(rawUrl)
             Type.RELATIVE -> {
+                awaitSourceReady()
                 val siteUrl = sourceSiteUrlLazy.value?.trimEnd('/')
                 if (siteUrl != null) {
                     httpLoader("$siteUrl$rawUrl")
@@ -236,11 +245,21 @@ class NovelCoverFetcher(
     }
 
     private suspend fun executeNetworkRequest(url: String): Response {
+        awaitSourceReady()
+        val client = callFactoryLazy.value
+            .let { factory ->
+                if (factory is OkHttpClient) factory.withCoverTimeouts() else factory
+            }
+        // A blacklisted host is refused by CoverRecoveryInterceptor before any
+        // network I/O; retrying would only add a fixed delay to every cover.
+        if (CoverRequestPolicy.isBlacklisted(url.toHttpUrlOrNull()?.host.orEmpty())) {
+            throw IOException("Skipped blacklisted cover host: ${url.toHttpUrlOrNull()?.host}")
+        }
         var lastException: IOException? = null
         repeat(COVER_NETWORK_ATTEMPTS) { attempt ->
             val pluginHeaders = pluginHeadersProvider()
             val response = try {
-                callFactoryLazy.value
+                client
                     .newCall(
                         buildNovelCoverRequest(
                             url = url,
@@ -374,6 +393,85 @@ class NovelCoverFetcher(
         RELATIVE,
     }
 
+    class NovelFactory(
+        private val callFactoryLazy: Lazy<Call.Factory>,
+    ) : Fetcher.Factory<tachiyomi.domain.entries.novel.model.Novel> {
+
+        private val coverCache: NovelCoverCache by injectLazy()
+        private val sourceManager: NovelSourceManager by injectLazy()
+        private val getNovel: GetNovel by injectLazy()
+
+        override fun create(
+            data: tachiyomi.domain.entries.novel.model.Novel,
+            options: Options,
+            imageLoader: ImageLoader,
+        ): Fetcher? {
+            val cover = data.asNovelCover()
+            return NovelCoverFetcher(
+                data = cover,
+                options = options,
+                sourceSiteUrlLazy = lazy { (sourceManager.get(data.source) as? NovelSiteSource)?.siteUrl },
+                coverFileLazy = lazy { coverCache.getCoverFile(data.thumbnailUrl) },
+                customCoverFileLazy = lazy { coverCache.getCustomCoverFile(data.id) },
+                diskCacheKeyProvider = { effectiveUrl, lastModified ->
+                    "novel;${data.id};$effectiveUrl;${lastModified ?: data.coverLastModified}"
+                },
+                dbCoverProvider = { getNovel.await(data.id)?.let { it.thumbnailUrl to it.coverLastModified } },
+                pluginHeadersProvider = {
+                    (sourceManager.get(data.source) as? NovelImageRequestSource)
+                        ?.getImageRequestHeaders()
+                        .orEmpty()
+                },
+                callFactoryLazy = callFactoryLazy,
+                imageLoader = imageLoader,
+                awaitSourceReady = {
+                    if (!sourceManager.isInitialized.value) {
+                        withTimeoutOrNull(SOURCE_INIT_WAIT_MS) {
+                            sourceManager.isInitialized.first { it }
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    class NovelCoverFactory(
+        private val callFactoryLazy: Lazy<Call.Factory>,
+    ) : Fetcher.Factory<NovelCover> {
+
+        private val coverCache: NovelCoverCache by injectLazy()
+        private val sourceManager: NovelSourceManager by injectLazy()
+        private val getNovel: GetNovel by injectLazy()
+
+        override fun create(data: NovelCover, options: Options, imageLoader: ImageLoader): Fetcher? {
+            return NovelCoverFetcher(
+                data = data,
+                options = options,
+                sourceSiteUrlLazy = lazy { (sourceManager.get(data.sourceId) as? NovelSiteSource)?.siteUrl },
+                coverFileLazy = lazy { coverCache.getCoverFile(data.url) },
+                customCoverFileLazy = lazy { coverCache.getCustomCoverFile(data.novelId) },
+                diskCacheKeyProvider = { effectiveUrl, lastModified ->
+                    "novel;${data.novelId};$effectiveUrl;${lastModified ?: data.lastModified}"
+                },
+                dbCoverProvider = { getNovel.await(data.novelId)?.let { it.thumbnailUrl to it.coverLastModified } },
+                pluginHeadersProvider = {
+                    (sourceManager.get(data.sourceId) as? NovelImageRequestSource)
+                        ?.getImageRequestHeaders()
+                        .orEmpty()
+                },
+                callFactoryLazy = callFactoryLazy,
+                imageLoader = imageLoader,
+                awaitSourceReady = {
+                    if (!sourceManager.isInitialized.value) {
+                        withTimeoutOrNull(SOURCE_INIT_WAIT_MS) {
+                            sourceManager.isInitialized.first { it }
+                        }
+                    }
+                },
+            )
+        }
+    }
+
     class Factory(
         private val callFactoryLazy: Lazy<Call.Factory>,
     ) : Fetcher.Factory<NovelCover> {
@@ -400,6 +498,13 @@ class NovelCoverFetcher(
                 },
                 callFactoryLazy = callFactoryLazy,
                 imageLoader = imageLoader,
+                awaitSourceReady = {
+                    if (!sourceManager.isInitialized.value) {
+                        withTimeoutOrNull(SOURCE_INIT_WAIT_MS) {
+                            sourceManager.isInitialized.first { it }
+                        }
+                    }
+                },
             )
         }
     }
@@ -412,6 +517,9 @@ class NovelCoverFetcher(
 
         /** Delay between the first failed attempt and the retry. */
         private const val COVER_NETWORK_RETRY_DELAY_MS = 500L
+
+        /** Bounded cold-start wait for extension sources before uncached network cover fetches. */
+        private const val SOURCE_INIT_WAIT_MS = 5_000L
     }
 }
 
@@ -454,13 +562,16 @@ internal fun buildNovelCoverRequest(
                 }
             }
             if (readFromNetwork) {
-                cacheControl(CACHE_CONTROL_NO_STORE)
+                // Keep OkHttp's cache in play so repeat loads can be served by
+                // conditional GETs (304) instead of full downloads.
             } else {
                 cacheControl(CACHE_CONTROL_NO_NETWORK_NO_CACHE)
             }
+            // Opt into the cover-host blacklist: repeated recoverable failures
+            // on this host are remembered so later covers skip it immediately.
+            CoverRequestPolicy.markCoverRequest(this)
         }
         .build()
 }
 
-private val CACHE_CONTROL_NO_STORE = CacheControl.Builder().noStore().build()
 private val CACHE_CONTROL_NO_NETWORK_NO_CACHE = CacheControl.Builder().noCache().onlyIfCached().build()

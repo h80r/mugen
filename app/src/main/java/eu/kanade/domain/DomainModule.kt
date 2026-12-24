@@ -1,6 +1,7 @@
 package eu.kanade.domain
 
 import android.app.Application
+import eu.kanade.domain.discovery.service.DiscoveryPreferences
 import eu.kanade.domain.download.anime.interactor.DeleteEpisodeDownload
 import eu.kanade.domain.download.manga.interactor.DeleteChapterDownload
 import eu.kanade.domain.entries.anime.interactor.AnimeRatingFetcher
@@ -75,6 +76,10 @@ import eu.kanade.domain.track.novel.interactor.TrackNovelChapter
 import eu.kanade.domain.track.service.ResolveTrackProgressSync
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.UserProfilePreferences
+import eu.kanade.tachiyomi.data.discovery.AppDiscoveryCandidateValidator
+import eu.kanade.tachiyomi.data.discovery.AppDiscoverySeedSources
+import eu.kanade.tachiyomi.data.discovery.DiscoveryRunner
+import eu.kanade.tachiyomi.data.discovery.DiscoverySeedSources
 import eu.kanade.tachiyomi.data.updater.AppUpdateFileManager
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.player.utils.TrackSelect
@@ -114,10 +119,13 @@ import mihon.domain.upcoming.novel.interactor.GetUpcomingNovel
 import tachiyomi.data.achievement.ActivityDataRepositoryImpl
 import tachiyomi.data.achievement.handler.checkers.StreakAchievementChecker
 import tachiyomi.data.book.novel.NovelBookStateRepositoryImpl
+import tachiyomi.data.book.novel.NovelHighlightRepositoryImpl
 import tachiyomi.data.category.anime.AnimeCategoryRepositoryImpl
 import tachiyomi.data.category.manga.MangaCategoryRepositoryImpl
 import tachiyomi.data.category.novel.NovelCategoryRepositoryImpl
 import tachiyomi.data.custombutton.CustomButtonRepositoryImpl
+import tachiyomi.data.discovery.DiscoveryKnownTitlesProviderImpl
+import tachiyomi.data.discovery.DiscoveryRepositoryImpl
 import tachiyomi.data.entries.anime.AnimeRepositoryImpl
 import tachiyomi.data.entries.manga.MangaRepositoryImpl
 import tachiyomi.data.entries.novel.NovelRepositoryImpl
@@ -131,8 +139,8 @@ import tachiyomi.data.history.novel.NovelHistoryRepositoryImpl
 import tachiyomi.data.items.chapter.ChapterRepositoryImpl
 import tachiyomi.data.items.episode.EpisodeRepositoryImpl
 import tachiyomi.data.items.novelchapter.NovelChapterRepositoryImpl
-import tachiyomi.data.quote.novel.NovelQuoteRepositoryImpl
 import tachiyomi.data.release.ReleaseServiceImpl
+import tachiyomi.data.series.anime.AnimeSeriesRepositoryImpl
 import tachiyomi.data.series.manga.MangaSeriesRepositoryImpl
 import tachiyomi.data.series.novel.NovelSeriesRepositoryImpl
 import tachiyomi.data.source.anime.AnimeSourceRepositoryImpl
@@ -149,12 +157,18 @@ import tachiyomi.data.updates.anime.AnimeUpdatesRepositoryImpl
 import tachiyomi.data.updates.manga.MangaUpdatesRepositoryImpl
 import tachiyomi.data.updates.novel.NovelUpdatesRepositoryImpl
 import tachiyomi.domain.achievement.repository.ActivityDataRepository
+import tachiyomi.domain.book.novel.interactor.AddNovelHighlight
 import tachiyomi.domain.book.novel.interactor.DeleteNovelBookState
+import tachiyomi.domain.book.novel.interactor.DeleteNovelHighlight
+import tachiyomi.domain.book.novel.interactor.GetAllNovelHighlights
 import tachiyomi.domain.book.novel.interactor.GetNovelBookState
+import tachiyomi.domain.book.novel.interactor.GetNovelHighlights
 import tachiyomi.domain.book.novel.interactor.SetNovelBookEnabled
 import tachiyomi.domain.book.novel.interactor.SetNovelBookProgress
+import tachiyomi.domain.book.novel.interactor.UpdateNovelHighlight
 import tachiyomi.domain.book.novel.interactor.UpsertNovelBookState
 import tachiyomi.domain.book.novel.repository.NovelBookStateRepository
+import tachiyomi.domain.book.novel.repository.NovelHighlightRepository
 import tachiyomi.domain.category.anime.interactor.CreateAnimeCategoryWithName
 import tachiyomi.domain.category.anime.interactor.DeleteAnimeCategory
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
@@ -199,6 +213,9 @@ import tachiyomi.domain.custombuttons.interactor.ReorderCustomButton
 import tachiyomi.domain.custombuttons.interactor.ToggleFavoriteCustomButton
 import tachiyomi.domain.custombuttons.interactor.UpdateCustomButton
 import tachiyomi.domain.custombuttons.repository.CustomButtonRepository
+import tachiyomi.domain.discovery.repository.DiscoveryCandidateValidator
+import tachiyomi.domain.discovery.repository.DiscoveryKnownTitlesProvider
+import tachiyomi.domain.discovery.repository.DiscoveryRepository
 import tachiyomi.domain.entries.anime.interactor.AnimeFetchInterval
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.interactor.GetAnimeByUrlAndSourceId
@@ -222,6 +239,7 @@ import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.interactor.ResetMangaViewerFlags
 import tachiyomi.domain.entries.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.entries.manga.repository.MangaRepository
+import tachiyomi.domain.entries.novel.interactor.GetDuplicateLibraryNovel
 import tachiyomi.domain.entries.novel.interactor.GetLibraryNovel
 import tachiyomi.domain.entries.novel.interactor.GetNovel
 import tachiyomi.domain.entries.novel.interactor.GetNovelByUrlAndSourceId
@@ -267,13 +285,18 @@ import tachiyomi.domain.items.novelchapter.repository.NovelChapterRepository
 import tachiyomi.domain.items.season.interactor.GetAnimeSeasonsByParentId
 import tachiyomi.domain.items.season.interactor.SetAnimeDefaultSeasonFlags
 import tachiyomi.domain.items.season.interactor.ShouldUpdateDbSeason
-import tachiyomi.domain.quote.novel.interactor.DeleteNovelQuote
-import tachiyomi.domain.quote.novel.interactor.GetNovelQuotes
-import tachiyomi.domain.quote.novel.interactor.InsertNovelQuote
-import tachiyomi.domain.quote.novel.repository.NovelQuoteRepository
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.domain.release.service.AppUpdatePreferences
 import tachiyomi.domain.release.service.ReleaseService
+import tachiyomi.domain.series.anime.interactor.AddAnimesToSeries
+import tachiyomi.domain.series.anime.interactor.CreateAnimeSeries
+import tachiyomi.domain.series.anime.interactor.DeleteAnimeSeries
+import tachiyomi.domain.series.anime.interactor.GetAnimeIdsInAnySeries
+import tachiyomi.domain.series.anime.interactor.GetAnimeSeriesWithEntries
+import tachiyomi.domain.series.anime.interactor.GetLibraryAnimeSeries
+import tachiyomi.domain.series.anime.interactor.RemoveAnimeFromSeries
+import tachiyomi.domain.series.anime.interactor.UpdateAnimeSeries
+import tachiyomi.domain.series.anime.repository.AnimeSeriesRepository
 import tachiyomi.domain.series.manga.interactor.AddMangasToSeries
 import tachiyomi.domain.series.manga.interactor.CreateMangaSeries
 import tachiyomi.domain.series.manga.interactor.DeleteMangaSeries
@@ -332,6 +355,7 @@ import uy.kohesive.injekt.api.InjektRegistrar
 import uy.kohesive.injekt.api.addFactory
 import uy.kohesive.injekt.api.addSingletonFactory
 import uy.kohesive.injekt.api.get
+import tachiyomi.domain.series.anime.interactor.ReorderSeriesEntries as ReorderAnimeSeriesEntries
 import tachiyomi.domain.series.manga.interactor.ReorderSeriesEntries as ReorderMangaSeriesEntries
 
 class DomainModule : InjektModule {
@@ -348,7 +372,7 @@ class DomainModule : InjektModule {
         addFactory { ReorderAnimeCategory(get()) }
         addFactory { UpdateAnimeCategory(get()) }
         addFactory { HideAnimeCategory(get()) }
-        addFactory { DeleteAnimeCategory(get(), get(), get()) }
+        addFactory { DeleteAnimeCategory(get(), get(), get(), get()) }
 
         addSingletonFactory<MangaCategoryRepository> { MangaCategoryRepositoryImpl(get()) }
         addFactory { GetMangaCategories(get()) }
@@ -361,7 +385,7 @@ class DomainModule : InjektModule {
         addFactory { ReorderMangaCategory(get()) }
         addFactory { UpdateMangaCategory(get()) }
         addFactory { HideMangaCategory(get()) }
-        addFactory { DeleteMangaCategory(get(), get(), get()) }
+        addFactory { DeleteMangaCategory(get(), get(), get(), get()) }
 
         addSingletonFactory<NovelCategoryRepository> { NovelCategoryRepositoryImpl(get()) }
         addFactory { GetNovelCategories(get()) }
@@ -372,8 +396,19 @@ class DomainModule : InjektModule {
         addFactory { ReorderNovelCategory(get()) }
         addFactory { UpdateNovelCategory(get()) }
         addFactory { HideNovelCategory(get()) }
-        addFactory { DeleteNovelCategory(get(), get(), get()) }
+        addFactory { DeleteNovelCategory(get(), get(), get(), get()) }
         addFactory { SetNovelCategories(get()) }
+
+        addSingletonFactory<AnimeSeriesRepository> { AnimeSeriesRepositoryImpl(get(), get()) }
+        addFactory { CreateAnimeSeries(get()) }
+        addFactory { DeleteAnimeSeries(get()) }
+        addFactory { GetAnimeSeriesWithEntries(get(), get()) }
+        addFactory { GetLibraryAnimeSeries(get()) }
+        addFactory { AddAnimesToSeries(get()) }
+        addFactory { RemoveAnimeFromSeries(get()) }
+        addFactory { ReorderAnimeSeriesEntries(get()) }
+        addFactory { UpdateAnimeSeries(get()) }
+        addFactory { GetAnimeIdsInAnySeries(get()) }
 
         addSingletonFactory<MangaSeriesRepository> { MangaSeriesRepositoryImpl(get(), get()) }
         addFactory { CreateMangaSeries(get()) }
@@ -403,6 +438,13 @@ class DomainModule : InjektModule {
         addFactory { SetNovelBookEnabled(get()) }
         addFactory { SetNovelBookProgress(get()) }
         addFactory { DeleteNovelBookState(get()) }
+
+        addSingletonFactory<NovelHighlightRepository> { NovelHighlightRepositoryImpl(get()) }
+        addFactory { AddNovelHighlight(get()) }
+        addFactory { UpdateNovelHighlight(get()) }
+        addFactory { DeleteNovelHighlight(get()) }
+        addFactory { GetNovelHighlights(get()) }
+        addFactory { GetAllNovelHighlights(get()) }
 
         addSingletonFactory<AnimeRepository> { AnimeRepositoryImpl(get()) }
         addFactory { GetDuplicateLibraryAnime(get()) }
@@ -512,6 +554,7 @@ class DomainModule : InjektModule {
         addFactory { GetNovel(get()) }
         addFactory { GetNovelByUrlAndSourceId(get()) }
         addFactory { GetNovelFavorites(get()) }
+        addFactory { GetDuplicateLibraryNovel(get()) }
         addFactory { GetLibraryNovel(get()) }
         addFactory { GetNovelWithChapters(get(), get()) }
         addSingletonFactory { GetNovelChapters(get()) }
@@ -590,7 +633,7 @@ class DomainModule : InjektModule {
 
         addSingletonFactory<NovelChapterRepository> { NovelChapterRepositoryImpl(get()) }
         addFactory { ShouldUpdateDbNovelChapter() }
-        addFactory { SyncNovelChaptersWithSource(get(), get(), get(), get()) }
+        addFactory { SyncNovelChaptersWithSource(get(), get(), get(), get(), get()) }
         addFactory { GetAvailableNovelScanlators(get()) }
         addFactory { GetNovelScanlatorChapterCounts(get()) }
 
@@ -614,10 +657,25 @@ class DomainModule : InjektModule {
         addSingletonFactory<NovelHistoryRepository> { NovelHistoryRepositoryImpl(get()) }
         addFactory { GetTotalNovelReadDuration(get()) }
 
-        addSingletonFactory<NovelQuoteRepository> { NovelQuoteRepositoryImpl(get()) }
-        addFactory { GetNovelQuotes(get()) }
-        addFactory { InsertNovelQuote(get()) }
-        addFactory { DeleteNovelQuote(get()) }
+        addSingletonFactory<DiscoveryRepository> { DiscoveryRepositoryImpl(get(), get(), get()) }
+        addSingletonFactory<DiscoveryKnownTitlesProvider> {
+            DiscoveryKnownTitlesProviderImpl(
+                get<MangaDatabaseHandler>(),
+                get<AnimeDatabaseHandler>(),
+                get<NovelDatabaseHandler>(),
+            )
+        }
+        addSingletonFactory<eu.kanade.tachiyomi.data.discovery.DiscoverySourcePolicyResolver> {
+            eu.kanade.tachiyomi.data.discovery.DiscoverySourcePolicyResolver(get(), get())
+        }
+        addSingletonFactory<tachiyomi.domain.discovery.service.DiscoverySourcePolicyProvider> {
+            get<eu.kanade.tachiyomi.data.discovery.DiscoverySourcePolicyResolver>()
+        }
+        addSingletonFactory<DiscoveryCandidateValidator> { AppDiscoveryCandidateValidator(get(), get()) }
+        addSingletonFactory<DiscoverySeedSources> { AppDiscoverySeedSources() }
+        addSingletonFactory<DiscoveryRunner> {
+            DiscoveryRunner(get(), get(), get(), sourcePolicyProvider = get())
+        }
 
         addFactory { DeleteChapterDownload(get(), get()) }
 
@@ -744,6 +802,7 @@ class DomainModule : InjektModule {
         addFactory { UiPreferences(get()) }
         addFactory { UserProfilePreferences(get()) }
         addFactory { SourcePreferences(get()) }
+        addFactory { DiscoveryPreferences(get()) }
         addFactory { ResolveTrackProgressSync() }
 
         addFactory { TrackSelect(get(), get()) }

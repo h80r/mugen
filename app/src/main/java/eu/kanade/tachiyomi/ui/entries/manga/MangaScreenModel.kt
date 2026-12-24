@@ -40,7 +40,6 @@ import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
-import eu.kanade.presentation.series.manga.mangaChapterResumeComparator
 import eu.kanade.presentation.series.manga.resolveMangaResumeChapterFromSorted
 import eu.kanade.presentation.util.TargetChapterCalculator
 import eu.kanade.presentation.util.formattedMessage
@@ -71,6 +70,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.TtlCache
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.manga.MangaMemoRepairHelper
+import eu.kanade.tachiyomi.util.manga.getMangaUpdateLocked
 import eu.kanade.tachiyomi.util.removeCovers
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.ImmutableList
@@ -83,6 +83,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -106,6 +107,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.applyFilter
 import tachiyomi.domain.entries.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
@@ -123,6 +125,7 @@ import tachiyomi.domain.items.chapter.service.getChapterSort
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.metadata.model.ExternalMetadata
 import tachiyomi.domain.metadata.model.MetadataSource
+import tachiyomi.domain.series.manga.interactor.RemoveMangaFromSeries
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.manga.interactor.GetMangaTracks
 import tachiyomi.i18n.MR
@@ -155,6 +158,7 @@ class MangaScreenModel(
     private val setMangaChapterFlags: SetMangaChapterFlags = Injekt.get(),
     private val setMangaDefaultChapterFlags: SetMangaDefaultChapterFlags = Injekt.get(),
     private val setReadStatus: SetReadStatus = Injekt.get(),
+    private val downloadPreferences: DownloadPreferences = Injekt.get(),
     private val updateChapter: UpdateChapter = Injekt.get(),
     private val updateManga: UpdateManga = Injekt.get(),
     private val syncChaptersWithSource: SyncChaptersWithSource = Injekt.get(),
@@ -170,6 +174,7 @@ class MangaScreenModel(
     private val sourceMangaRatingFetcher: SourceMangaRatingFetcher = Injekt.get(),
     private val suggestionCoordinator: SuggestionCoordinator = Injekt.get(),
     private val sourcePreferences: SourcePreferences = Injekt.get(),
+    private val removeMangaFromSeries: RemoveMangaFromSeries = Injekt.get(),
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
 ) : StateScreenModel<MangaScreenModel.State>(State.Loading) {
 
@@ -204,6 +209,9 @@ class MangaScreenModel(
 
     private val selectedPositions: Array<Int> = arrayOf(-1, -1) // first and last selected index in list
     private val selectedChapterIds: HashSet<Long> = HashSet()
+
+    /** Single-flight guard so metadata loads never run concurrently (latest request wins). */
+    private var metadataLoadJob: Job? = null
 
     internal var isFromChangeCategory: Boolean = false
 
@@ -290,6 +298,13 @@ class MangaScreenModel(
         if (!force && suggestionSeedUsed == seed) {
             return
         }
+        if (!force) {
+            MangaSuggestionsSessionCache.get(mangaId, seed)?.let { cached ->
+                suggestionSeedUsed = seed
+                updateSuccessState { it.copy(suggestions = cached) }
+                return
+            }
+        }
         suggestionSeedUsed = seed
 
         val currentManga = manga ?: successState?.manga
@@ -329,6 +344,10 @@ class MangaScreenModel(
                             }
                         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                             throw e
+                        } catch (e: OutOfMemoryError) {
+                            logcat(LogPriority.WARN) {
+                                "[MangaScreenModel] External suggestions aborted (out of memory): ${e.message}"
+                            }
                         } catch (e: LinkageError) {
                             logcat {
                                 "[MangaScreenModel] External suggestions failed (incompatible extension): ${e.message}"
@@ -366,6 +385,10 @@ class MangaScreenModel(
                                 }
                             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                                 throw e
+                            } catch (e: OutOfMemoryError) {
+                                logcat(LogPriority.WARN) {
+                                    "[MangaScreenModel] Native search fallback aborted (out of memory): ${e.message}"
+                                }
                             } catch (e: LinkageError) {
                                 logcat {
                                     "[MangaScreenModel] Native search fallback failed (incompatible extension): ${e.message}"
@@ -392,15 +415,25 @@ class MangaScreenModel(
                         .take(20)
                 }
 
+                val nextState = when {
+                    finalCombined.isEmpty() -> SuggestionState.Empty()
+                    else -> SuggestionState.Success(finalCombined)
+                }
+                if (nextState is SuggestionState.Success) {
+                    MangaSuggestionsSessionCache.put(mangaId, seed, nextState)
+                }
                 updateSuccessState {
-                    val nextState = when {
-                        finalCombined.isEmpty() -> SuggestionState.Empty()
-                        else -> SuggestionState.Success(finalCombined)
-                    }
                     it.copy(suggestions = nextState)
                 }
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 throw e
+            } catch (e: OutOfMemoryError) {
+                // Suggestions are decorative: never let a source that exhausted the heap
+                // take the whole process down while the user is merely reading an entry.
+                logcat(LogPriority.WARN) {
+                    "[MangaScreenModel] Suggestions aborted (out of memory): ${e.message}"
+                }
+                updateSuccessState { it.copy(suggestions = SuggestionState.Empty()) }
             } catch (e: LinkageError) {
                 logcat { "MangaScreenModel suggestions fetch failed (incompatible extension): ${e.message}" }
                 updateSuccessState {
@@ -413,22 +446,54 @@ class MangaScreenModel(
         }
     }
 
+    /** Launches metadata load, cancelling any in-flight load so calls never run concurrently. */
+    private fun launchMetadataLoad(mangaId: Long): Job {
+        metadataLoadJob?.cancel()
+        return screenModelScope.launchIO { loadMangaMetadata(mangaId) }.also { metadataLoadJob = it }
+    }
+
     private inline fun updateSuccessState(func: (State.Success) -> State.Success) {
         mutableState.update {
             when (it) {
-                State.Loading -> it
-                is State.Success -> func(it)
+                State.Loading -> {
+                    logcat(LogPriority.DEBUG) {
+                        "MangaScreenModel: dropping updateSuccessState mutation before initial state loaded"
+                    }
+                    it
+                }
+                is State.Success -> {
+                    val updated = func(it)
+                    cacheState(updated)
+                    updated
+                }
             }
         }
     }
 
+    // Declared above `init` on purpose: init launches IO coroutines (fetchFromSourceTasks ->
+    // fetchMangaAndChaptersFromSource) that read these fields, and Kotlin runs property
+    // initializers in declaration order. Declaring them after init opens a constructor-order
+    // race - observed in production 0.62/209 as
+    // "NullPointerException: TtlCache.get(java.lang.Long) on a null object reference".
+    // Guarded by ScreenModelInitOrderTest.
+
+    /** Serializes source update calls: 1.6 sources reject concurrent getMangaUpdate per entry. */
+    private val sourceUpdateMutex = Mutex()
+
+    // Lightweight in-memory TTL cache for recent combined manga update responses from source.
+    // Bypasses the network for re-opens within the TTL; manual refresh always bypasses the read
+    // but overwrites the entry with the fresh response. Never persists to disk.
+    private val recentMangaUpdateCache =
+        TtlCache<Long, eu.kanade.tachiyomi.source.model.SMangaUpdate>(ttlMs = 90_000L)
+
     init {
+        val restoredState = restoreStateFromCache(mangaId)
+        restoredState?.let {
+            mutableState.value = it
+        }
         screenModelScope.launchIO {
-            combine(
-                getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true).distinctUntilChanged(),
-                downloadCache.changes,
-                downloadManager.queueState,
-            ) { mangaAndChapters, _, _ -> mangaAndChapters }
+            getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true)
+                .distinctUntilChanged()
                 .flowWithLifecycle(lifecycle)
                 .collectLatest { (manga, chapters) ->
                     val previousManga = successState?.manga
@@ -437,10 +502,27 @@ class MangaScreenModel(
                         previousManga.author != manga.author ||
                         previousManga.genre != manga.genre
 
-                    updateSuccessState {
-                        it.copy(
+                    updateSuccessState { current ->
+                        val mappedChapters = mapChaptersPreservingDownloadState(
+                            currentItems = current.chapters,
+                            newChapters = chapters,
                             manga = manga,
-                            chapters = chapters.toChapterListItems(manga),
+                            selectedIds = selectedChapterIds,
+                            isChapterDownloaded = { chapter ->
+                                downloadManager.isChapterDownloaded(
+                                    chapter.name,
+                                    chapter.scanlator,
+                                    manga.title,
+                                    manga.source,
+                                    mangaId = manga.id,
+                                    chapterId = chapter.id,
+                                )
+                            },
+                            getActiveDownload = { id -> downloadManager.getQueuedDownloadOrNull(id) },
+                        )
+                        current.copy(
+                            manga = manga,
+                            chapters = mappedChapters,
                             chapterSourcePreview = null, // real persisted data arrived, clear preview
                         )
                     }
@@ -450,6 +532,24 @@ class MangaScreenModel(
                             manga = manga,
                             source = manga.toCatalogueSource(),
                         )
+                    }
+                }
+        }
+
+        screenModelScope.launchIO {
+            downloadCache.changes
+                .flowWithLifecycle(lifecycle)
+                .conflate()
+                .collectLatest {
+                    val state = successState ?: return@collectLatest
+                    val rawChapters = state.chapters.map { it.chapter }
+                    val hydrated = rawChapters.toChapterListItems(state.manga)
+                    updateSuccessState { current ->
+                        if (current.manga.id != state.manga.id) {
+                            current
+                        } else {
+                            current.copy(chapters = mergeHydrationById(current.chapters, hydrated))
+                        }
                     }
                 }
         }
@@ -490,14 +590,12 @@ class MangaScreenModel(
         observeDownloads()
 
         screenModelScope.launchIO {
-            val manga = getMangaAndChapters.awaitManga(mangaId)
-
-            if (shouldApplyDefaultChapterFlags(manga)) {
-                setMangaDefaultChapterFlags.await(manga)
-            }
+            val mangaDeferred = async { getMangaAndChapters.awaitManga(mangaId) }
+            val rawChaptersDeferred = async { getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true) }
+            val manga = mangaDeferred.await()
+            val rawChapters = rawChaptersDeferred.await()
 
             val source = Injekt.get<MangaSourceManager>().getOrStub(manga.source)
-            val rawChapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
             val start = System.currentTimeMillis()
             // Cheap path for Aurora: list visible immediately. Real download states via observeDownloads + hydrate.
             val chapters = rawChapters.toChapterListItemsCheap(manga)
@@ -529,26 +627,38 @@ class MangaScreenModel(
                     isMetadataLoading = willLoadMetadata && !hasCachedMetadata,
                     mangaMetadata = cachedMetadata,
                     suggestions = if (sourcePreferences.entrySuggestionsEnabled().get()) {
-                        SuggestionState.Loading
+                        MangaSuggestionsSessionCache.get(mangaId) ?: SuggestionState.Loading
                     } else {
                         SuggestionState.Disabled
                     },
                 )
             }
 
+            // Apply default chapter flags off the critical path so the DB write round-trip does not
+            // delay the first frame (deferred pattern from AnimeScreenModel).
+            if (shouldApplyDefaultChapterFlags(manga)) {
+                screenModelScope.launchIO { setMangaDefaultChapterFlags.await(manga) }
+            }
+
             // Hydrate real download states asynchronously so Aurora sees chapters list immediately (cheap path).
             // Individual updates continue to come via observeDownloads().
             screenModelScope.launchIO {
-                val hydrated = rawChapters.toChapterListItems(manga)
-                updateSuccessState { current ->
-                    if (current.manga.id ==
-                        manga.id
-                    ) {
-                        current.copy(chapters = hydrated, chapterSourcePreview = null)
-                    } else {
-                        current
+                val hasDownloads = downloadManager.getDownloadCount(manga) > 0 ||
+                    downloadManager.queueState.value.any { it.manga.id == manga.id }
+                if (hasDownloads) {
+                    val hydrated = rawChapters.toChapterListItems(manga)
+                    updateSuccessState { current ->
+                        if (current.manga.id != manga.id) {
+                            current
+                        } else {
+                            // Merge download-state fields by chapter id instead of overwriting the list,
+                            // so fresher DB rows and selection changes made during hydration survive.
+                            val merged = mergeHydrationById(current.chapters, hydrated)
+                            current.copy(chapters = merged, chapterSourcePreview = null)
+                        }
                     }
                 }
+                maybeOfferDownloadsCleanup()
             }
 
             val fetchFromSourceTasks = if (screenModelScope.isActive) {
@@ -566,18 +676,23 @@ class MangaScreenModel(
             }
 
             screenModelScope.launchIO {
-                val availableScanlators = getAvailableScanlators.await(mangaId)
-                val scanlatorChapterCounts = getScanlatorChapterCounts.await(mangaId)
-                val excludedScanlators = getExcludedScanlators.await(mangaId)
-                updateSuccessState { current ->
-                    if (current.manga.id != manga.id) {
-                        current
-                    } else {
-                        current.copy(
-                            availableScanlators = availableScanlators,
-                            scanlatorChapterCounts = scanlatorChapterCounts,
-                            excludedScanlators = excludedScanlators,
-                        )
+                coroutineScope {
+                    val availableScanlatorsAsync = async { getAvailableScanlators.await(mangaId) }
+                    val scanlatorChapterCountsAsync = async { getScanlatorChapterCounts.await(mangaId) }
+                    val excludedScanlatorsAsync = async { getExcludedScanlators.await(mangaId) }
+                    val availableScanlators = availableScanlatorsAsync.await()
+                    val scanlatorChapterCounts = scanlatorChapterCountsAsync.await()
+                    val excludedScanlators = excludedScanlatorsAsync.await()
+                    updateSuccessState { current ->
+                        if (current.manga.id != manga.id) {
+                            current
+                        } else {
+                            current.copy(
+                                availableScanlators = availableScanlators,
+                                scanlatorChapterCounts = scanlatorChapterCounts,
+                                excludedScanlators = excludedScanlators,
+                            )
+                        }
                     }
                 }
             }
@@ -588,19 +703,38 @@ class MangaScreenModel(
                     }
             }
 
-            // Fetch suggestions asynchronously after source refresh has been started.
-            loadSuggestions(
-                buildSuggestionSeed(manga, cachedMetadata),
-                manga = manga,
-                source = manga.toCatalogueSource(),
-            )
+            // Defer below-the-fold suggestions until source refresh completes when opening an
+            // uninitialized/from-source title so primary info & chapters don't fight for sockets
+            // and suggestions get populated genres/metadata on the first attempt.
+            val deferSuggestionsUntilSourceRefresh = needRefreshInfo || needRefreshChapter
+            if (!deferSuggestionsUntilSourceRefresh && (!willLoadMetadata || hasCachedMetadata)) {
+                loadSuggestions(
+                    buildSuggestionSeed(manga, cachedMetadata),
+                    manga = manga,
+                    source = manga.toCatalogueSource(),
+                )
+            }
 
             // Start observe tracking since it only needs mangaId
             observeTrackers()
 
+            // Load cached/tracker metadata concurrently with the source refresh so the description
+            // appears without waiting for the network fetch. Single-flight via launchMetadataLoad.
+            launchMetadataLoad(mangaId)
+
             fetchFromSourceTasks.awaitAll()
 
-            loadMangaMetadata(mangaId)
+            if (deferSuggestionsUntilSourceRefresh && (!willLoadMetadata || hasCachedMetadata)) {
+                val refreshedManga = successState?.manga ?: manga
+                val latestMetadata = successState?.mangaMetadata ?: cachedMetadata
+                loadSuggestions(
+                    buildSuggestionSeed(refreshedManga, latestMetadata),
+                    manga = refreshedManga,
+                    source = refreshedManga.toCatalogueSource(),
+                )
+            }
+
+            metadataLoadJob?.join()
 
             // Initial loading finished
             updateSuccessState { it.copy(isRefreshingData = false) }
@@ -613,7 +747,7 @@ class MangaScreenModel(
             // One combined call: a 1.6 source rejects concurrent getMangaUpdate for the same entry.
             fetchMangaAndChaptersFromSource(manualFetch)
             updateSuccessState { it.copy(isRefreshingData = false) }
-            successState?.manga?.id?.let { loadMangaMetadata(it) }
+            successState?.manga?.id?.let { launchMetadataLoad(it).join() }
         }
     }
 
@@ -687,15 +821,6 @@ class MangaScreenModel(
 
     // Manga info - start
 
-    /** Serializes source update calls: 1.6 sources reject concurrent getMangaUpdate per entry. */
-    private val sourceUpdateMutex = Mutex()
-
-    // Lightweight in-memory TTL cache for recent combined manga update responses from source.
-    // Bypasses the network for re-opens within the TTL; manual refresh always bypasses the read
-    // but overwrites the entry with the fresh response. Never persists to disk.
-    private val recentMangaUpdateCache =
-        TtlCache<Long, eu.kanade.tachiyomi.source.model.SMangaUpdate>(ttlMs = 90_000L)
-
     /**
      * Fetches details and chapters in a single source call.
      *
@@ -713,7 +838,7 @@ class MangaScreenModel(
             val fresh = try {
                 withIOContext {
                     sourceUpdateMutex.withLock {
-                        state.source.getMangaUpdate(
+                        state.source.getMangaUpdateLocked(
                             manga = MangaMemoRepairHelper.getOrRepairMangaRequest(
                                 state.manga,
                                 state.source,
@@ -753,7 +878,7 @@ class MangaScreenModel(
                 // Combined API: unchanged for 1.4/1.5 extensions (its default calls
                 // getMangaDetails), and works for 1.6 extensions that only implement this one.
                 val networkManga = prefetched?.manga ?: sourceUpdateMutex.withLock {
-                    state.source.getMangaUpdate(
+                    state.source.getMangaUpdateLocked(
                         manga = MangaMemoRepairHelper.getOrRepairMangaRequest(state.manga, state.source, updateManga),
                         chapters = emptyList(),
                         fetchDetails = true,
@@ -855,6 +980,14 @@ class MangaScreenModel(
                 manga = currentState.manga,
                 source = currentState.manga.toCatalogueSource(),
             )
+        } catch (e: OutOfMemoryError) {
+            // Metadata payloads can be large enough to fail on an already tight heap. Stop the
+            // spinner and keep source-provided data instead of crashing or offering a retry that
+            // would immediately hit the same exhaustion.
+            logcat(LogPriority.WARN) { "Out of memory while loading manga metadata for manga $mangaId" }
+            updateSuccessState {
+                it.copy(isMetadataLoading = false)
+            }
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to load manga metadata for manga $mangaId" }
             val error = when {
@@ -914,6 +1047,7 @@ class MangaScreenModel(
             if (isFavorited) {
                 // Remove from library
                 if (updateManga.awaitUpdateFavorite(manga.id, false)) {
+                    removeMangaFromSeries.await(manga.id)
                     // Remove covers and update last modified in db
                     if (manga.removeCovers() != manga) {
                         updateManga.awaitUpdateCoverLastModified(manga.id)
@@ -1153,6 +1287,8 @@ class MangaScreenModel(
                     chapter.scanlator,
                     manga.title,
                     manga.source,
+                    mangaId = manga.id,
+                    chapterId = chapter.id,
                 )
             }
             val downloadState = when {
@@ -1170,7 +1306,9 @@ class MangaScreenModel(
         }
     }
 
-    /** Cheap version for initial state: defers expensive FS isDownloaded checks. Aurora list appears immediately. */
+    /**
+     * Cheap version for initial state: defers expensive FS isDownloaded checks. Aurora list appears immediately.
+     */
     private fun List<Chapter>.toChapterListItemsCheap(manga: Manga): List<ChapterList.Item> {
         val isLocal = manga.isLocal()
         return map { chapter ->
@@ -1203,7 +1341,7 @@ class MangaScreenModel(
                 // Combined API: unchanged for 1.4/1.5 extensions, and the only entry point a
                 // 1.6 extension implements - calling getChapterList there throws.
                 val sourceChapters = prefetched?.chapters ?: sourceUpdateMutex.withLock {
-                    state.source.getMangaUpdate(
+                    state.source.getMangaUpdateLocked(
                         manga = MangaMemoRepairHelper.getOrRepairMangaRequest(state.manga, state.source, updateManga),
                         chapters = emptyList(),
                         fetchDetails = false,
@@ -1217,41 +1355,42 @@ class MangaScreenModel(
 
                 // Preview for display only: list becomes visible right after parse (before full sync cost).
                 // Real chapters (with persisted ids) will come via DB flow / collector later.
-                val previewItems = sourceChapters.mapIndexed { idx, sCh ->
-                    val dummy = Chapter(
-                        id = -(1000000000L + idx),
-                        mangaId = state.manga.id,
-                        read = false,
-                        bookmark = false,
-                        lastPageRead = 0L,
-                        dateFetch = 0L,
-                        sourceOrder = 0L,
-                        url = sCh.url,
-                        name = sCh.name,
-                        dateUpload = sCh.date_upload,
-                        chapterNumber = sCh.chapter_number.toDouble(),
-                        scanlator = sCh.scanlator,
-                        lastModifiedAt = 0L,
-                        version = 0L,
-                    )
-                    ChapterList.Item(
-                        chapter = dummy,
-                        downloadState = MangaDownload.State.NOT_DOWNLOADED,
-                        downloadProgress = 0,
-                        selected = false,
-                    )
-                }
-                updateSuccessState { current ->
-                    if (current.manga.id ==
-                        state.manga.id
-                    ) {
-                        current.copy(chapterSourcePreview = previewItems)
-                    } else {
-                        current
+                // DECISION-10: only allocate and push preview items while the DB list is still empty.
+                if (successState?.chapters.isNullOrEmpty()) {
+                    val previewItems = sourceChapters.mapIndexed { idx, sCh ->
+                        val dummy = Chapter(
+                            id = -(1000000000L + idx),
+                            mangaId = state.manga.id,
+                            read = false,
+                            bookmark = false,
+                            lastPageRead = 0L,
+                            dateFetch = 0L,
+                            sourceOrder = 0L,
+                            url = sCh.url,
+                            name = sCh.name,
+                            dateUpload = sCh.date_upload,
+                            chapterNumber = sCh.chapter_number.toDouble(),
+                            scanlator = sCh.scanlator,
+                            lastModifiedAt = 0L,
+                            version = 0L,
+                        )
+                        ChapterList.Item(
+                            chapter = dummy,
+                            downloadState = MangaDownload.State.NOT_DOWNLOADED,
+                            downloadProgress = 0,
+                            selected = false,
+                        )
                     }
-                }
-                logcat(LogPriority.DEBUG) {
-                    "TADAMI_PERF_MANGA_TITLE preview-pushed id=${state.manga.id} count=${previewItems.size}"
+                    updateSuccessState { current ->
+                        if (current.manga.id == state.manga.id && current.chapters.isEmpty()) {
+                            current.copy(chapterSourcePreview = previewItems)
+                        } else {
+                            current
+                        }
+                    }
+                    logcat(LogPriority.DEBUG) {
+                        "TADAMI_PERF_MANGA_TITLE preview-pushed id=${state.manga.id} count=${previewItems.size}"
+                    }
                 }
 
                 val syncStart = System.currentTimeMillis()
@@ -1300,6 +1439,10 @@ class MangaScreenModel(
                             isConfigurable = state.source is ConfigurableSource,
                             source = state.source,
                         ),
+                        // F-M5: the sync failed - drop the dummy preview, otherwise the fake
+                        // all-unread list stays on screen (the DB flow does not re-emit after a
+                        // failed sync) until the screen is reopened.
+                        chapterSourcePreview = null,
                     )
                 }
                 return
@@ -1315,7 +1458,10 @@ class MangaScreenModel(
                 snackbarHostState.showSnackbar(message = message)
             }
             val newManga = mangaRepository.getMangaById(mangaId)
-            updateSuccessState { it.copy(manga = newManga, isRefreshingData = false) }
+            // F-M5: the sync failed - drop the dummy preview (see the auth branch above); the
+            // catch used to keep it, leaving a stuck all-unread fake list whose taps could even
+            // open the reader with a negative chapter id.
+            updateSuccessState { it.copy(manga = newManga, isRefreshingData = false, chapterSourcePreview = null) }
         }
     }
 
@@ -1411,26 +1557,13 @@ class MangaScreenModel(
             .maxByOrNull { it.readAt?.time ?: Long.MIN_VALUE }
             ?.chapterId
         resolveMangaResumeChapterFromSorted(
-            sortedChapters = sortedResumeChapters(successState.chapters),
+            sortedChapters = resumeChapterCache.get(successState.chapters, successState.manga),
             fromChapterId = historyChapterId,
         )
     }
 
-    // PERF: cache the resume-order sorted chapter list across CTA taps; invalidated by the
-    // reference of the state list (a new list instance is created on every state update).
-    private var sortedResumeChaptersOwner: Any? = null
-    private var sortedResumeChaptersCache: List<Chapter> = emptyList()
-
-    private fun sortedResumeChapters(chapters: List<ChapterList.Item>): List<Chapter> {
-        val owner: Any = chapters
-        if (sortedResumeChaptersOwner !== owner) {
-            sortedResumeChaptersCache = chapters
-                .map { it.chapter }
-                .sortedWith(mangaChapterResumeComparator)
-            sortedResumeChaptersOwner = owner
-        }
-        return sortedResumeChaptersCache
-    }
+    // Cache keys include both chapter-list identity and the configured reading sort.
+    private val resumeChapterCache = MangaResumeChapterCache()
 
     fun saveScrollPosition(index: Int, offset: Int) {
         updateSuccessState { it.copy(scrollIndex = index, scrollOffset = offset) }
@@ -1548,6 +1681,7 @@ class MangaScreenModel(
 
             if (read) {
                 updateNewChapterIds(clearedIds = chapters.map { it.id })
+                maybeOfferDownloadsCleanup()
             }
 
             if (!read || successState?.hasLoggedInTrackers == false || autoTrackState == AutoTrackState.NEVER) {
@@ -1638,15 +1772,73 @@ class MangaScreenModel(
         screenModelScope.launchNonCancellable {
             try {
                 successState?.let { state ->
-                    downloadManager.deleteChapters(
-                        chapters,
-                        state.manga,
-                        state.source,
-                    )
+                    updateSuccessState {
+                        it.copy(deletionProgress = State.Success.ChapterDeletionProgress(0, chapters.size))
+                    }
+                    val deleted = downloadManager.deleteChapters(chapters, state.manga, state.source) { done, total ->
+                        updateSuccessState {
+                            it.copy(deletionProgress = State.Success.ChapterDeletionProgress(done, total))
+                        }
+                    }
+                    updateSuccessState { it.copy(deletionProgress = null) }
+                    runCatching {
+                        snackbarHostState.showSnackbar(
+                            message = context.stringResource(AYMR.strings.novel_delete_downloaded_done, deleted),
+                        )
+                    }
                 }
             } catch (e: Throwable) {
+                updateSuccessState { it.copy(deletionProgress = null) }
                 logcat(LogPriority.ERROR, e)
             }
+        }
+    }
+
+    fun deleteAllDownloadedChapters() {
+        val chapters = successState?.chapters
+            ?.filter { it.isDownloaded }
+            ?.map { it.chapter }
+            ?: return
+        if (chapters.isNotEmpty()) showDeleteChapterDialog(chapters)
+    }
+
+    fun deleteReadDownloadedChapters() {
+        val chapters = successState?.chapters
+            ?.filter { it.isDownloaded && it.chapter.read }
+            ?.map { it.chapter }
+            ?: return
+        if (chapters.isNotEmpty()) showDeleteChapterDialog(chapters)
+    }
+
+    fun hideDeletionProgress() {
+        updateSuccessState { it.copy(deletionProgress = null) }
+    }
+
+    private var downloadsCleanupOfferShown = false
+
+    /**
+     * One-shot, non-intrusive offer per screen instance: when the manga just became fully read
+     * (or already is, on open) and still has downloads, suggest cleaning them up via the existing
+     * confirm dialog. Skipped when removeAfterMarkedAsRead is on — the auto-cleanup handles that.
+     */
+    private suspend fun maybeOfferDownloadsCleanup() {
+        if (downloadsCleanupOfferShown) return
+        if (downloadPreferences.removeAfterMarkedAsRead().get()) return
+        val state = successState ?: return
+        val downloadedChapters = state.chapters.filter { it.isDownloaded }
+        if (downloadedChapters.isEmpty()) return
+        if (!state.chapters.all { it.chapter.read }) return
+        downloadsCleanupOfferShown = true
+        val result = runCatching {
+            snackbarHostState.showSnackbar(
+                message = context.stringResource(AYMR.strings.novel_delete_downloaded_offer, downloadedChapters.size),
+                actionLabel = context.stringResource(MR.strings.action_delete),
+                duration = SnackbarDuration.Long,
+                withDismissAction = true,
+            )
+        }.getOrNull() ?: return
+        if (result == SnackbarResult.ActionPerformed) {
+            showDeleteChapterDialog(downloadedChapters.map { it.chapter })
         }
     }
 
@@ -1772,6 +1964,12 @@ class MangaScreenModel(
                 val selectedItem = get(selectedIndex)
                 if ((selectedItem.selected && selected) || (!selectedItem.selected && !selected)) return@apply
 
+                // NEW-10: during a source-preview window the rendered items are dummy chapters
+                // with negative ids; adding them to selectedChapterIds polluted the set (it
+                // outlives the preview and feeds the action-bar count and preserved selections).
+                // Selection over preview items is a no-op until the real list arrives.
+                if (item.id < 0) return@apply
+
                 val firstSelection = none { it.selected }
                 set(selectedIndex, selectedItem.copy(selected = selected))
                 selectedChapterIds.addOrRemove(item.id, selected)
@@ -1818,7 +2016,16 @@ class MangaScreenModel(
                     }
                 }
             }
-            successState.copy(chapters = newChapters)
+            // Map the new selected flags back onto the FULL chapters list by id: processedChapters
+            // is the filtered/sorted view, and writing that subset into `chapters` would drop the
+            // filtered-out items until the next DB emission.
+            val selectedFlagsById = newChapters.associate { it.id to it.selected }
+            successState.copy(
+                chapters = successState.chapters.map { item ->
+                    val flag = selectedFlagsById[item.id]
+                    if (flag != null && item.selected != flag) item.copy(selected = flag) else item
+                },
+            )
         }
     }
 
@@ -1974,9 +2181,13 @@ class MangaScreenModel(
             val scrollIndex: Int = 0,
             val scrollOffset: Int = 0,
             val suggestions: SuggestionState = SuggestionState.Idle,
+            val deletionProgress: ChapterDeletionProgress? = null,
             /** Display-only preview from source list (after getChapterList, before full sync). Real persisted chapters come via DB flow. */
             val chapterSourcePreview: List<ChapterList.Item>? = null,
         ) : State {
+            @Immutable
+            data class ChapterDeletionProgress(val deleted: Int, val total: Int)
+
             val processedChapters by lazy {
                 val displayChapters = chapterSourcePreview ?: chapters
                 displayChapters.applyFilters(manga).toList()
@@ -2044,12 +2255,13 @@ class MangaScreenModel(
                 val unreadFilter = manga.unreadFilter
                 val downloadedFilter = manga.effectiveDownloadedFilter(downloadedOnly)
                 val bookmarkedFilter = manga.bookmarkedFilter
+                val chapterSort = getChapterSort(manga)
                 return asSequence()
                     .filter { (chapter) -> applyFilter(unreadFilter) { !chapter.read } }
                     .filter { (chapter) -> applyFilter(bookmarkedFilter) { chapter.bookmark } }
                     .filter { applyFilter(downloadedFilter) { it.isDownloaded || isLocalManga } }
                     .sortedWith { (chapter1), (chapter2) ->
-                        getChapterSort(manga).invoke(
+                        chapterSort.invoke(
                             chapter1,
                             chapter2,
                         )
@@ -2071,6 +2283,73 @@ class MangaScreenModel(
 
     private fun SManga.safeTitle(): String {
         return runCatching { title }.getOrDefault("")
+    }
+
+    companion object {
+        private const val FAST_CACHE_MAX_ITEMS = 24
+        private const val CACHE_WRITE_THROTTLE_MS = 2_000L
+        private val stateCache = object : java.util.LinkedHashMap<Long, State.Success>(
+            FAST_CACHE_MAX_ITEMS + 1,
+            1f,
+            true,
+        ) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, State.Success>?): Boolean {
+                return size > FAST_CACHE_MAX_ITEMS
+            }
+        }
+        private val lastCacheWriteMs = HashMap<Long, Long>()
+
+        @Synchronized
+        private fun restoreStateFromCache(mangaId: Long): State.Success? {
+            return stateCache[mangaId]
+        }
+
+        @Synchronized
+        private fun cacheState(state: State.Success?) {
+            if (state == null) return
+            // E4: never cache a source-preview state - restoring it showed a stale dummy
+            // all-unread list on reopen (before the DB emission cleaned it).
+            if (state.chapterSourcePreview != null) return
+            // E4: throttle per-entry writes - download-progress hydration fires
+            // updateSuccessState several times a second and each call copied the whole chapter
+            // list under this lock.
+            val now = System.currentTimeMillis()
+            if (now - (lastCacheWriteMs[state.manga.id] ?: 0L) < CACHE_WRITE_THROTTLE_MS) return
+            lastCacheWriteMs[state.manga.id] = now
+            val unselectedChapters = if (state.isAnySelected) {
+                state.chapters.map { if (it.selected) it.copy(selected = false) else it }
+            } else {
+                state.chapters
+            }
+            stateCache[state.manga.id] = state.copy(
+                isRefreshingData = false,
+                dialog = null,
+                chapters = unselectedChapters,
+            )
+        }
+
+        @Synchronized
+        fun clearMemoryCaches() {
+            stateCache.clear()
+            lastCacheWriteMs.clear()
+            MangaSuggestionsSessionCache.clear()
+        }
+
+        @Synchronized
+        internal fun clearStateCacheForTest() {
+            stateCache.clear()
+            lastCacheWriteMs.clear()
+        }
+
+        @Synchronized
+        internal fun cacheStateForTest(state: State.Success) {
+            cacheState(state)
+        }
+
+        @Synchronized
+        internal fun restoreStateFromCacheForTest(mangaId: Long): State.Success? {
+            return restoreStateFromCache(mangaId)
+        }
     }
 }
 
@@ -2104,6 +2383,91 @@ internal fun shouldApplyDefaultChapterFlags(manga: Manga): Boolean {
     return !manga.favorite && manga.chapterFlags == Manga.SHOW_ALL
 }
 
+/**
+ * Maps incoming database [newChapters] into [ChapterList.Item]s incrementally.
+ * Reuses already-resolved download state and progress from [currentItems] to avoid
+ * performing expensive O(n) disk checks on every database update.
+ */
+internal fun mapChaptersPreservingDownloadState(
+    currentItems: List<ChapterList.Item>,
+    newChapters: List<Chapter>,
+    manga: Manga,
+    selectedIds: Set<Long>,
+    isChapterDownloaded: (Chapter) -> Boolean,
+    getActiveDownload: (Long) -> MangaDownload?,
+): List<ChapterList.Item> {
+    if (currentItems.isEmpty()) {
+        val isLocal = manga.isLocal()
+        return newChapters.map { chapter ->
+            val activeDownload = if (isLocal) null else getActiveDownload(chapter.id)
+            val downloaded = if (isLocal) true else isChapterDownloaded(chapter)
+            val downloadState = when {
+                activeDownload != null -> activeDownload.status
+                downloaded -> MangaDownload.State.DOWNLOADED
+                else -> MangaDownload.State.NOT_DOWNLOADED
+            }
+            ChapterList.Item(
+                chapter = chapter,
+                downloadState = downloadState,
+                downloadProgress = activeDownload?.progress ?: 0,
+                selected = chapter.id in selectedIds,
+            )
+        }
+    }
+
+    val currentById = currentItems.associateBy { it.id }
+    val isLocal = manga.isLocal()
+    return newChapters.map { chapter ->
+        val existing = currentById[chapter.id]
+        val isSelected = chapter.id in selectedIds
+        if (existing != null) {
+            if (existing.chapter == chapter && existing.selected == isSelected) {
+                existing
+            } else {
+                existing.copy(
+                    chapter = chapter,
+                    selected = isSelected,
+                )
+            }
+        } else {
+            val activeDownload = if (isLocal) null else getActiveDownload(chapter.id)
+            val downloaded = if (isLocal) true else isChapterDownloaded(chapter)
+            val downloadState = when {
+                activeDownload != null -> activeDownload.status
+                downloaded -> MangaDownload.State.DOWNLOADED
+                else -> MangaDownload.State.NOT_DOWNLOADED
+            }
+            ChapterList.Item(
+                chapter = chapter,
+                downloadState = downloadState,
+                downloadProgress = activeDownload?.progress ?: 0,
+                selected = isSelected,
+            )
+        }
+    }
+}
+
+/**
+ * Merges hydrated download-state fields onto the current list by chapter id.
+ * Preserves fresher `chapter` rows and `selected` flags of [current]; items absent from
+ * [hydrated] are kept as-is.
+ */
+internal fun mergeHydrationById(
+    current: List<ChapterList.Item>,
+    hydrated: List<ChapterList.Item>,
+): List<ChapterList.Item> {
+    val hydratedById = hydrated.associateBy { it.id }
+    return current.map { item ->
+        hydratedById[item.id]?.let { h ->
+            if (item.downloadState == h.downloadState && item.downloadProgress == h.downloadProgress) {
+                item
+            } else {
+                item.copy(downloadState = h.downloadState, downloadProgress = h.downloadProgress)
+            }
+        } ?: item
+    }
+}
+
 @Immutable
 sealed class ChapterList {
     @Immutable
@@ -2121,5 +2485,46 @@ sealed class ChapterList {
     ) : ChapterList() {
         val id = chapter.id
         val isDownloaded = downloadState == MangaDownload.State.DOWNLOADED
+    }
+}
+
+/**
+ * In-memory session cache for suggestions to avoid re-fetching on back navigation or re-open.
+ */
+private object MangaSuggestionsSessionCache {
+    private const val TTL_MS = 12 * 60 * 60 * 1000L
+    private const val MAX_ENTRIES = 48
+
+    private data class Entry(
+        val seed: SuggestionSeed,
+        val state: SuggestionState.Success,
+        val cachedAt: Long,
+    )
+
+    private val entries = object : java.util.LinkedHashMap<Long, Entry>(MAX_ENTRIES + 1, 1f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Entry>?): Boolean {
+            return size > MAX_ENTRIES
+        }
+    }
+
+    @Synchronized
+    fun get(mangaId: Long, seed: SuggestionSeed? = null): SuggestionState.Success? {
+        val entry = entries[mangaId] ?: return null
+        if (System.currentTimeMillis() - entry.cachedAt > TTL_MS) {
+            entries.remove(mangaId)
+            return null
+        }
+        if (seed != null && entry.seed != seed) return null
+        return entry.state
+    }
+
+    @Synchronized
+    fun put(mangaId: Long, seed: SuggestionSeed, state: SuggestionState.Success) {
+        entries[mangaId] = Entry(seed, state, System.currentTimeMillis())
+    }
+
+    @Synchronized
+    fun clear() {
+        entries.clear()
     }
 }

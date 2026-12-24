@@ -1,6 +1,7 @@
 package eu.kanade.presentation.browse.anime
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,9 +11,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -40,7 +45,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -52,6 +62,7 @@ import eu.kanade.presentation.browse.manga.ExtensionTrustDialog
 import eu.kanade.presentation.components.WarningBanner
 import eu.kanade.presentation.entries.components.DotSeparatorNoSpaceText
 import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionStoreScreen
+import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.util.animateItemFastScroll
 import eu.kanade.presentation.util.rememberRequestPackageInstallsPermissionState
 import eu.kanade.tachiyomi.extension.InstallStep
@@ -61,6 +72,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.extension.AnimeExtensionsScreenModel
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
 import kotlinx.collections.immutable.persistentListOf
+import mihon.domain.extensionstore.model.repoDisplayNameFallback
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -89,6 +101,7 @@ fun AnimeExtensionScreen(
     onTrustExtension: (AnimeExtension.Untrusted) -> Unit,
     onOpenExtension: (AnimeExtension.Installed) -> Unit,
     onClickUpdateAll: () -> Unit,
+    onCancelUpdateAll: () -> Unit,
     onRefresh: () -> Unit,
     onToggleSection: (AnimeExtensionUiModel.Header.Text) -> Unit,
     onReinstallAfterSignatureMismatch: () -> Unit,
@@ -143,6 +156,7 @@ fun AnimeExtensionScreen(
                     onTrustExtension = onTrustExtension,
                     onOpenExtension = onOpenExtension,
                     onClickUpdateAll = onClickUpdateAll,
+                    onCancelUpdateAll = onCancelUpdateAll,
                     onToggleSection = onToggleSection,
                 )
             }
@@ -164,6 +178,7 @@ private fun AnimeExtensionContent(
     onTrustExtension: (AnimeExtension.Untrusted) -> Unit,
     onOpenExtension: (AnimeExtension.Installed) -> Unit,
     onClickUpdateAll: () -> Unit,
+    onCancelUpdateAll: () -> Unit,
     onToggleSection: (AnimeExtensionUiModel.Header.Text) -> Unit,
 ) {
     val context = LocalContext.current
@@ -193,21 +208,53 @@ private fun AnimeExtensionContent(
                     is AnimeExtensionUiModel.Header.Resource -> {
                         val action: @Composable RowScope.() -> Unit =
                             if (header.textRes == MR.strings.ext_updates_pending &&
-                                items.any { item ->
-                                    val extension = item.extension
-                                    extension is AnimeExtension.Installed &&
-                                        extension.hasUpdate &&
-                                        !extension.needsReinstall
-                                }
+                                (
+                                    state.isUpdatingAll || items.any { item ->
+                                        val extension = item.extension
+                                        extension is AnimeExtension.Installed &&
+                                            extension.hasUpdate &&
+                                            !extension.needsReinstall
+                                    }
+                                    )
                             ) {
                                 {
-                                    Button(onClick = { onClickUpdateAll() }) {
-                                        Text(
-                                            text = stringResource(MR.strings.ext_update_all),
-                                            style = LocalTextStyle.current.copy(
-                                                color = MaterialTheme.colorScheme.onPrimary,
-                                            ),
-                                        )
+                                    if (state.isUpdatingAll) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.error)
+                                                .clickable { onCancelUpdateAll() }
+                                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                        ) {
+                                            Text(
+                                                text = stringResource(MR.strings.ai_translator_action_stop) +
+                                                    (
+                                                        state.updatingAllProgress?.let { " (${it.first}/${it.second})" }
+                                                            ?: ""
+                                                        ),
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    color = MaterialTheme.colorScheme.onError,
+                                                    fontWeight = FontWeight.Bold,
+                                                ),
+                                            )
+                                        }
+                                    } else {
+                                        // Aurora-стиль: чистая accent-пилла вместо M3 Button.
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(AuroraTheme.colors.accent)
+                                                .clickable { onClickUpdateAll() }
+                                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                        ) {
+                                            Text(
+                                                text = stringResource(MR.strings.ext_update_all),
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    color = MaterialTheme.colorScheme.onPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                ),
+                                            )
+                                        }
                                     }
                                 }
                             } else {
@@ -244,63 +291,70 @@ private fun AnimeExtensionContent(
             }
 
             if (items.isNotEmpty()) {
-                items(
+                itemsIndexed(
                     items = items,
-                    contentType = { "item" },
-                    key = { item -> "extension-${header.hashCode()}-${item.extension.pkgName}" },
-                ) { item ->
-                    AnimeExtensionItem(
-                        item = item,
-                        modifier = Modifier.animateItemFastScroll(this),
-                        onClickItem = {
-                            when (it) {
-                                is AnimeExtension.Available -> onInstallExtension(it)
-                                is AnimeExtension.Installed -> onOpenExtension(it)
-                                is AnimeExtension.Untrusted -> {
-                                    trustState = it
-                                }
-                            }
-                        },
-                        onLongClickItem = onLongClickItem,
-                        onClickItemSecondaryAction = {
-                            when (it) {
-                                is AnimeExtension.Available -> onOpenWebView(it)
-                                is AnimeExtension.Installed -> onOpenExtension(it)
-                                else -> {}
-                            }
-                        },
-                        onClickItemCancel = onClickItemCancel,
-                        onClickItemAction = {
-                            when (it) {
-                                is AnimeExtension.Available -> onInstallExtension(it)
-                                is AnimeExtension.Installed -> {
-                                    if (it.needsReinstall) {
-                                        onReinstallExtension(it)
-                                    } else if (it.hasUpdate) {
-                                        onUpdateExtension(it)
-                                    } else {
-                                        onOpenExtension(it)
+                    contentType = { _, _ -> "item" },
+                    key = { _, item -> "extension-${header.hashCode()}-${item.extension.pkgName}" },
+                ) { index, item ->
+                    Column {
+                        // Светящийся разделитель между расширениями внутри группы.
+                        if (index > 0) {
+                            ElegantExtensionDivider()
+                        }
+                        AnimeExtensionItem(
+                            item = item,
+                            modifier = Modifier.animateItemFastScroll(this@itemsIndexed),
+                            onClickItem = {
+                                when (it) {
+                                    is AnimeExtension.Available -> onInstallExtension(it)
+                                    is AnimeExtension.Installed -> onOpenExtension(it)
+                                    is AnimeExtension.Untrusted -> {
+                                        trustState = it
                                     }
                                 }
-
-                                is AnimeExtension.Untrusted -> {
-                                    trustState = it
+                            },
+                            onLongClickItem = onLongClickItem,
+                            onClickItemSecondaryAction = {
+                                when (it) {
+                                    is AnimeExtension.Available -> onOpenWebView(it)
+                                    is AnimeExtension.Installed -> onOpenExtension(it)
+                                    else -> {}
                                 }
-                            }
-                        },
-                    )
+                            },
+                            onClickItemCancel = onClickItemCancel,
+                            onClickItemAction = {
+                                when (it) {
+                                    is AnimeExtension.Available -> onInstallExtension(it)
+                                    is AnimeExtension.Installed -> {
+                                        if (it.needsReinstall) {
+                                            onReinstallExtension(it)
+                                        } else if (it.hasUpdate) {
+                                            onUpdateExtension(it)
+                                        } else {
+                                            onOpenExtension(it)
+                                        }
+                                    }
+
+                                    is AnimeExtension.Untrusted -> {
+                                        trustState = it
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
     }
     if (trustState != null) {
         ExtensionTrustDialog(
+            // BEXT-11: capture the state - `trustState!!` NPE'd on a double tap (manga etalon).
             onClickConfirm = {
-                onTrustExtension(trustState!!)
+                trustState?.let(onTrustExtension)
                 trustState = null
             },
             onClickDismiss = {
-                onUninstallExtension(trustState!!)
+                trustState?.let(onUninstallExtension)
                 trustState = null
             },
             onDismissRequest = {
@@ -417,7 +471,7 @@ private fun AnimeExtensionItemContent(
                     extension is AnimeExtension.Available && repoSourceCount > 1 -> {
                         pluralStringResource(MR.plurals.num_repos, count = repoSourceCount, repoSourceCount)
                     }
-                    repoDisplayName != null -> repoDisplayName.oneWordRepoName()
+                    repoDisplayName != null -> repoDisplayName.truncateLabel()
                     else -> extension.repoDisplayName(repoSourceCount)
                 }
                 repoName?.let { name ->
@@ -430,6 +484,7 @@ private fun AnimeExtensionItemContent(
 
                 val warning = when {
                     extension is AnimeExtension.Untrusted -> MR.strings.ext_untrusted
+                    extension is AnimeExtension.Available && extension.needsAppUpdate -> MR.strings.ext_needs_app_update
                     extension is AnimeExtension.Installed && extension.isObsolete -> MR.strings.ext_obsolete
                     extension.isNsfw -> MR.strings.ext_nsfw_short
                     else -> null
@@ -465,51 +520,16 @@ private fun AnimeExtension.repoDisplayName(repoSourceCount: Int): String? {
     }
 
     val rawName = when (this) {
-        is AnimeExtension.Available -> repoName.ifBlank { repoUrl.shortRepoName() }
-        is AnimeExtension.Installed -> repoName?.takeIf { it.isNotBlank() } ?: repoUrl?.shortRepoName()
+        is AnimeExtension.Available -> repoName.ifBlank { repoUrl.repoDisplayNameFallback() }
+        is AnimeExtension.Installed -> repoName?.takeIf { it.isNotBlank() } ?: repoUrl?.repoDisplayNameFallback()
         is AnimeExtension.Untrusted -> null
     } ?: return null
 
-    return rawName.oneWordRepoName()
+    return rawName.truncateLabel()
 }
 
-private fun String.shortRepoName(): String {
-    val withoutScheme = substringAfter("://", this)
-    val host = withoutScheme.substringBefore('/').removePrefix("www.")
-    if (host.equals("github.com", ignoreCase = true) || host.equals("raw.githubusercontent.com", ignoreCase = true)) {
-        val owner = withoutScheme.substringAfter('/', "").substringBefore('/')
-        if (owner.isNotBlank()) return owner
-    }
-    return host.ifBlank { this }
-}
-
-private fun String.oneWordRepoName(maxLength: Int = 14): String {
-    val commonWords = setOf(
-        "anime",
-        "manga",
-        "extension",
-        "extensions",
-        "repo",
-        "repos",
-        "repository",
-        "repositories",
-        "source",
-        "sources",
-    )
-    val normalized = trim()
-        .removePrefix("http://")
-        .removePrefix("https://")
-        .substringBefore('/')
-        .removePrefix("www.")
-        .replace('-', ' ')
-        .replace('_', ' ')
-        .replace('.', ' ')
-    val word = normalized
-        .split(' ')
-        .firstOrNull { it.isNotBlank() && it.lowercase() !in commonWords }
-        ?: trim()
-
-    return if (word.length <= maxLength) word else word.take(maxLength - 1).trimEnd() + "…"
+private fun String.truncateLabel(maxLength: Int = 16): String {
+    return if (length <= maxLength) this else take(maxLength - 1).trimEnd() + "…"
 }
 
 @Composable
@@ -627,4 +647,47 @@ private fun SignatureMismatchDialog(
             }
         },
     )
+}
+
+/** Контрастный «хром»-акцент (эталон манги-источников). */
+@Composable
+private fun chromeAccent(): Color {
+    val colors = AuroraTheme.colors
+    return lerp(colors.accent, colors.textPrimary, 0.30f)
+}
+
+/** Светящаяся градиентная линия между расширениями внутри группы. */
+@Composable
+private fun ElegantExtensionDivider() {
+    val chrome = chromeAccent()
+    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color.Transparent,
+                            chrome.copy(alpha = 0.12f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color.Transparent,
+                            chrome.copy(alpha = 0.45f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
+    }
 }

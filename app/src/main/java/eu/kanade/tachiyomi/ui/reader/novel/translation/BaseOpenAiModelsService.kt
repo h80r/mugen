@@ -7,19 +7,22 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
 import tachiyomi.core.common.util.lang.withIOContext
+import java.io.IOException
 
 open class BaseOpenAiModelsService(
-    private val client: OkHttpClient,
+    client: OkHttpClient,
     private val json: Json,
 ) {
+    private val client = client.translationSafeClient().newBuilder().cache(null).build()
     protected suspend fun fetchModelIds(
         baseUrl: String,
         apiKey: String,
         extraHeaders: Map<String, String> = emptyMap(),
     ): List<String> {
-        val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
+        val normalizedBaseUrl = normalizeOpenAiBaseUrlRoot(baseUrl)
         if (normalizedBaseUrl.isBlank()) return emptyList()
         if (apiKey.isBlank()) return emptyList()
+        validateTranslationCredential(apiKey)
 
         val responseText = withIOContext {
             val request = GET(
@@ -32,10 +35,10 @@ open class BaseOpenAiModelsService(
             )
             val response = client.newCall(request).await()
             response.use {
-                if (!it.isSuccessful) return@withIOContext null
+                if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
                 it.body.string()
             }
-        } ?: return emptyList()
+        }
 
         val payload = runCatching { json.parseToJsonElement(responseText) as? JsonObject }
             .getOrNull()

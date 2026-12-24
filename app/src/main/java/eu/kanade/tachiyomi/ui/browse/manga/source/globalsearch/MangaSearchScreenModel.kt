@@ -17,8 +17,10 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.collectLatest
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
@@ -34,7 +37,6 @@ import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.util.concurrent.Executors
 
 abstract class MangaSearchScreenModel(
     initialState: State = State(),
@@ -46,8 +48,15 @@ abstract class MangaSearchScreenModel(
     private val preferences: SourcePreferences = Injekt.get(),
 ) : StateScreenModel<MangaSearchScreenModel.State>(initialState) {
 
-    private val coroutineDispatcher = Executors.newFixedThreadPool(5).asCoroutineDispatcher()
     private var searchJob: Job? = null
+
+    companion object {
+        // BGS-3: per-instance Executors.newFixedThreadPool(5) leaked 5 non-daemon threads per
+        // screen visit (never closed; inherited by all Global*/Migrate* subclasses) - shared
+        // limited IO view instead (see the anime SM comment).
+        private val searchDispatcher = Dispatchers.IO.limitedParallelism(5)
+        private const val SOURCE_SEARCH_TIMEOUT_MS = 30_000L
+    }
 
     private val enabledLanguages = sourcePreferences.enabledLanguages().get()
     private val disabledSources = sourcePreferences.disabledMangaSources().get()
@@ -58,11 +67,15 @@ abstract class MangaSearchScreenModel(
 
     protected var extensionFilter: String? = null
 
-    private val sortComparator = { map: Map<CatalogueSource, MangaSearchItemResult> ->
-        compareBy<CatalogueSource>(
+    @Volatile
+    private var sourceOrder: Map<Long, Int> = emptyMap()
+
+    private fun sortComparator(map: Map<CatalogueSource, MangaSearchItemResult>): Comparator<CatalogueSource> {
+        val order = sourceOrder
+        return compareBy<CatalogueSource>(
             { (map[it] as? MangaSearchItemResult.Success)?.isEmpty ?: true },
-            { "${it.id}" !in pinnedSources },
-            { "${it.name.lowercase()} (${it.lang})" },
+            { order[it.id] ?: Int.MAX_VALUE },
+            { it.id },
         )
     }
 
@@ -86,7 +99,7 @@ abstract class MangaSearchScreenModel(
 
     @Composable
     fun getManga(initialManga: Manga): androidx.compose.runtime.State<Manga> {
-        return produceState(initialValue = initialManga) {
+        return produceState(initialValue = initialManga, key1 = initialManga.id) {
             getManga.subscribe(initialManga.url, initialManga.source)
                 .filterNotNull()
                 .collectLatest { manga ->
@@ -152,6 +165,9 @@ abstract class MangaSearchScreenModel(
 
         searchJob?.cancel()
         val sources = getSelectedSources()
+        sourceOrder = HashMap<Long, Int>(sources.size).apply {
+            sources.forEachIndexed { index, source -> put(source.id, index) }
+        }
 
         // Reuse previous results if possible
         if (sameQuery) {
@@ -175,18 +191,39 @@ abstract class MangaSearchScreenModel(
                         return@async
                     }
                     try {
-                        val page = withContext(coroutineDispatcher) {
-                            source.getSearchManga(1, query, source.getFilterList())
+                        val page = withContext(searchDispatcher) {
+                            withTimeout(SOURCE_SEARCH_TIMEOUT_MS) {
+                                source.getSearchManga(1, query, source.getFilterList())
+                            }
                         }
 
-                        val titles = page.mangas.map {
-                            networkToLocalManga.await(it.toDomainManga(source.id))
-                        }
+                        val titles = networkToLocalManga.await(
+                            page.mangas.map { it.toDomainManga(source.id) },
+                        )
 
                         if (isActive) {
                             updateItem(source, MangaSearchItemResult.Success(titles))
                         }
+                    } catch (e: TimeoutCancellationException) {
+                        if (isActive) {
+                            updateItem(source, MangaSearchItemResult.Error(e))
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
+                        if (isActive) {
+                            updateItem(source, MangaSearchItemResult.Error(e))
+                        }
+                    } catch (e: LinkageError) {
+                        // Incompatible extension bytecode or missing ABI method should not crash global search
+                        if (isActive) {
+                            updateItem(source, MangaSearchItemResult.Error(e))
+                        }
+                    } catch (e: OutOfMemoryError) {
+                        // OOM — это Error, не Exception: без этого catch «тяжёлый» источник
+                        // (напр. Hitomi, строящий in-memory индекс всех галерей при поиске)
+                        // убивает весь процесс. Буферы источника становятся мусором здесь,
+                        // поиск продолжается без него.
                         if (isActive) {
                             updateItem(source, MangaSearchItemResult.Error(e))
                         }
@@ -208,10 +245,17 @@ abstract class MangaSearchScreenModel(
     }
 
     private fun updateItem(source: CatalogueSource, result: MangaSearchItemResult) {
-        val newItems = state.value.items.mutate {
-            it[source] = result
+        // BGS-2: compute from the fresh state INSIDE mutableState.update - the mutate() outside
+        // made CAS retries re-apply a stale map, losing concurrent completions (rows stuck on
+        // Loading forever).
+        mutableState.update { current ->
+            val newItems = current.items.mutate { it[source] = result }
+            current.copy(
+                items = newItems
+                    .toSortedMap(sortComparator(newItems))
+                    .toPersistentMap(),
+            )
         }
-        updateItems(newItems)
     }
 
     @Immutable
