@@ -9,4 +9,4 @@ The nickname "Efeito" picker on Home shows 6 unlockable effect names hardcoded a
 - Out of scope: renaming the underlying `NicknameEffectPreset` enum keys/values, changing which effects exist, or touching `GlitchRuneRed`'s existing "(Carmesim)" qualifier (a color name, not a system reference).
 
 ## Approach
-Add 6 new string keys (`aurora_nickname_effect_aurora_crown`, `_glitch_rune`, `_cipher`, `_trinity_prism`, `_shadow_crown`, `_rank_sigils`) to base + pt-rBR `strings.xml`, following the existing `aurora_nickname_effect_*` naming convention, then replace the 6 hardcoded literals in `NicknameEffectPreset.label()` (`HomeHubTab.kt:1298-1304`) with `stringResource(...)` calls.
+Add 6 new string keys (`aurora_nickname_effect_aurora_crown`, `_glitch_rune`, `_cipher`, `_trinity_prism`, `_shadow_crown`, `_rank_sigils`) to base + pt-rBR `strings.xml`, following the existing `aurora_nickname_effect_*` naming convention, then replace the 6 hardcoded literals in `NicknameEffectPreset.label()` (`HomeHubTab.kt:1645-1651`) with `stringResource(...)` calls.

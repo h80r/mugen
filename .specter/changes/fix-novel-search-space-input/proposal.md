@@ -8,4 +8,4 @@ Users cannot type a space in Títulos > Novel > Busca — every keystroke calls 
 - Out of scope: any change to how the search query is actually used for filtering/matching (only the stored live-state value is affected).
 
 ## Approach
-Remove `.trim()` from the state assignment in `NovelLibraryScreenModel.search()` (`app/src/main/java/eu/kanade/tachiyomi/ui/library/novel/NovelLibraryScreenModel.kt:358-362`), mirroring `MangaLibraryScreenModel.search()` (`MangaLibraryScreenModel.kt:1160-1162`), which stores the raw query untouched. If trimming is still needed for filtering/matching correctness, apply it only at the point the query is consumed for comparison, never on the value bound to the TextField.
+Remove `.trim()` from the state assignment in `NovelLibraryScreenModel.search()` (`app/src/main/java/eu/kanade/tachiyomi/ui/library/novel/NovelLibraryScreenModel.kt:455-459`), mirroring `MangaLibraryScreenModel.search()` (`MangaLibraryScreenModel.kt:1337-1339`), which stores the raw query untouched. If trimming is still needed for filtering/matching correctness, apply it only at the point the query is consumed for comparison, never on the value bound to the TextField.

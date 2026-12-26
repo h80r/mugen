@@ -1,11 +1,11 @@
 # Tasks
 
 ## 1. Migrate SettingsAdvancedScreen
-- [ ] 1.1 Swap `TabbedScreen(...)` for `TabbedScreenAurora(...)` at `SettingsAdvancedScreen.kt:164`, passing the same `titleRes`/`tabs`/`state` arguments
+- [ ] 1.1 Swap `TabbedScreen(...)` for `TabbedScreenAurora(...)` at `SettingsAdvancedScreen.kt:176`, passing the same `titleRes`/`tabs`/`state` arguments
 - [ ] 1.2 Manually verify: Mais > Configurações > Sistema > Avançado shows Aurora-styled tabs (Sistema/Dados e cache/Depuração), back button and every group's content unchanged
 
 ## 2. Migrate SettingsNovelReaderScreen
-- [ ] 2.1 Swap `TabbedScreen(...)` for `TabbedScreenAurora(...)` at `SettingsNovelReaderScreen.kt:277`, passing the same `titleRes`/`tabs`/`state` arguments
+- [ ] 2.1 Swap `TabbedScreen(...)` for `TabbedScreenAurora(...)` at `SettingsNovelReaderScreen.kt:297`, passing the same `titleRes`/`tabs`/`state` arguments
 - [ ] 2.2 Manually verify: Mais > Configurações > Leitura > Novel shows Aurora-styled tabs (Texto/Tradução/Navegação/Acessibilidade & TTS/Avançado), back button and every group's content unchanged
 
 ## 3. Migrate StorageTab

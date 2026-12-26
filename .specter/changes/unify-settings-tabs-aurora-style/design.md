@@ -12,7 +12,7 @@ Since none of `SettingsAdvancedScreen`, `SettingsNovelReaderScreen`, or `Storage
 
 ## Per-screen migration notes
 
-- **`SettingsAdvancedScreen.kt:164`** and **`SettingsNovelReaderScreen.kt:277`**: both already build their `tabs: ImmutableList<TabContent>` via a local `Tab` enum → `TabContent` mapping function (`AdvancedSettingsTab`/`NovelReaderSettingsTab`), with `navigateUp = handleBack ?: { navigator.pop() }` already wired per tab (confirmed correct fallback pattern, unlike `HelpScreen`'s bug in a separate change). Only the `TabbedScreen(...)` → `TabbedScreenAurora(...)` call itself needs to change; the tab-content-building logic is unaffected.
+- **`SettingsAdvancedScreen.kt:176`** and **`SettingsNovelReaderScreen.kt:297`**: both already build their `tabs: ImmutableList<TabContent>` via a local `Tab` enum → `TabContent` mapping function (`AdvancedSettingsTab`/`NovelReaderSettingsTab`), with `navigateUp = handleBack ?: { navigator.pop() }` already wired per tab (confirmed correct fallback pattern, unlike `HelpScreen`'s bug in a separate change). Only the `TabbedScreen(...)` → `TabbedScreenAurora(...)` call itself needs to change; the tab-content-building logic is unaffected.
 - **`StorageTab.kt:52`**: this is a Voyager `Tab` (bottom-nav-style destination), not a `Screen` pushed onto a stack — so it likely has no back button today (bottom-nav tabs typically don't). Confirm during implementation whether `TabContent.navigateUp` is `null` here (expected) and whether `TabbedScreenAurora`'s header renders acceptably with no back arrow (it should — `navigateUp != null` already gates the back-arrow `AuroraTopBarIconButton` in both components).
 
 ## Visual differences to verify after migration
