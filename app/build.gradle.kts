@@ -27,7 +27,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.h80r.mugen"
-        versionCode = 361
+        versionCode = 362
 
         versionName = "0.73.2"
 
