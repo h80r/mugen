@@ -52,6 +52,7 @@ fun AuroraBottomBar(
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
     decorationModifier: Modifier = Modifier,
+    fallbackAlpha: Float = 0.65f,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = AuroraTheme.colorsForCurrentTheme()
@@ -86,7 +87,7 @@ fun AuroraBottomBar(
                         },
                     )
                 } else {
-                    Modifier.background(colors.surface.copy(alpha = 0.65f))
+                    Modifier.background(colors.surface.copy(alpha = fallbackAlpha))
                 },
             )
             .border(
@@ -109,7 +110,7 @@ fun AuroraBottomBar(
                         },
                     )
                 } else {
-                    Modifier.background(colors.surface.copy(alpha = 0.65f))
+                    Modifier.background(colors.surface.copy(alpha = fallbackAlpha))
                 },
             )
             .border(

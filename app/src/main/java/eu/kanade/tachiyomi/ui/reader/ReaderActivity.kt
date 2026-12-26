@@ -49,6 +49,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +88,7 @@ import eu.kanade.presentation.reader.ReadingModeSelectDialog
 import eu.kanade.presentation.reader.appbars.BottomBarButtonFlags
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.components.AutoScrollActionFab
+import eu.kanade.presentation.reader.components.LocalReaderPagesView
 import eu.kanade.presentation.reader.components.ReaderProgressHairline
 import eu.kanade.presentation.reader.manga.MangaSeriesInterstitialOverlay
 import eu.kanade.presentation.reader.manga.ReaderFinaleOverlay
@@ -779,91 +781,93 @@ class ReaderActivity : BaseActivity() {
                         colorBlendMode = colorOverlayBlendMode,
                     )
 
-                    ReaderAppBars(
-                        visible = state.menuVisible,
+                    CompositionLocalProvider(LocalReaderPagesView provides binding.readerContainer) {
+                        ReaderAppBars(
+                            visible = state.menuVisible,
 
-                        mangaTitle = state.manga?.title,
-                        chapterTitle = state.currentChapter?.chapter?.name,
-                        navigateUp = onBackPressedDispatcher::onBackPressed,
-                        onClickTopAppBar = ::openMangaScreen,
-                        bookmarked = state.bookmarked,
-                        onToggleBookmarked = viewModel::toggleChapterBookmark,
-                        onOpenInWebView = ::openChapterInWebView.takeIf { isHttpSource },
-                        showWebViewButton = showToolbarWebViewButton,
-                        showShareButton = showToolbarShareButton,
-                        onOpenInBrowser = ::openChapterInBrowser.takeIf { isHttpSource },
-                        onShare = ::shareChapter.takeIf { isHttpSource },
+                            mangaTitle = state.manga?.title,
+                            chapterTitle = state.currentChapter?.chapter?.name,
+                            navigateUp = onBackPressedDispatcher::onBackPressed,
+                            onClickTopAppBar = ::openMangaScreen,
+                            bookmarked = state.bookmarked,
+                            onToggleBookmarked = viewModel::toggleChapterBookmark,
+                            onOpenInWebView = ::openChapterInWebView.takeIf { isHttpSource },
+                            showWebViewButton = showToolbarWebViewButton,
+                            showShareButton = showToolbarShareButton,
+                            onOpenInBrowser = ::openChapterInBrowser.takeIf { isHttpSource },
+                            onShare = ::shareChapter.takeIf { isHttpSource },
 
-                        isRtlViewer = state.viewer?.isRtl == true,
-                        isPagerViewer = state.viewer?.isPagerViewer == true,
+                            isRtlViewer = state.viewer?.isRtl == true,
+                            isPagerViewer = state.viewer?.isPagerViewer == true,
 
-                        onNextChapter = ::loadNextChapter,
-                        enabledNext = state.viewerChapters?.nextChapter != null,
-                        onPreviousChapter = ::loadPreviousChapter,
-                        enabledPrevious = state.viewerChapters?.prevChapter != null,
-                        currentPage = state.currentPage,
-                        totalPages = state.totalPages,
-                        onPageIndexChange = {
-                            isScrollingThroughPages = true
-                            moveToPageIndex(it)
-                        },
+                            onNextChapter = ::loadNextChapter,
+                            enabledNext = state.viewerChapters?.nextChapter != null,
+                            onPreviousChapter = ::loadPreviousChapter,
+                            enabledPrevious = state.viewerChapters?.prevChapter != null,
+                            currentPage = state.currentPage,
+                            totalPages = state.totalPages,
+                            onPageIndexChange = {
+                                isScrollingThroughPages = true
+                                moveToPageIndex(it)
+                            },
 
-                        // B-L: resolveDefault = true so the toolbar icon shows the ACTUAL mode
-                        // (matching the selection dialog's highlight); with false the toolbar
-                        // kept drawing ic_reader_default ("auto") while the dialog resolved the
-                        // real mode, and the two disagreed for series/global defaults.
-                        readingMode = ReadingMode.fromPreference(
-                            viewModel.getMangaReadingMode(resolveDefault = true),
-                        ),
-                        onClickReadingMode = viewModel::openReadingModeSelectDialog,
-                        orientation = ReaderOrientation.fromPreference(
-                            viewModel.getMangaOrientation(resolveDefault = false),
-                        ),
-                        onClickOrientation = viewModel::openOrientationModeSelectDialog,
-                        cropEnabled = cropEnabled,
-                        onClickCropBorder = {
-                            val enabled = viewModel.toggleCropBorders()
-                            menuToggleToast?.cancel()
-                            menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
-                        },
-                        onClickChapterList = viewModel::openChapterListDialog,
-                        onClickSettings = viewModel::openSettingsDialog,
+                            // B-L: resolveDefault = true so the toolbar icon shows the ACTUAL mode
+                            // (matching the selection dialog's highlight); with false the toolbar
+                            // kept drawing ic_reader_default ("auto") while the dialog resolved the
+                            // real mode, and the two disagreed for series/global defaults.
+                            readingMode = ReadingMode.fromPreference(
+                                viewModel.getMangaReadingMode(resolveDefault = true),
+                            ),
+                            onClickReadingMode = viewModel::openReadingModeSelectDialog,
+                            orientation = ReaderOrientation.fromPreference(
+                                viewModel.getMangaOrientation(resolveDefault = false),
+                            ),
+                            onClickOrientation = viewModel::openOrientationModeSelectDialog,
+                            cropEnabled = cropEnabled,
+                            onClickCropBorder = {
+                                val enabled = viewModel.toggleCropBorders()
+                                menuToggleToast?.cancel()
+                                menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
+                            },
+                            onClickChapterList = viewModel::openChapterListDialog,
+                            onClickSettings = viewModel::openSettingsDialog,
 
-                        // Auto-scroll options
-                        autoScrollEnabled = state.autoScrollEnabled,
-                        autoScrollSpeed = state.autoScrollSpeed,
-                        onToggleAutoScroll = viewModel::toggleAutoScroll,
-                        onSpeedChange = viewModel::setAutoScrollSpeed,
-                        showAutoScrollFloatingButton = showAutoScrollFloatingButton,
-                        onToggleAutoScrollFloatingButton = {
-                            readerPreferences.showAutoScrollFloatingButton().set(it)
-                        },
-                        isAutoScrollExpanded = state.isAutoScrollExpanded,
-                        onToggleExpand = viewModel::toggleAutoScrollExpand,
+                            // Auto-scroll options
+                            autoScrollEnabled = state.autoScrollEnabled,
+                            autoScrollSpeed = state.autoScrollSpeed,
+                            onToggleAutoScroll = viewModel::toggleAutoScroll,
+                            onSpeedChange = viewModel::setAutoScrollSpeed,
+                            showAutoScrollFloatingButton = showAutoScrollFloatingButton,
+                            onToggleAutoScrollFloatingButton = {
+                                readerPreferences.showAutoScrollFloatingButton().set(it)
+                            },
+                            isAutoScrollExpanded = state.isAutoScrollExpanded,
+                            onToggleExpand = viewModel::toggleAutoScrollExpand,
 
-                        bottomBarPosition = bottomBarPosition,
+                            bottomBarPosition = bottomBarPosition,
 
-                        visibleButtons = BottomBarButtonFlags(
-                            readingMode = showBottomBarReadingMode,
-                            orientation = showBottomBarOrientation,
-                            cropBorders = showBottomBarCropBorders,
-                            chapterList = showBottomBarChapterList,
-                            settings = showBottomBarSettings,
-                        ),
-                        buttonsOrder = buttonsOrderList,
+                            visibleButtons = BottomBarButtonFlags(
+                                readingMode = showBottomBarReadingMode,
+                                orientation = showBottomBarOrientation,
+                                cropBorders = showBottomBarCropBorders,
+                                chapterList = showBottomBarChapterList,
+                                settings = showBottomBarSettings,
+                            ),
+                            buttonsOrder = buttonsOrderList,
 
-                        // Navigator customization options
-                        showNavigator = showNavigator,
-                        navigatorShowPageNumbers = navigatorShowPageNumbers,
-                        navigatorShowChapterButtons = navigatorShowChapterButtons,
-                        navigatorSliderColor = navigatorSliderColor,
-                        navigatorBackgroundAlpha = navigatorBackgroundAlpha,
-                        navigatorHeight = navigatorHeight,
-                        navigatorCornerRadius = navigatorCornerRadius,
-                        navigatorShowTickMarks = navigatorShowTickMarks,
-                        navigatorShowScrubPreview = navigatorScrubPreview,
-                        loadScrubPreview = loadScrubPreview,
-                    )
+                            // Navigator customization options
+                            showNavigator = showNavigator,
+                            navigatorShowPageNumbers = navigatorShowPageNumbers,
+                            navigatorShowChapterButtons = navigatorShowChapterButtons,
+                            navigatorSliderColor = navigatorSliderColor,
+                            navigatorBackgroundAlpha = navigatorBackgroundAlpha,
+                            navigatorHeight = navigatorHeight,
+                            navigatorCornerRadius = navigatorCornerRadius,
+                            navigatorShowTickMarks = navigatorShowTickMarks,
+                            navigatorShowScrubPreview = navigatorScrubPreview,
+                            loadScrubPreview = loadScrubPreview,
+                        )
+                    }
 
                     if (flashOnPageChange && eInkProfile.isEnabled) {
                         DisplayRefreshHost(

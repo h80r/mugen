@@ -61,7 +61,6 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -120,9 +119,8 @@ import coil3.request.crossfade
 import coil3.size.Precision
 import eu.kanade.domain.discovery.service.DiscoveryPreferences
 import eu.kanade.domain.ui.model.HomeHeroMode
-import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.AuroraCoverPlaceholderVariant
-import eu.kanade.presentation.components.AuroraSheetWindowFx
+import eu.kanade.presentation.components.AuroraGlassSheet
 import eu.kanade.presentation.components.auroraPingPong
 import eu.kanade.presentation.components.rememberCoverReloadTick
 import eu.kanade.presentation.components.rememberThemeAwareCoverErrorPainter
@@ -136,7 +134,6 @@ import eu.kanade.presentation.theme.aurora.adaptive.AuroraDeviceClass
 import eu.kanade.presentation.theme.aurora.adaptive.auroraCenteredMaxWidth
 import eu.kanade.presentation.theme.aurora.adaptive.rememberAuroraAdaptiveSpec
 import eu.kanade.presentation.theme.resolveAuroraSurfaceColor
-import eu.kanade.presentation.util.rememberSupportsBlurBehind
 import eu.kanade.tachiyomi.data.discovery.DiscoveryRowItem
 import eu.kanade.tachiyomi.data.discovery.balancePluginDiversity
 import eu.kanade.tachiyomi.data.discovery.extractSeriesKey
@@ -3499,22 +3496,10 @@ internal fun DiscoveryHideOptionsSheet(
     val colors = AuroraTheme.colors
     val appHaptics = LocalAppHaptics.current
     val tagEnabled = !tag.isNullOrBlank()
-    val supportsBlurBehind = rememberSupportsBlurBehind(colors.isEInk)
-    val sheetContainer = when {
-        colors.isEInk -> MaterialTheme.colorScheme.surfaceContainerHigh
-        !supportsBlurBehind -> colors.surface
-        colors.isDark -> Color.Black.copy(alpha = 0.70f)
-        else -> Color.White.copy(alpha = 0.88f)
-    }
-    var sheetReveal by remember { mutableFloatStateOf(0f) }
-    AdaptiveSheet(
+    AuroraGlassSheet(
         onDismissRequest = onDismiss,
-        containerColor = sheetContainer,
-        scrimAlpha = if (supportsBlurBehind) 0f else 0.5f,
         applyStatusBarsPadding = false,
-        onRevealChange = { sheetReveal = it },
     ) {
-        AuroraSheetWindowFx(sheetReveal)
         Column(
             Modifier
                 .fillMaxWidth()

@@ -113,7 +113,7 @@ import eu.kanade.presentation.theme.AuroraColors
 import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.theme.LocalIsEInkMode
 import eu.kanade.presentation.theme.LocalLiveBackdropBlurEnabled
-import eu.kanade.presentation.theme.shouldUseLiveBackdropBlur
+import eu.kanade.presentation.theme.rememberLiveBackdropBlurEnabled
 import eu.kanade.presentation.tutorial.coachAnchorForTab
 import eu.kanade.presentation.util.BottomNavVisibilityController
 import eu.kanade.presentation.util.LocalBottomNavVisibilityController
@@ -130,7 +130,6 @@ import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
-import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.system.powerManager
 import kotlinx.coroutines.channels.BufferOverflow
@@ -221,13 +220,7 @@ object HomeScreen : Screen() {
 
         val navigator = LocalNavigator.currentOrThrow
         val bottomNavVisibilityController = remember { BottomNavVisibilityController() }
-        val isLowRamDevice = remember(context) { DeviceUtil.isLowRamDevice(context.applicationContext ?: context) }
-        val liveBlurEnabled = shouldUseLiveBackdropBlur(
-            sdkInt = android.os.Build.VERSION.SDK_INT,
-            isEInkMode = isEInkMode,
-            isLowRamDevice = isLowRamDevice,
-            isPowerSaveMode = context.powerManager.isPowerSaveMode,
-        )
+        val liveBlurEnabled = rememberLiveBackdropBlurEnabled(isEInkMode)
         val hazeState = remember { HazeState() }
         val homeOverlayContent = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
         eu.kanade.presentation.tutorial.TutorialHost {

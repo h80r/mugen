@@ -48,7 +48,8 @@ internal data class SecretHallLocalizedContent(
 
 internal fun SecretHallSceneContent.localizedForLanguage(languageCode: String): SecretHallLocalizedContent {
     val normalizedLanguage = languageCode.trim().lowercase()
-    val useEnglish = normalizedLanguage == "en"
+    // Russian is the base text; every other language falls back to English.
+    val useEnglish = normalizedLanguage != "ru"
     return SecretHallLocalizedContent(
         systemLabel = localizedValue(base = systemLabel, english = systemLabelEn, useEnglish = useEnglish),
         title = localizedValue(base = title, english = titleEn, useEnglish = useEnglish),

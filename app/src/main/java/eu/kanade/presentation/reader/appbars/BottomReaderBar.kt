@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.h80r.mugen.R
+import eu.kanade.presentation.reader.components.blurredReaderPages
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.i18n.MR
@@ -65,6 +66,7 @@ fun BottomReaderBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .blurredReaderPages(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
                 .background(
                     color = backgroundColor,
                     shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),

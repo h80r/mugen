@@ -7,8 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,9 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenu
 import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenuItem
+import eu.kanade.presentation.reader.components.novelReaderBarSurface
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelAutoScrollChapterEndBehavior
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -56,6 +56,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 @Composable
 internal fun NovelReaderTopBarPanel(
     visible: Boolean,
+    hazeState: HazeState,
     novelTitle: String,
     chapterName: String,
     chapterBookmarked: Boolean,
@@ -91,9 +92,6 @@ internal fun NovelReaderTopBarPanel(
         dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = Spring.StiffnessMediumLow,
     )
-    val panelBackgroundColor = MaterialTheme.colorScheme
-        .surfaceColorAtElevation(3.dp)
-        .copy(alpha = if (isSystemInDarkTheme()) 0.9f else 0.95f)
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically(
@@ -109,9 +107,10 @@ internal fun NovelReaderTopBarPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    panelBackgroundColor,
-                    RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+                .novelReaderBarSurface(
+                    hazeState = hazeState,
+                    color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                    shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
                 )
                 .statusBarsPadding()
                 .windowInsetsPadding(

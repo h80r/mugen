@@ -1,7 +1,6 @@
 package eu.kanade.presentation.reader.components
 
 import android.graphics.drawable.ColorDrawable
-import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -28,12 +27,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -63,6 +62,7 @@ import eu.kanade.presentation.entries.components.FinaleStamp
 import eu.kanade.presentation.reader.settings.auroraRimColor
 import eu.kanade.presentation.theme.AuroraColors
 import eu.kanade.presentation.theme.AuroraTheme
+import eu.kanade.presentation.util.BlurWindowBehind
 import eu.kanade.presentation.util.rememberSupportsBlurBehind
 import eu.kanade.tachiyomi.ui.reader.model.ReaderFinaleState
 import kotlinx.coroutines.delay
@@ -94,7 +94,7 @@ fun FinalePlate(
     val supportsBlurBehind = rememberSupportsBlurBehind(colors.isEInk)
     var revealed by remember { mutableStateOf(reducedMotion) }
     var sealRevealed by remember { mutableStateOf(reducedMotion) }
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    val hostView = LocalView.current
 
     LaunchedEffect(Unit) {
         if (!revealed) {
@@ -108,33 +108,6 @@ fun FinalePlate(
             sealRevealed = true
             haptics.tap()
         }
-    }
-
-    // One-shot window chrome setup — flags set once (no add/clear thrash, no open flicker).
-    DisposableEffect(window, supportsBlurBehind) {
-        val w = window
-        if (w != null && supportsBlurBehind) {
-            w.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
-            w.setDimAmount(0f)
-            w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-        }
-        onDispose {
-            if (w != null && supportsBlurBehind) {
-                w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                w.setDimAmount(0f)
-                w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            }
-        }
-    }
-    // Glass eases in shortly after the plate starts entering, so blur never flashes
-    // full-strength before the panel is on screen.
-    LaunchedEffect(window, revealed, supportsBlurBehind) {
-        val w = window ?: return@LaunchedEffect
-        if (!supportsBlurBehind || !revealed) return@LaunchedEffect
-        delay(FINALE_GLASS_DELAY_MS)
-        w.attributes = w.attributes.apply { blurBehindRadius = FINALE_BLUR_RADIUS_PX }
-        w.setDimAmount(FINALE_WINDOW_DIM)
     }
 
     val sealShown = sealRevealed && LocalLayoutDirection.current != LayoutDirection.Rtl
@@ -155,6 +128,22 @@ fun FinalePlate(
         // wordmark — it wrapped mid-animation and re-laid out the window every frame.
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        // The dialog's window is only reachable from inside its content.
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        // Glass eases in shortly after the plate starts entering, so blur never flashes
+        // full-strength before the panel is on screen.
+        val glass = remember { Animatable(0f) }
+        LaunchedEffect(revealed) {
+            if (!revealed) return@LaunchedEffect
+            delay(FINALE_GLASS_DELAY_MS)
+            glass.animateTo(1f, tween(if (reducedMotion) 0 else FINALE_ENTER_MS))
+        }
+        LaunchedEffect(window, supportsBlurBehind) {
+            if (window == null || !supportsBlurBehind) return@LaunchedEffect
+            window.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
+            snapshotFlow { glass.value }.collect { window.setDimAmount(FINALE_WINDOW_DIM * it) }
+        }
+        BlurWindowBehind(host = hostView, enabled = supportsBlurBehind, reveal = { glass.value })
         AnimatedVisibility(
             visible = revealed,
             enter = if (reducedMotion) {
@@ -418,7 +407,6 @@ private const val FINALE_GLASS_DELAY_MS = 260L
 private const val FINALE_SEAL_DELAY_MS = 1300L
 private const val FINALE_SEAL_POP_MS = 800
 private const val FINALE_SEAL_FADE_MS = 220
-private const val FINALE_BLUR_RADIUS_PX = 72
 private const val FINALE_WINDOW_DIM = 0.54f
 private const val FINALE_RULE_SWEEP_PERIOD_MS = 13_000
 private const val RULE_SWEEP_DUTY = 0.12f

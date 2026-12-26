@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +31,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import eu.kanade.presentation.reader.components.novelReaderBarSurface
 
 internal fun resolveVerticalSeekbarTapProgress(yPx: Float, trackHeightPx: Float): Float? {
     if (trackHeightPx <= 0f || yPx !in 0f..trackHeightPx) return null
@@ -48,6 +51,7 @@ internal fun resolveVerticalSeekbarDragProgress(
 @Composable
 internal fun LnReaderVerticalSeekbar(
     progress: Float,
+    hazeState: HazeState,
     topLabel: String?,
     bottomLabel: String?,
     tickFractions: List<Float> = emptyList(),
@@ -63,7 +67,6 @@ internal fun LnReaderVerticalSeekbar(
     val thumbProgress = if (isDragged) scrubProgress else progress
     val trackColor = MaterialTheme.colorScheme.outline
     val progressColor = MaterialTheme.colorScheme.primary
-    val containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
 
     LaunchedEffect(progress, isDragged) {
         if (!isDragged) {
@@ -73,8 +76,9 @@ internal fun LnReaderVerticalSeekbar(
 
     Box(
         modifier = modifier
-            .background(
-                color = containerColor,
+            .novelReaderBarSurface(
+                hazeState = hazeState,
+                color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
                 shape = MaterialTheme.shapes.extraLarge,
             )
             .clickable(

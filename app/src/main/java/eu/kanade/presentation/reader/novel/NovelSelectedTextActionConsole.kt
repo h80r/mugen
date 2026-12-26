@@ -25,6 +25,7 @@ import eu.kanade.presentation.components.latticeCircuitBar
 import eu.kanade.presentation.components.rememberAuroraCelestialNavbarUnlocked
 import eu.kanade.presentation.components.rememberLatticeCircuitNavbarUnlocked
 import eu.kanade.presentation.theme.AuroraTheme
+import eu.kanade.presentation.util.rememberSupportsBlurBehind
 import eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextConsoleAction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -70,7 +71,9 @@ internal fun NovelSelectedTextActionConsole(
     val decorationModifier = if (circuitEnabled) celestialDecoration.latticeCircuitBar() else celestialDecoration
 
     AuroraBottomBar(
-        hazeState = hazeState,
+        hazeState = hazeState.takeIf { rememberSupportsBlurBehind(colors.isEInk) },
+        // Sits over the chapter text, so it must not be see-through without blur.
+        fallbackAlpha = 1f,
         modifier = modifier,
         decorationModifier = decorationModifier,
     ) {

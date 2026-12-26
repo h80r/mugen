@@ -19,7 +19,9 @@ import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.book.novel.model.NovelHighlightWithChapter
+import tachiyomi.i18n.MR
 import java.io.File
 import android.graphics.Canvas as AndroidCanvas
 
@@ -73,7 +75,10 @@ class NovelQuoteCardSharerImpl(private val context: Context) : NovelQuoteCardSha
                 dir.deleteRecursively()
                 dir.mkdirs()
                 val target = File(dir, "novel_quote_card_${System.currentTimeMillis()}.png")
-                val bitmap = captured?.asAndroidBitmap() ?: renderFallbackCard(model)
+                val bitmap = captured?.asAndroidBitmap() ?: renderFallbackCard(
+                    model,
+                    watermark = context.stringResource(MR.strings.app_name).uppercase(),
+                )
                 target.outputStream().use { out ->
                     bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                 }
@@ -93,7 +98,7 @@ class NovelQuoteCardSharerImpl(private val context: Context) : NovelQuoteCardSha
  * capture is unavailable). Uses the dark palettes of the prototype; the dynamic Aurora
  * accent is not reachable outside composition, so a static accent stands in.
  */
-private fun renderFallbackCard(model: NovelQuoteCardModel): Bitmap {
+private fun renderFallbackCard(model: NovelQuoteCardModel, watermark: String): Bitmap {
     val w = NovelQuoteCardModel.CARD_WIDTH_PX
     val h = NovelQuoteCardModel.CARD_HEIGHT_PX
     val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -218,6 +223,6 @@ private fun renderFallbackCard(model: NovelQuoteCardModel): Bitmap {
         letterSpacing = 0.4f
         isFakeBoldText = true
     }
-    canvas.drawText("TADAMI", w / 2f, y, watermarkPaint)
+    canvas.drawText(watermark, w / 2f, y, watermarkPaint)
     return bitmap
 }

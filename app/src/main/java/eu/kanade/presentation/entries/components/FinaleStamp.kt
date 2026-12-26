@@ -17,10 +17,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 
 /**
  * The double-ring «finished» stamp shared by the reader finale plate and the title screen.
- * A keepsake mark, not a status chip: label, optional date, and the ✦ tadami  line.
+ * A keepsake mark, not a status chip: label, optional date, and the ✦ app name ✦ line.
  */
 @Composable
 fun FinaleStamp(
@@ -64,7 +66,7 @@ fun FinaleStamp(
                 )
             }
             Text(
-                text = "✦ tadami ✦",
+                text = "✦ ${stringResource(MR.strings.app_name)} ✦",
                 fontSize = labelSize.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,

@@ -1,9 +1,12 @@
 package eu.kanade.presentation.util
 
-import android.content.Context
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
-import android.view.WindowManager
+import android.view.View
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -17,12 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -31,75 +34,127 @@ import androidx.compose.ui.window.DialogWindowProvider
 import eu.kanade.presentation.reader.settings.auroraRimColor
 import eu.kanade.presentation.theme.AuroraColors
 import eu.kanade.presentation.theme.AuroraTheme
-import java.util.function.Consumer
+import eu.kanade.presentation.theme.rememberLiveBackdropBlurEnabled
+import java.util.WeakHashMap
+import kotlin.math.roundToInt
 import android.graphics.Color as AndroidColor
 
 /**
- * Returns whether real-time cross-window blur is supported and enabled on the current device.
- *
- * Checks:
- * 1. Android version >= 12 (API 31, Build.VERSION_CODES.S)
- * 2. Device is not in E-Ink mode
- * 3. System [WindowManager.isCrossWindowBlurEnabled] is true (accounts for OEM disablement,
- *    e.g. MIUI/HyperOS on budget devices like Redmi 10C, battery saver, or accessibility settings).
+ * Whether panels and dialogs can blur the screen behind them. Same policy as the in-app backdrop blur,
+ * because [BlurWindowBehind] does not need the device's cross-window blur support.
  */
 @Composable
-fun rememberSupportsBlurBehind(isEInk: Boolean = AuroraTheme.colors.isEInk): Boolean {
-    if (isEInk || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+fun rememberSupportsBlurBehind(isEInk: Boolean = AuroraTheme.colors.isEInk): Boolean =
+    rememberLiveBackdropBlurEnabled(isEInk)
 
-    val context = LocalContext.current
-    val windowManager = remember(context) {
-        context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-    } ?: return false
+/**
+ * Blurs the content of the window that hosts [host] while this composable is in the composition.
+ *
+ * Works without the device's cross-window blur support: the blur is a [RenderEffect] on the root view of
+ * the window underneath, not a system effect. Read [host] from [LocalView] *outside* the `Dialog`, where it
+ * still belongs to the window underneath (the activity, or another dialog).
+ *
+ * @param reveal how far the panel is open, from 0 (closed, sharp) to 1 (open, fully blurred).
+ */
+@Composable
+internal fun BlurWindowBehind(host: View, enabled: Boolean, reveal: () -> Float) {
+    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
 
-    var isBlurEnabled by remember(windowManager) {
-        mutableStateOf(
-            try {
-                windowManager.isCrossWindowBlurEnabled
-            } catch (_: Throwable) {
-                false
-            },
+    val currentReveal by rememberUpdatedState(reveal)
+    val maxRadiusPx = with(LocalDensity.current) { WINDOW_BLUR_RADIUS.toPx() }
+    val panel = remember { Any() }
+
+    DisposableEffect(host) {
+        val root = host.rootView
+        onDispose { windowBlurs.close(root, panel) }
+    }
+    LaunchedEffect(host, maxRadiusPx) {
+        val root = host.rootView
+        snapshotFlow { (currentReveal().coerceIn(0f, 1f) * WINDOW_BLUR_STEPS).roundToInt() }
+            .collect { step -> windowBlurs.update(root, panel, maxRadiusPx * step / WINDOW_BLUR_STEPS) }
+    }
+}
+
+/** [BlurWindowBehind] for centered dialogs, which have no drag to follow: fades the blur in. */
+@Composable
+internal fun BlurWindowBehindDialog(host: View, enabled: Boolean) {
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(WINDOW_BLUR_FADE_MS)) }
+    BlurWindowBehind(host = host, enabled = enabled, reveal = { reveal.value })
+}
+
+/**
+ * Blur and dim behind a bottom sheet, following how far it is open. Call inside the sheet's content.
+ * Without blur the sheet's own scrim does the dimming, so the window is left alone.
+ */
+@Composable
+internal fun AuroraSheetWindowFx(host: View, enabled: Boolean, reveal: () -> Float) {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    val currentReveal by rememberUpdatedState(reveal)
+
+    LaunchedEffect(window, enabled) {
+        if (window == null || !enabled) return@LaunchedEffect
+        window.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
+        snapshotFlow { (sheetGlass(currentReveal()) * WINDOW_BLUR_STEPS).roundToInt() }
+            .collect { step -> window.setDimAmount(AURORA_PANEL_BLUR_DIM * step / WINDOW_BLUR_STEPS) }
+    }
+    BlurWindowBehind(host = host, enabled = enabled, reveal = { sheetGlass(currentReveal()) })
+}
+
+/** Keeps the effects off for the first part of the travel, while the sheet is still mostly off-screen. */
+private fun sheetGlass(reveal: Float): Float = ((reveal - 0.18f) / 0.82f).coerceIn(0f, 1f)
+
+/**
+ * Tracks which open panels blur each window, so closing one keeps the blur another still needs.
+ * The strongest request wins, and [apply] only runs when the result for a window changes.
+ */
+internal class WindowBlurRequests<W : Any>(private val apply: (window: W, radius: Float) -> Unit) {
+    private val requests = WeakHashMap<W, MutableMap<Any, Float>>()
+
+    fun update(window: W, panel: Any, radius: Float) = change(window) { it[panel] = radius }
+
+    fun close(window: W, panel: Any) = change(window) { it.remove(panel) }
+
+    private fun change(window: W, block: (MutableMap<Any, Float>) -> Unit) {
+        val panels = requests.getOrPut(window) { mutableMapOf() }
+        val before = panels.strongest()
+        block(panels)
+        val after = panels.strongest()
+        if (panels.isEmpty()) requests.remove(window)
+        if (after != before) apply(window, after)
+    }
+
+    private fun Map<Any, Float>.strongest() = values.maxOrNull() ?: 0f
+}
+
+private val windowBlurs = WindowBlurRequests<View> { root, radius ->
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        root.setRenderEffect(
+            if (radius > 0f) RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP) else null,
         )
     }
-
-    DisposableEffect(windowManager) {
-        val listener = Consumer<Boolean> { enabled ->
-            isBlurEnabled = enabled
-        }
-        try {
-            windowManager.addCrossWindowBlurEnabledListener(listener)
-        } catch (_: Throwable) {
-            // Some OEM ROMs might fail to register listeners
-        }
-        onDispose {
-            try {
-                windowManager.removeCrossWindowBlurEnabledListener(listener)
-            } catch (_: Throwable) {
-            }
-        }
-    }
-
-    return resolveSupportsBlurBehind(
-        sdkInt = Build.VERSION.SDK_INT,
-        isEInk = isEInk,
-        isCrossWindowBlurEnabled = isBlurEnabled,
-    )
 }
 
-/**
- * Pure policy function for resolving whether window blur should be active.
- */
-internal fun resolveSupportsBlurBehind(
-    sdkInt: Int = Build.VERSION.SDK_INT,
-    isEInk: Boolean = false,
-    isCrossWindowBlurEnabled: Boolean = false,
-): Boolean {
-    if (isEInk || sdkInt < Build.VERSION_CODES.S) return false
-    return isCrossWindowBlurEnabled
+/** Surface of Aurora panels: translucent over a blurred screen, opaque where there is no blur. */
+@Composable
+internal fun auroraPanelContainerColor(
+    supportsBlurBehind: Boolean,
+    colors: AuroraColors = AuroraTheme.colors,
+): Color = when {
+    colors.isEInk -> MaterialTheme.colorScheme.surfaceContainerHigh
+    !supportsBlurBehind -> colors.surface
+    colors.isDark -> Color.Black.copy(alpha = 0.60f)
+    else -> Color.White.copy(alpha = 0.80f)
 }
 
+private const val AURORA_PANEL_BLUR_DIM = 0.18f
+
+private val WINDOW_BLUR_RADIUS = 12.dp
+private const val WINDOW_BLUR_STEPS = 20
+private const val WINDOW_BLUR_FADE_MS = 180
+
 /**
- * Aurora glass chrome for centered dialogs: transparent window, cross-window blur behind
+ * Aurora glass chrome for centered dialogs: transparent window, blurred screen behind
  * (Android 12+), translucent panel (70% black in dark / 88% white in light) with a thin rim.
  * Where blur is unavailable (older Android, E-Ink) the panel falls back to an opaque surface
  * and the classic dim scrim, so text never floats over a see-through background.
@@ -118,6 +173,7 @@ fun AuroraBlurBehindDialog(
 ) {
     val colors = AuroraTheme.colors
     val supportsBlurBehind = rememberSupportsBlurBehind(colors.isEInk)
+    val hostView = LocalView.current
     val shape = RoundedCornerShape(AURORA_DIALOG_CORNER_DP.dp)
 
     Dialog(
@@ -130,39 +186,15 @@ fun AuroraBlurBehindDialog(
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
 
-        // One-shot window chrome setup - never add/clear BLUR flags per frame (flicker source).
-        DisposableEffect(window, supportsBlurBehind) {
-            val w = window
-            if (w != null) {
-                w.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
-                w.setDimAmount(0f)
-                if (supportsBlurBehind) {
-                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                }
-            }
-            onDispose {
-                if (w != null && supportsBlurBehind) {
-                    w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                    w.setDimAmount(0f)
-                    w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                }
-            }
-        }
-
-        // Settled glass: a centered dialog has no drag reveal to animate from.
         LaunchedEffect(window, supportsBlurBehind) {
-            val w = window ?: return@LaunchedEffect
-            if (supportsBlurBehind) {
-                w.attributes = w.attributes.apply { blurBehindRadius = AURORA_DIALOG_BLUR_RADIUS }
-                w.setDimAmount(AURORA_DIALOG_BLUR_DIM)
-            } else {
-                w.setDimAmount(AURORA_DIALOG_FALLBACK_DIM)
-            }
+            window?.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
+            window?.setDimAmount(if (supportsBlurBehind) AURORA_PANEL_BLUR_DIM else AURORA_DIALOG_FALLBACK_DIM)
         }
+        BlurWindowBehindDialog(host = hostView, enabled = supportsBlurBehind)
 
         Surface(
             shape = shape,
-            color = resolveAuroraBlurBehindDialogContainerColor(colors, supportsBlurBehind),
+            color = auroraPanelContainerColor(supportsBlurBehind, colors),
             tonalElevation = 0.dp,
             // Transparent window clips elevation shadows, so the card is rimmed instead.
             shadowElevation = 0.dp,
@@ -180,20 +212,5 @@ fun AuroraBlurBehindDialog(
     }
 }
 
-@Composable
-internal fun resolveAuroraBlurBehindDialogContainerColor(
-    colors: AuroraColors,
-    supportsBlurBehind: Boolean,
-): Color = when {
-    colors.isEInk -> MaterialTheme.colorScheme.surfaceContainerHigh
-    !supportsBlurBehind -> colors.surface
-    colors.isDark -> Color.Black.copy(alpha = AURORA_DIALOG_DARK_PANEL_ALPHA)
-    else -> Color.White.copy(alpha = AURORA_DIALOG_LIGHT_PANEL_ALPHA)
-}
-
 private const val AURORA_DIALOG_CORNER_DP = 28
-private const val AURORA_DIALOG_BLUR_RADIUS = 44
-private const val AURORA_DIALOG_BLUR_DIM = 0.18f
 private const val AURORA_DIALOG_FALLBACK_DIM = 0.26f
-private const val AURORA_DIALOG_DARK_PANEL_ALPHA = 0.70f
-private const val AURORA_DIALOG_LIGHT_PANEL_ALPHA = 0.88f

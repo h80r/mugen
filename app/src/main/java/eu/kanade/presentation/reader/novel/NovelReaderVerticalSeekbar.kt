@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderSettings
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
@@ -59,6 +60,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun NovelReaderVerticalSeekbar(
     showReaderUi: Boolean,
+    hazeState: HazeState,
     settings: NovelReaderSettings,
     showWebView: Boolean,
     usePageReader: Boolean,
@@ -392,6 +394,7 @@ internal fun NovelReaderVerticalSeekbar(
             }
             LnReaderVerticalSeekbar(
                 progress = seekbarValue,
+                hazeState = hazeState,
                 topLabel = pageRailTopLabel,
                 bottomLabel = pageRailBottomLabel,
                 tickFractions = pageSeekbarTickFractions,

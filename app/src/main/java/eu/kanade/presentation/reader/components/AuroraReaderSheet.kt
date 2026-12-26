@@ -1,9 +1,6 @@
 package eu.kanade.presentation.reader.components
 
-import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import android.view.Window
-import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -19,29 +16,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindowProvider
-import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.presentation.components.AuroraGlassSheet
 import eu.kanade.presentation.reader.settings.auroraRimColor
 import eu.kanade.presentation.theme.AuroraTheme
+import eu.kanade.presentation.util.auroraPanelContainerColor
 import eu.kanade.presentation.util.rememberSupportsBlurBehind
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlin.math.roundToInt
-import android.graphics.Color as AndroidColor
 
 /**
  * Translucent Aurora glass sheet shared by the manga reader sheets (quick settings, reading mode,
@@ -62,17 +49,9 @@ internal fun AuroraReaderSheet(
     val aurora = AuroraTheme.colors
     val baseScheme = MaterialTheme.colorScheme
     // Start closed — initial 1f + closed offset used to flash full blur before open anim.
-    var sheetReveal by remember { mutableFloatStateOf(0f) }
     val supportsBlurBehind = rememberSupportsBlurBehind(aurora.isEInk)
 
-    val sheetContainer = remember(aurora.isDark, aurora.isEInk, supportsBlurBehind) {
-        when {
-            aurora.isEInk -> baseScheme.surfaceContainerHigh
-            !supportsBlurBehind -> aurora.surface
-            aurora.isDark -> Color.Black.copy(alpha = 0.70f)
-            else -> Color.White.copy(alpha = 0.88f)
-        }
-    }
+    val sheetContainer = auroraPanelContainerColor(supportsBlurBehind, aurora)
     val auroraScheme = remember(baseScheme, aurora, sheetContainer) {
         baseScheme.copy(
             primary = aurora.accent,
@@ -94,7 +73,7 @@ internal fun AuroraReaderSheet(
         shapes = MaterialTheme.shapes,
         typography = MaterialTheme.typography,
     ) {
-        AdaptiveSheet(
+        AuroraGlassSheet(
             onDismissRequest = onDismissRequest,
             // Border shape == surface shape → no floating top rim ghost while offsetting.
             modifier = Modifier.border(
@@ -102,52 +81,10 @@ internal fun AuroraReaderSheet(
                 color = auroraRimColor(),
                 shape = sheetShape,
             ),
+            supportsBlurBehind = supportsBlurBehind,
             containerColor = sheetContainer,
-            scrimAlpha = if (supportsBlurBehind) 0f else 0.5f,
             applyStatusBarsPadding = false,
-            onRevealChange = { sheetReveal = it },
         ) {
-            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-            val revealState = rememberUpdatedState(sheetReveal)
-
-            // One-shot window chrome setup — never add/clear BLUR flags per frame (flicker source).
-            DisposableEffect(window, supportsBlurBehind) {
-                val w = window
-                if (w != null && supportsBlurBehind) {
-                    w.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
-                    w.setDimAmount(0f)
-                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                }
-                onDispose {
-                    if (w != null && supportsBlurBehind) {
-                        // Reset so the next dialog does not inherit a residual blur edge.
-                        w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                        w.setDimAmount(0f)
-                        w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    }
-                }
-            }
-
-            // Progressive radius/dim only — quantized to cut attribute spam / edge ghosts.
-            LaunchedEffect(window, supportsBlurBehind) {
-                val w = window ?: return@LaunchedEffect
-                if (!supportsBlurBehind) return@LaunchedEffect
-                snapshotFlow { revealState.value.coerceIn(0f, 1f) }
-                    .map { reveal ->
-                        // 20 steps is smooth enough; avoids every-pixel attribute rewrites.
-                        (reveal * 20f).roundToInt().coerceIn(0, 20)
-                    }
-                    .distinctUntilChanged()
-                    .collect { step ->
-                        applyReaderSheetWindowFx(
-                            window = w,
-                            reveal = step / 20f,
-                            supportsBlurBehind = supportsBlurBehind,
-                        )
-                    }
-            }
-
             Box {
                 glassOverlay?.invoke(this)
                 Column {
@@ -182,33 +119,5 @@ private fun AuroraSheetDragHandle() {
                     },
                 ),
         )
-    }
-}
-
-/**
- * Soft glass intensity — radius/dim only, flags already on.
- * Glass eases in after the sheet has mostly slid on-screen so open does not flash a full-window
- * blur before the panel is visible.
- */
-private fun applyReaderSheetWindowFx(
-    window: Window,
-    reveal: Float,
-    supportsBlurBehind: Boolean,
-) {
-    // 0..~0.2 of travel = sheet still mostly off-screen → keep FX off.
-    val glass = ((reveal - 0.18f) / 0.82f).coerceIn(0f, 1f)
-    if (supportsBlurBehind && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val radius = if (glass <= 0.02f) {
-            0
-        } else {
-            (44f * glass).roundToInt().coerceIn(1, 48)
-        }
-        val attrs = window.attributes
-        if (attrs.blurBehindRadius != radius) {
-            window.attributes = attrs.apply { blurBehindRadius = radius }
-        }
-        window.setDimAmount(0.18f * glass)
-    } else {
-        window.setDimAmount(0.26f * glass)
     }
 }

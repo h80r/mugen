@@ -62,7 +62,9 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.reader.components.ChapterNavigator
-import eu.kanade.presentation.theme.AuroraTheme
+import eu.kanade.presentation.reader.components.blurredReaderPages
+import eu.kanade.presentation.reader.components.readerBarColor
+import eu.kanade.presentation.reader.components.rememberReaderPagesBlurAvailable
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
@@ -152,23 +154,12 @@ fun ReaderAppBars(
 ) {
     val isRtl = isRtlViewer
     val appHaptics = LocalAppHaptics.current
-    val isDark = isSystemInDarkTheme()
-    // DECISION-12 (minimal): fully opaque bar surfaces on e-ink - the translucent Material
-    // surface shimmers over the reader background during panel animations on e-paper. The full
-    // aurora-glass chrome redesign stays a separate prototyped project; the palette itself is
-    // already inherited through the theme overlay.
-    val isEInk = AuroraTheme.colors.isEInk
-    val backgroundColor = MaterialTheme.colorScheme
-        .surfaceColorAtElevation(3.dp)
-        .copy(
-            alpha = if (isEInk) {
-                1f
-            } else if (isDark) {
-                0.9f
-            } else {
-                0.95f
-            },
-        )
+    // Glass over the blurred pages, or fully opaque where there is no blur. E-ink is always opaque: a
+    // translucent bar shimmers over the page during panel animations on e-paper.
+    val backgroundColor = readerBarColor(
+        color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+        blurAvailable = rememberReaderPagesBlurAvailable(),
+    )
     val scheme = MaterialTheme.colorScheme
 
     Box(
@@ -192,6 +183,7 @@ fun ReaderAppBars(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .blurredReaderPages(RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp))
                         .background(
                             color = backgroundColor,
                             shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),

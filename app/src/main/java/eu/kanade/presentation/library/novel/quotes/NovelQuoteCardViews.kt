@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.tachiyomi.ui.reader.novel.NovelQuoteCardModel
 import eu.kanade.tachiyomi.ui.reader.novel.NovelQuoteCardStyle
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -136,7 +137,7 @@ private fun NoteText(
 }
 
 @Composable
-private fun TadamiWatermark(
+private fun AppWatermark(
     tint: Color,
     modifier: Modifier = Modifier,
 ) {
@@ -152,7 +153,7 @@ private fun TadamiWatermark(
             modifier = Modifier.size(12.dp),
         )
         Text(
-            text = "TADAMI",
+            text = stringResource(MR.strings.app_name).uppercase(),
             fontFamily = FontFamily.Serif,
             fontWeight = FontWeight.SemiBold,
             fontSize = 10.sp,
@@ -302,7 +303,7 @@ private fun CodexSacraQuoteCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(text = "❦", fontFamily = FontFamily.Serif, fontSize = 16.sp, color = faded)
-            TadamiWatermark(tint = faded)
+            AppWatermark(tint = faded)
         }
 
         // Внутренняя нить двойной рамки.
@@ -563,7 +564,7 @@ private fun AuroraGlassQuoteCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                TadamiWatermark(
+                AppWatermark(
                     tint = accent,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )

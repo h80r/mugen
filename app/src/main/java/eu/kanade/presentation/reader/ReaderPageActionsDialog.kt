@@ -1,7 +1,5 @@
 package eu.kanade.presentation.reader
 
-import android.graphics.drawable.ColorDrawable
-import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,36 +26,29 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindowProvider
 import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.presentation.components.AuroraGlassSheet
 import eu.kanade.presentation.reader.settings.auroraRimColor
 import eu.kanade.presentation.theme.AuroraTheme
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import eu.kanade.presentation.util.auroraPanelContainerColor
+import eu.kanade.presentation.util.rememberSupportsBlurBehind
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
-import kotlin.math.roundToInt
 
 @Composable
 fun ReaderPageActionsDialog(
@@ -79,17 +70,9 @@ fun ReaderPageActionsDialog(
     // reader settings family.
     val aurora = AuroraTheme.colors
     val baseScheme = MaterialTheme.colorScheme
-    var sheetReveal by remember { mutableFloatStateOf(0f) }
-    val supportsBlurBehind = eu.kanade.presentation.util.rememberSupportsBlurBehind(aurora.isEInk)
+    val supportsBlurBehind = rememberSupportsBlurBehind(aurora.isEInk)
 
-    val sheetContainer = remember(aurora.isDark, aurora.isEInk, supportsBlurBehind) {
-        when {
-            aurora.isEInk -> baseScheme.surfaceContainerHigh
-            !supportsBlurBehind -> aurora.surface
-            aurora.isDark -> Color.Black.copy(alpha = 0.70f)
-            else -> Color.White.copy(alpha = 0.88f)
-        }
-    }
+    val sheetContainer = auroraPanelContainerColor(supportsBlurBehind, aurora)
     val auroraScheme = remember(baseScheme, aurora, sheetContainer) {
         baseScheme.copy(
             primary = aurora.accent,
@@ -113,55 +96,17 @@ fun ReaderPageActionsDialog(
         shapes = MaterialTheme.shapes,
         typography = MaterialTheme.typography,
     ) {
-        AdaptiveSheet(
+        AuroraGlassSheet(
             onDismissRequest = onDismissRequest,
             modifier = Modifier.border(
                 width = 1.dp,
                 color = auroraRimColor(),
                 shape = sheetShape,
             ),
+            supportsBlurBehind = supportsBlurBehind,
             containerColor = sheetContainer,
-            scrimAlpha = if (supportsBlurBehind) 0f else 0.5f,
             applyStatusBarsPadding = false,
-            onRevealChange = { sheetReveal = it },
         ) {
-            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-            val revealState = rememberUpdatedState(sheetReveal)
-
-            DisposableEffect(window, supportsBlurBehind) {
-                val w = window
-                if (w != null && supportsBlurBehind) {
-                    w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-                    w.setDimAmount(0f)
-                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                }
-                onDispose {
-                    if (w != null && supportsBlurBehind) {
-                        w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                        w.setDimAmount(0f)
-                        w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    }
-                }
-            }
-
-            LaunchedEffect(window, supportsBlurBehind) {
-                val w = window ?: return@LaunchedEffect
-                if (!supportsBlurBehind) return@LaunchedEffect
-                snapshotFlow { revealState.value.coerceIn(0f, 1f) }
-                    .map { reveal -> (reveal * 20f).roundToInt().coerceIn(0, 20) }
-                    .distinctUntilChanged()
-                    .collect { step ->
-                        val glass = ((step / 20f - 0.18f) / 0.82f).coerceIn(0f, 1f)
-                        val radius = if (glass <= 0.02f) 0 else (44f * glass).roundToInt().coerceIn(1, 48)
-                        val attrs = w.attributes
-                        if (attrs.blurBehindRadius != radius) {
-                            w.attributes = attrs.apply { blurBehindRadius = radius }
-                        }
-                        w.setDimAmount(0.18f * glass)
-                    }
-            }
-
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

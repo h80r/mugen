@@ -4991,6 +4991,7 @@ internal fun NovelReaderContentHost(
             // UI overlay above the content.
             NovelReaderInfoOverlay(
                 visible = showBottomInfoOverlay,
+                hazeState = infoChipHazeState,
                 settings = state.readerSettings,
                 remainingMinutes = remainingMinutes,
                 readWords = readWords,
@@ -5009,6 +5010,7 @@ internal fun NovelReaderContentHost(
             }
             NovelReaderVerticalSeekbar(
                 showReaderUi = showReaderUi,
+                hazeState = infoChipHazeState,
                 settings = state.readerSettings,
                 showWebView = showWebView,
                 usePageReader = usePageReader,
@@ -5180,6 +5182,7 @@ internal fun NovelReaderContentHost(
 
             NovelReaderTopBarPanel(
                 visible = showReaderUi,
+                hazeState = infoChipHazeState,
                 novelTitle = state.novel.title,
                 chapterName = state.chapter.name,
                 chapterBookmarked = state.chapter.bookmark,
@@ -5233,6 +5236,7 @@ internal fun NovelReaderContentHost(
 
             NovelReaderBottomPanel(
                 visible = showReaderUi,
+                hazeState = infoChipHazeState,
                 ttsEnabled = state.readerSettings.ttsEnabled,
                 ttsUiState = state.ttsUiState,
                 ttsStartRequest = currentTtsStartRequest,

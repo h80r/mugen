@@ -1,7 +1,6 @@
 package eu.kanade.presentation.more.settings.translation
 
 import android.content.ClipData
-import android.os.Build
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
@@ -99,6 +98,9 @@ import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.theme.resolveAuroraBorderColor
 import eu.kanade.presentation.theme.resolveAuroraControlContainerColor
 import eu.kanade.presentation.theme.resolveAuroraSelectionContainerColor
+import eu.kanade.presentation.util.BlurWindowBehindDialog
+import eu.kanade.presentation.util.auroraPanelContainerColor
+import eu.kanade.presentation.util.rememberSupportsBlurBehind
 import kotlinx.coroutines.launch
 import tachiyomi.domain.translation.profile.PresetFlavor
 import tachiyomi.i18n.aniyomi.AYMR
@@ -1287,12 +1289,9 @@ internal fun AiTranslationDockedSheet(
     val colors = AuroraTheme.colors
     val appHaptics = LocalAppHaptics.current
     val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    val sheetBackground = when {
-        colors.isEInk -> MaterialTheme.colorScheme.surfaceContainerHigh
-        colors.isDark && colors.isAmoled -> Color(0xFF0A0B10).copy(alpha = 0.94f)
-        colors.isDark -> Color(0xFF13161D).copy(alpha = 0.94f)
-        else -> Color(0xFFFDFEFF).copy(alpha = 0.96f)
-    }
+    val hostView = LocalView.current
+    val blurEnabled = rememberSupportsBlurBehind(colors.isEInk)
+    val sheetBackground = auroraPanelContainerColor(blurEnabled, colors)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1313,18 +1312,10 @@ internal fun AiTranslationDockedSheet(
         }
         SideEffect {
             dialogWindow?.setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-            if (!colors.isEInk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                dialogWindow?.let { w ->
-                    runCatching { w.setBackgroundBlurRadius(48) }
-                    val lp = w.attributes
-                    lp.blurBehindRadius = 28
-                    lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                    w.attributes = lp
-                }
-            }
             @Suppress("DEPRECATION")
             dialogWindow?.setDimAmount(if (colors.isDark) 0.45f else 0.42f)
         }
+        BlurWindowBehindDialog(host = hostView, enabled = blurEnabled)
 
         Box(
             modifier = Modifier

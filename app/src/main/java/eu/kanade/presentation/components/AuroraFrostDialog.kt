@@ -1,8 +1,6 @@
 package eu.kanade.presentation.components
 
-import android.os.Build
 import android.view.Gravity
-import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,20 +45,23 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import eu.kanade.presentation.theme.AuroraColors
 import eu.kanade.presentation.theme.AuroraTheme
+import eu.kanade.presentation.util.BlurWindowBehindDialog
+import eu.kanade.presentation.util.rememberSupportsBlurBehind
 import tachiyomi.presentation.core.util.LocalAppHaptics
 
 /**
  * Эталонный Aurora frost-диалог (см. AGENTS.md §«Aurora frost-диалоги»): отдельное окно с
- * системным blur (API 31+), тёмное полупрозрачное стекло с rim-light кромкой, шапка с
+ * blur окна под ним (API 31+), тёмное полупрозрачное стекло с rim-light кромкой, шапка с
  * заголовком и круглой кнопкой закрытия, скроллируемый контент и закреплённый футер.
  *
  * Рецепт поверхностей (1-в-1 с жанровым диалогом подборок):
  * - dark: 0xFF0E0C13 α.74 (AMOLED 0xFF08070C α.80); light: White α.78; e-ink: сплошная
  *   surfaceContainerHigh без blur/полупрозрачностей;
  * - frost-подложка: молочный вертикальный градиент .04→.015 (dark) / .28→.18 (light);
- * - blur: setBackgroundBlurRadius(48) внутри окна + blurBehindRadius(32) и FLAG_BLUR_BEHIND
- *   вокруг; ниже API 31 / без поддержки вендором радиусы игнорируются — стекло+дим = фолбэк;
+ * - blur: BlurWindowBehindDialog размывает окно под диалогом (не зависит от cross-window blur
+ *   вендора); без blur (ниже API 31, экономия заряда) — непрозрачная colors.surface + дим;
  * - дим .35 (dark) / .45 (light); габариты: 92% ширины, widthIn 520dp, heightIn 700dp.
  */
 @Composable
@@ -79,6 +80,8 @@ fun AuroraFrostDialog(
     val colors = AuroraTheme.colors
     val appHaptics = LocalAppHaptics.current
     val shape = RoundedCornerShape(28.dp)
+    val hostView = LocalView.current
+    val blurEnabled = rememberSupportsBlurBehind(colors.isEInk)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -87,18 +90,10 @@ fun AuroraFrostDialog(
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
             dialogWindow?.setGravity(if (bottomAligned) Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL else Gravity.CENTER)
-            if (!colors.isEInk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                dialogWindow?.let { w ->
-                    runCatching { w.setBackgroundBlurRadius(48) }
-                    val lp = w.attributes
-                    lp.blurBehindRadius = 32
-                    lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                    w.attributes = lp
-                }
-            }
             @Suppress("DEPRECATION")
             dialogWindow?.setDimAmount(if (colors.isDark) 0.35f else 0.45f)
         }
+        BlurWindowBehindDialog(host = hostView, enabled = blurEnabled)
         Box(
             Modifier
                 .fillMaxWidth(0.92f)
@@ -107,20 +102,7 @@ fun AuroraFrostDialog(
                 .then(if (bottomAligned) Modifier.padding(bottom = 12.dp) else Modifier)
                 .clip(shape)
                 .border(1.dp, auroraMenuRimLightBrush(colors), shape)
-                .background(
-                    if (colors.isEInk) {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    } else if (colors.isDark) {
-                        if (colors.isAmoled) {
-                            Color(0xFF08070C).copy(alpha = 0.80f)
-                        } else {
-                            Color(0xFF0E0C13).copy(alpha = 0.74f)
-                        }
-                    } else {
-                        Color.White.copy(alpha = 0.78f)
-                    },
-                    shape,
-                )
+                .background(auroraFrostContainerColor(colors, blurEnabled), shape)
                 .then(
                     if (surfaceOverlay != null &&
                         !colors.isEInk
@@ -215,6 +197,16 @@ fun AuroraFrostDialog(
             }
         }
     }
+}
+
+/** Поверхность frost-диалогов: стекло над размытым экраном, непрозрачная там, где blur недоступен. */
+@Composable
+internal fun auroraFrostContainerColor(colors: AuroraColors, blurEnabled: Boolean): Color = when {
+    colors.isEInk -> MaterialTheme.colorScheme.surfaceContainerHigh
+    !blurEnabled -> colors.surface
+    colors.isAmoled && colors.isDark -> Color(0xFF08070C).copy(alpha = 0.70f)
+    colors.isDark -> Color(0xFF0E0C13).copy(alpha = 0.64f)
+    else -> Color.White.copy(alpha = 0.70f)
 }
 
 /** Кнопка «Отмена» футера frost-диалога: стеклянная пилюля в языке чипов. */

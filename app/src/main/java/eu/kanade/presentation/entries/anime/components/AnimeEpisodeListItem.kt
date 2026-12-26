@@ -492,6 +492,7 @@ fun AnimeEpisodeListItemPreview() {
     )
 }
 
+@Composable
 private fun formatScanlatorForDisplay(scanlator: String): String {
     if (scanlator.contains(':') && scanlator.contains('|')) {
         val sections = scanlator.split("|")
@@ -513,6 +514,6 @@ private fun formatScanlatorForDisplay(scanlator: String): String {
     val items = scanlator.split(",").map { it.trim() }
     return when {
         items.size <= 2 -> scanlator
-        else -> "${items.size} озвучек"
+        else -> stringResource(MR.strings.anime_voiceovers, items.size)
     }
 }

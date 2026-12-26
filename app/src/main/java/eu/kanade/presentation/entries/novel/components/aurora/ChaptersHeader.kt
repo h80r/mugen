@@ -7,7 +7,6 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.entries.components.aurora.AuroraCoverSectionHeader
 import eu.kanade.presentation.entries.components.aurora.AuroraHeaderFilterChip
@@ -34,9 +33,6 @@ fun ChaptersHeader(
     onClickFilter: (() -> Unit)? = null,
     onLongClickFilter: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    val isRussian = context.resources.configuration.locales[0].language == "ru"
-
     val title = if (isBookToc) {
         stringResource(AYMR.strings.novel_book_toc_title)
     } else {
@@ -44,9 +40,9 @@ fun ChaptersHeader(
     }
     val sortText = if (isDescending) stringResource(MR.strings.action_desc) else stringResource(MR.strings.action_asc)
     val displayFilterText = filterText ?: when (unreadFilter) {
-        TriState.ENABLED_IS -> if (isRussian) "Непрочитанные" else stringResource(MR.strings.action_filter_unread)
-        TriState.ENABLED_NOT -> if (isRussian) "Прочитанные" else "Read"
-        TriState.DISABLED -> if (isRussian) "Все" else "All"
+        TriState.ENABLED_IS -> stringResource(MR.strings.action_filter_unread)
+        TriState.ENABLED_NOT -> stringResource(AYMR.strings.action_filter_read)
+        TriState.DISABLED -> stringResource(AYMR.strings.label_all)
     }
     val isFilterChipActive = unreadFilter != TriState.DISABLED || filterActive
 

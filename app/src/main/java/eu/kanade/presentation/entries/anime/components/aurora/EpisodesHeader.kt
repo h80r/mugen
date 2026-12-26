@@ -7,7 +7,6 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.entries.components.aurora.AuroraCoverSectionHeader
 import eu.kanade.presentation.entries.components.aurora.AuroraHeaderFilterChip
@@ -35,16 +34,15 @@ fun EpisodesHeader(
     onClickFilter: (() -> Unit)? = null,
     onLongClickFilter: (() -> Unit)? = null,
 ) {
-    val isRussian = LocalLocale.current.platformLocale.language == "ru"
     val titleText = when (fetchType) {
         FetchType.Seasons -> pluralStringResource(AYMR.plurals.anime_num_seasons, count = itemCount, itemCount)
         FetchType.Episodes -> pluralStringResource(AYMR.plurals.anime_num_episodes, count = itemCount, itemCount)
     }
     val sortText = if (isDescending) stringResource(MR.strings.action_desc) else stringResource(MR.strings.action_asc)
     val displayFilterText = filterText ?: when (unseenFilter) {
-        TriState.ENABLED_IS -> if (isRussian) "Непросмотренные" else stringResource(AYMR.strings.action_filter_unseen)
-        TriState.ENABLED_NOT -> if (isRussian) "Просмотренные" else "Seen"
-        TriState.DISABLED -> if (isRussian) "Все" else "All"
+        TriState.ENABLED_IS -> stringResource(AYMR.strings.action_filter_unseen)
+        TriState.ENABLED_NOT -> stringResource(AYMR.strings.action_filter_seen)
+        TriState.DISABLED -> stringResource(AYMR.strings.label_all)
     }
     val isFilterChipActive = unseenFilter != TriState.DISABLED || filterActive
 

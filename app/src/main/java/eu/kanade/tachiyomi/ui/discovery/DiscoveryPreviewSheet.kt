@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.ui.discovery
 
-import android.graphics.drawable.ColorDrawable
-import android.view.WindowManager
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,10 +29,10 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +50,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindowProvider
 import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -63,6 +61,7 @@ import eu.kanade.presentation.components.rememberCoverReloadTick
 import eu.kanade.presentation.components.rememberThemeAwareCoverErrorPainter
 import eu.kanade.presentation.entries.components.aurora.rememberAuroraPosterColorFilter
 import eu.kanade.presentation.theme.AuroraTheme
+import eu.kanade.presentation.util.BlurWindowBehind
 import eu.kanade.presentation.util.rememberSupportsBlurBehind
 import eu.kanade.tachiyomi.data.discovery.DiscoveryCoverRecovery
 import eu.kanade.tachiyomi.data.discovery.DiscoveryMeta
@@ -128,23 +127,12 @@ internal fun DiscoveryPreviewSheet(
         .filter { it.isNotBlank() }
         .distinct()
 
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    val hostView = LocalView.current
     val supportsBlurBehind = rememberSupportsBlurBehind(colors.isEInk)
-
-    DisposableEffect(window, supportsBlurBehind) {
-        val w = window
-        if (w != null && supportsBlurBehind) {
-            w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-            w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            w.attributes = w.attributes.apply { blurBehindRadius = 40 }
-        }
-        onDispose {
-            if (w != null && supportsBlurBehind) {
-                w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            }
-        }
-    }
+    val glass by animateFloatAsState(
+        targetValue = if (sheetState.targetValue == SheetValue.Hidden) 0f else 1f,
+        label = "discovery_preview_glass",
+    )
 
     val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
@@ -164,12 +152,13 @@ internal fun DiscoveryPreviewSheet(
         contentWindowInsets = { WindowInsets(0) },
         shape = sheetShape,
     ) {
+        BlurWindowBehind(host = hostView, enabled = supportsBlurBehind, reveal = { glass })
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(sheetShape)
                 .then(
-                    if (hazeState != null && !colors.isEInk) {
+                    if (hazeState != null && supportsBlurBehind) {
                         Modifier.hazeBlur(
                             input = HazeInput.Sources(hazeState),
                             style = HazeBlurStyle {
@@ -192,7 +181,7 @@ internal fun DiscoveryPreviewSheet(
                     } else {
                         Modifier.background(
                             when {
-                                colors.isEInk -> colors.surface
+                                !supportsBlurBehind -> colors.surface
                                 isDark -> Color(0xFF141824).copy(alpha = 0.94f)
                                 else -> Color.White.copy(alpha = 0.95f)
                             },

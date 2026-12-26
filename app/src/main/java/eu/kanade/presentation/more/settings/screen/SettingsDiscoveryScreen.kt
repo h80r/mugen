@@ -1,7 +1,5 @@
 package eu.kanade.presentation.more.settings.screen
 
-import android.os.Build
-import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,9 +74,12 @@ import eu.kanade.presentation.components.AuroraFrostConfirm
 import eu.kanade.presentation.components.AuroraFrostDialog
 import eu.kanade.presentation.components.AuroraTabRow
 import eu.kanade.presentation.components.TabContent
+import eu.kanade.presentation.components.auroraFrostContainerColor
 import eu.kanade.presentation.components.auroraMenuRimLightBrush
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.discovery.DiscoverySourcesScreen
+import eu.kanade.presentation.util.BlurWindowBehindDialog
+import eu.kanade.presentation.util.rememberSupportsBlurBehind
 import eu.kanade.tachiyomi.data.discovery.DiscoveryProviderSetting
 import eu.kanade.tachiyomi.data.discovery.DiscoveryUpdateJob
 import eu.kanade.tachiyomi.data.discovery.parseGenreFilterCsv
@@ -1106,16 +1107,13 @@ private fun GenreFilterDialog(
     val appHaptics = LocalAppHaptics.current
     val shape = RoundedCornerShape(28.dp)
 
-    val allGenres = remember {
+    val displayNameByKey = discoveryGenreLabels.mapValues { (_, label) -> stringResource(label) }
+    val allGenres = remember(displayNameByKey) {
         eu.kanade.tachiyomi.data.discovery.GenreOntology.displayNames.entries
-            .sortedBy { (it.value.second ?: it.value.first).lowercase() }
-            .toList()
-    }
-    val displayNameByKey = remember(allGenres) {
-        allGenres.associate { it.key to genreDisplayLabel(it.value) }
+            .sortedBy { eu.kanade.tachiyomi.data.discovery.GenreMatcher.normalize(displayNameByKey[it.key] ?: it.key) }
     }
     // «Популярные» — курированный порядок реально частых жанров, НЕ take(N) по алфавиту.
-    val popular = remember {
+    val popular = remember(allGenres) {
         listOf(
             "action", "adventure", "comedy", "drama", "fantasy",
             "romance", "sci-fi", "slice of life", "mystery", "thriller",
@@ -1230,29 +1228,19 @@ private fun GenreFilterDialog(
         }
     }
 
+    val hostView = LocalView.current
+    val blurEnabled = rememberSupportsBlurBehind(colors.isEInk)
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        // Системный blur (API 31+): backgroundBlur — всё под окном диалога размывается
-        // ВНУТРИ его границ и читается сквозь полупрозрачное стекло (настоящий frost);
-        // blurBehind — размывает окружение вокруг диалога. Haze так не умеет (он блюрит
-        // только внутри одной композиции). Ниже API 31 / без поддержки вендором радиусы
-        // игнорируются — тёмное стекло + дим остаются фолбэком.
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
-            if (!colors.isEInk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                dialogWindow?.let { w ->
-                    runCatching { w.setBackgroundBlurRadius(48) }
-                    val lp = w.attributes
-                    lp.blurBehindRadius = 32
-                    lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                    w.attributes = lp
-                }
-            }
             @Suppress("DEPRECATION")
             dialogWindow?.setDimAmount(if (colors.isDark) 0.35f else 0.45f)
         }
+        BlurWindowBehindDialog(host = hostView, enabled = blurEnabled)
         Box(
             Modifier
                 .fillMaxWidth(0.92f)
@@ -1260,20 +1248,7 @@ private fun GenreFilterDialog(
                 .heightIn(max = 700.dp)
                 .clip(shape)
                 .border(1.dp, auroraMenuRimLightBrush(colors), shape)
-                .background(
-                    if (colors.isEInk) {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    } else if (colors.isDark) {
-                        if (colors.isAmoled) {
-                            Color(0xFF08070C).copy(alpha = 0.80f)
-                        } else {
-                            Color(0xFF0E0C13).copy(alpha = 0.74f)
-                        }
-                    } else {
-                        Color.White.copy(alpha = 0.78f)
-                    },
-                    shape,
-                ),
+                .background(auroraFrostContainerColor(colors, blurEnabled), shape),
         ) {
             Column(
                 Modifier
@@ -1636,8 +1611,15 @@ private fun GenreFilterDialog(
                         filterAvailablePopularGenres(popular, activeCanon) { it.key }
                     } else {
                         val q = search.trim().lowercase()
+                        val normalizedQuery = eu.kanade.tachiyomi.data.discovery.GenreMatcher.normalize(q)
                         allGenres.filter { (key, names) ->
                             key.contains(q) ||
+                                (
+                                    normalizedQuery.isNotEmpty() &&
+                                        eu.kanade.tachiyomi.data.discovery.GenreMatcher
+                                            .normalize(displayNameByKey[key].orEmpty())
+                                            .contains(normalizedQuery)
+                                    ) ||
                                 names.first.lowercase().contains(q) ||
                                 (names.second?.lowercase()?.contains(q) == true)
                         }
@@ -1720,9 +1702,9 @@ private fun GenreFilterDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            visibleChips.forEach { (key, names) ->
+                            visibleChips.forEach { (key, _) ->
                                 GenreFrostChip(
-                                    label = genreDisplayLabel(names),
+                                    label = displayNameByKey[key] ?: key,
                                     selected = key in activeCanon,
                                     occupied = key in othersCanon,
                                     selectedColor = selectedColor,
@@ -1861,19 +1843,6 @@ private fun GenreFilterDialog(
             }
         }
     }
-}
-
-/**
- * Лейбл жанра для чипа: RU-название, если оно короткое и человекоподобное;
- * иначе EN; иначе ключ. Часть RU-значений онтологии — wikidata-описания
- * («аниме или манга в жанре ужасы») — такие на чипах не показываем.
- */
-private fun genreDisplayLabel(names: Pair<String, String?>): String {
-    val ru = names.second
-    if (ru != null && ru.length <= 20 && ru.split(' ').size <= 2) return ru
-    val en = names.first
-    if (en.length <= 24 && en.split(' ').size <= 3) return en
-    return ru ?: en
 }
 
 @Composable

@@ -7,8 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import eu.kanade.presentation.reader.components.novelReaderBarSurface
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.novel.tts.NovelReaderTtsUiState
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -67,6 +67,7 @@ import uy.kohesive.injekt.api.get
 @Composable
 internal fun NovelReaderBottomPanel(
     visible: Boolean,
+    hazeState: HazeState,
     ttsEnabled: Boolean,
     ttsUiState: NovelReaderTtsUiState,
     ttsStartRequest: Any?,
@@ -122,9 +123,6 @@ internal fun NovelReaderBottomPanel(
         dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = Spring.StiffnessMediumLow,
     )
-    val panelBackgroundColor = MaterialTheme.colorScheme
-        .surfaceColorAtElevation(3.dp)
-        .copy(alpha = if (isSystemInDarkTheme()) 0.9f else 0.95f)
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically(
@@ -140,9 +138,10 @@ internal fun NovelReaderBottomPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    panelBackgroundColor,
-                    RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+                .novelReaderBarSurface(
+                    hazeState = hazeState,
+                    color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                    shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
                 )
                 .windowInsetsPadding(
                     WindowInsets.displayCutout

@@ -243,12 +243,18 @@ fun ChapterNavigator(
     val appHaptics = LocalAppHaptics.current
 
     // Calculate background alpha based on preference
-    val calculatedAlpha = backgroundAlpha / 100f
+    val calculatedAlpha = when {
+        AuroraTheme.colors.isEInk -> 1f
+        // Thinner over blurred pages, or the blur would not show through.
+        rememberReaderPagesBlurAvailable() -> backgroundAlpha / 100f * NAVIGATOR_GLASS_FACTOR
+        else -> backgroundAlpha / 100f
+    }
 
     // Match with toolbar background color set in ReaderActivity
     val backgroundColor = MaterialTheme.colorScheme
         .surfaceColorAtElevation(3.dp)
         .copy(alpha = calculatedAlpha)
+    val buttonBlur = Modifier.blurredReaderPages(CircleShape, diameter = 40.dp)
     val buttonColor = IconButtonDefaults.filledIconButtonColors(
         containerColor = backgroundColor,
         disabledContainerColor = backgroundColor,
@@ -351,6 +357,7 @@ fun ChapterNavigator(
                                     onPreviousChapter()
                                 }
                             },
+                            modifier = buttonBlur,
                             colors = buttonColor,
                         ) {
                             Icon(
@@ -367,6 +374,7 @@ fun ChapterNavigator(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
+                                .blurredReaderPages(RoundedCornerShape(cornerRadius.dp))
                                 .clip(RoundedCornerShape(cornerRadius.dp))
                                 .background(backgroundColor)
                                 .padding(vertical = 16.dp),
@@ -417,6 +425,7 @@ fun ChapterNavigator(
                                     onNextChapter()
                                 }
                             },
+                            modifier = buttonBlur,
                             colors = buttonColor,
                         ) {
                             Icon(
@@ -498,6 +507,7 @@ fun ChapterNavigator(
                                     onPreviousChapter()
                                 }
                             },
+                            modifier = buttonBlur,
                             colors = buttonColor,
                         ) {
                             Icon(
@@ -514,6 +524,7 @@ fun ChapterNavigator(
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .blurredReaderPages(RoundedCornerShape(cornerRadius.dp))
                                     .clip(RoundedCornerShape(cornerRadius.dp))
                                     .background(backgroundColor)
                                     .padding(horizontal = 16.dp),
@@ -566,6 +577,7 @@ fun ChapterNavigator(
                                     onNextChapter()
                                 }
                             },
+                            modifier = buttonBlur,
                             colors = buttonColor,
                         ) {
                             Icon(
@@ -695,3 +707,5 @@ private fun ChapterNavigatorPreview() {
 }
 
 private const val SCRUB_JUMP_COALESCE_MS = 60L
+
+private const val NAVIGATOR_GLASS_FACTOR = 0.61f

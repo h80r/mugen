@@ -73,7 +73,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -2483,17 +2482,16 @@ fun VirtualSeasonSwitcherAurora(
 
 @Composable
 private fun getLocalizedSeasonLabel(season: String): String {
-    val isRussian = LocalLocale.current.platformLocale.language == "ru"
     return when {
         season.startsWith("Season ", ignoreCase = true) -> {
             val num = season.substringAfter("Season ").trim()
             stringResource(AYMR.strings.display_mode_season, num)
         }
         season.equals("Specials", ignoreCase = true) -> {
-            if (isRussian) "Спешлы" else "Specials"
+            stringResource(AYMR.strings.episode_group_specials)
         }
         season.equals("Extras", ignoreCase = true) -> {
-            if (isRussian) "Экстры" else "Extras"
+            stringResource(AYMR.strings.episode_group_extras)
         }
         else -> season
     }

@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -95,6 +96,7 @@ fun AdaptiveSheet(
             modifier = modifier,
             maxWidth = maxWidth,
             containerColor = containerColor,
+            onRevealChange = onRevealChange,
             content = content,
         )
     } else {
@@ -118,6 +120,7 @@ private fun TabletAdaptiveSheet(
     modifier: Modifier,
     maxWidth: androidx.compose.ui.unit.Dp,
     containerColor: Color,
+    onRevealChange: (Float) -> Unit,
     content: @Composable () -> Unit,
 ) {
     var targetAlpha by remember { mutableFloatStateOf(0f) }
@@ -127,6 +130,10 @@ private fun TabletAdaptiveSheet(
         label = "alpha",
     )
     var dismissRequested by remember { mutableStateOf(false) }
+    val latestOnRevealChange by rememberUpdatedState(onRevealChange)
+    LaunchedEffect(Unit) {
+        snapshotFlow { alpha }.collect { latestOnRevealChange(it) }
+    }
 
     val internalOnDismissRequest: () -> Unit = {
         if (!dismissRequested) {

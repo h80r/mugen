@@ -87,17 +87,22 @@ The system SHALL support Legado-style text replacement rules applied to novel ch
 - THEN matching text is replaced according to the rule before rendering
 
 ### Requirement: Settings drawer has a blurred backdrop
-The system SHALL apply a backdrop blur behind the novel reader's settings drawer (in addition to its existing translucent panel background) on devices that support window blur, so content behind the drawer is not sharply readable through it.
+The system SHALL blur the reader content behind the novel reader's settings, definition and translation panels on API 31+ regardless of cross-window blur support, and SHALL use opaque panels where blur is unavailable.
 
-#### Scenario: Blur applied on supporting devices
-- GIVEN a device running Android 12 (API 31) or later
-- WHEN the novel reader settings drawer is opened
-- THEN the reader content behind the drawer is blurred, not just dimmed
+#### Scenario: Blur applied without cross-window blur
+- GIVEN a device on API 31 or later where `isCrossWindowBlurEnabled` is false
+- WHEN a novel reader panel is opened
+- THEN the reader content behind it is blurred
 
-#### Scenario: Graceful degradation on older devices
-- GIVEN a device below API 31 (no `FLAG_BLUR_BEHIND` support)
-- WHEN the novel reader settings drawer is opened
-- THEN the existing translucent-panel-plus-window-dim behavior is used, without a hard crash or missing dim
+#### Scenario: Definition and translation panels are covered
+- GIVEN the user selected text and asked for its definition or translation
+- WHEN the panel opens
+- THEN the page behind it is blurred like behind the settings panel
+
+#### Scenario: No blur available
+- GIVEN a device below API 31, E-Ink mode, or battery saver on
+- WHEN a novel reader panel is opened
+- THEN the panel is opaque and page text is not readable through it
 
 ### Requirement: Battery and time appear on the persistent progress line
 The system SHALL render battery level and time (when the `showBatteryAndTime` preference is enabled) above the always-visible reading progress line, independent of whether the tap-reveal UI chip is currently shown.

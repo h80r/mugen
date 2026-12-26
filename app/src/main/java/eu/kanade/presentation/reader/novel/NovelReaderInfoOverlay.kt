@@ -16,10 +16,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import eu.kanade.presentation.reader.components.novelReaderBarSurface
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderSettings
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.padding
@@ -35,6 +39,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 @Composable
 internal fun NovelReaderInfoOverlay(
     visible: Boolean,
+    hazeState: HazeState,
     settings: NovelReaderSettings,
     remainingMinutes: Int?,
     readWords: Int,
@@ -58,8 +63,14 @@ internal fun NovelReaderInfoOverlay(
             ),
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+            color = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             shape = MaterialTheme.shapes.small,
+            modifier = Modifier.novelReaderBarSurface(
+                hazeState = hazeState,
+                color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                shape = MaterialTheme.shapes.small,
+            ),
         ) {
             Row(
                 modifier = Modifier.padding(

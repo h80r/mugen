@@ -1,9 +1,5 @@
 package eu.kanade.presentation.reader.novel
 
-import android.graphics.drawable.ColorDrawable
-import android.os.Build
-import android.view.Window
-import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,30 +28,25 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindowProvider
-import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.presentation.components.AuroraGlassSheet
 import eu.kanade.presentation.reader.settings.auroraRimColor
 import eu.kanade.presentation.theme.AuroraTheme
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlin.math.roundToInt
+import eu.kanade.presentation.util.auroraPanelContainerColor
+import eu.kanade.presentation.util.rememberSupportsBlurBehind
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 internal fun NovelImageActionsDialog(
@@ -67,18 +58,10 @@ internal fun NovelImageActionsDialog(
 ) {
     val aurora = AuroraTheme.colors
     val baseScheme = MaterialTheme.colorScheme
-    var sheetReveal by remember { mutableFloatStateOf(0f) }
 
-    val supportsBlurBehind = eu.kanade.presentation.util.rememberSupportsBlurBehind(aurora.isEInk)
+    val supportsBlurBehind = rememberSupportsBlurBehind(aurora.isEInk)
 
-    val sheetContainer = remember(aurora.isDark, aurora.isEInk, supportsBlurBehind) {
-        when {
-            aurora.isEInk -> baseScheme.surfaceContainerHigh
-            !supportsBlurBehind -> aurora.surface
-            aurora.isDark -> Color.Black.copy(alpha = 0.70f)
-            else -> Color.White.copy(alpha = 0.88f)
-        }
-    }
+    val sheetContainer = auroraPanelContainerColor(supportsBlurBehind, aurora)
     val auroraScheme = remember(baseScheme, aurora, sheetContainer) {
         baseScheme.copy(
             primary = aurora.accent,
@@ -100,55 +83,17 @@ internal fun NovelImageActionsDialog(
         shapes = MaterialTheme.shapes,
         typography = MaterialTheme.typography,
     ) {
-        AdaptiveSheet(
+        AuroraGlassSheet(
             onDismissRequest = onDismissRequest,
             modifier = Modifier.border(
                 width = 1.dp,
                 color = auroraRimColor(),
                 shape = sheetShape,
             ),
+            supportsBlurBehind = supportsBlurBehind,
             containerColor = sheetContainer,
-            scrimAlpha = if (supportsBlurBehind) 0f else 0.5f,
             applyStatusBarsPadding = false,
-            onRevealChange = { sheetReveal = it },
         ) {
-            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-            val revealState = rememberUpdatedState(sheetReveal)
-
-            DisposableEffect(window, supportsBlurBehind) {
-                val w = window
-                if (w != null && supportsBlurBehind) {
-                    w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-                    w.setDimAmount(0f)
-                    w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                }
-                onDispose {
-                    if (w != null && supportsBlurBehind) {
-                        w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                        w.setDimAmount(0f)
-                        w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    }
-                }
-            }
-
-            LaunchedEffect(window, supportsBlurBehind) {
-                val w = window ?: return@LaunchedEffect
-                if (!supportsBlurBehind) return@LaunchedEffect
-                snapshotFlow { revealState.value.coerceIn(0f, 1f) }
-                    .map { reveal -> (reveal * 20f).roundToInt().coerceIn(0, 20) }
-                    .distinctUntilChanged()
-                    .collect { step ->
-                        val glass = ((step / 20f - 0.18f) / 0.82f).coerceIn(0f, 1f)
-                        val radius = if (glass <= 0.02f) 0 else (44f * glass).roundToInt().coerceIn(1, 48)
-                        val attrs = w.attributes
-                        if (attrs.blurBehindRadius != radius) {
-                            w.attributes = attrs.apply { blurBehindRadius = radius }
-                        }
-                        w.setDimAmount(0.18f * glass)
-                    }
-            }
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -184,7 +129,7 @@ internal fun NovelImageActionsDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Действия с изображением",
+                        text = stringResource(AYMR.strings.novel_reader_image_actions_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = aurora.textPrimary,
@@ -199,8 +144,8 @@ internal fun NovelImageActionsDialog(
                 ) {
                     NovelImageActionAuroraCard(
                         icon = Icons.Default.Download,
-                        title = "Сохранить картинку",
-                        subtitle = "Загрузить файл в память устройства",
+                        title = stringResource(AYMR.strings.novel_reader_image_actions_save),
+                        subtitle = stringResource(AYMR.strings.novel_reader_image_actions_save_summary),
                         onClick = {
                             onSaveImage()
                             onDismissRequest()
@@ -209,8 +154,8 @@ internal fun NovelImageActionsDialog(
 
                     NovelImageActionAuroraCard(
                         icon = Icons.Default.Share,
-                        title = "Поделиться",
-                        subtitle = "Отправить изображение в другое приложение",
+                        title = stringResource(MR.strings.action_share),
+                        subtitle = stringResource(AYMR.strings.novel_reader_image_actions_share_summary),
                         onClick = {
                             onShareImage()
                             onDismissRequest()
@@ -219,8 +164,8 @@ internal fun NovelImageActionsDialog(
 
                     NovelImageActionAuroraCard(
                         icon = Icons.Default.ContentCopy,
-                        title = "Скопировать ссылку",
-                        subtitle = "Скопировать прямую ссылку в буфер обмена",
+                        title = stringResource(MR.strings.action_copy_link),
+                        subtitle = stringResource(AYMR.strings.novel_reader_image_actions_copy_link_summary),
                         onClick = {
                             onCopyLink()
                             onDismissRequest()
@@ -236,7 +181,7 @@ internal fun NovelImageActionsDialog(
                 ) {
                     TextButton(onClick = onDismissRequest) {
                         Text(
-                            text = "Отмена",
+                            text = stringResource(MR.strings.action_cancel),
                             color = aurora.textSecondary,
                             style = MaterialTheme.typography.labelLarge,
                         )

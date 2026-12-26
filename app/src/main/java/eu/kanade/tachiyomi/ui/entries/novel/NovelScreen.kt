@@ -2,10 +2,7 @@ package eu.kanade.tachiyomi.ui.entries.novel
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.ColorDrawable
 import android.net.Uri
-import android.os.Build
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,18 +55,14 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,14 +70,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -96,9 +87,9 @@ import eu.kanade.domain.entries.novel.interactor.UpdateNovel
 import eu.kanade.domain.entries.novel.model.hasCustomCover
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.presentation.components.AuroraGlassSheet
 import eu.kanade.presentation.components.AuroraSwitchItem
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
-import eu.kanade.presentation.components.applyAuroraSheetWindowFx
 import eu.kanade.presentation.entries.EditCoverAction
 import eu.kanade.presentation.entries.components.EditMetadataSheet
 import eu.kanade.presentation.entries.components.aurora.AuroraNoteEditorDialog
@@ -138,8 +129,6 @@ import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import logcat.logcat
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -155,8 +144,6 @@ import tachiyomi.presentation.core.util.LocalAppHaptics
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import kotlin.math.roundToInt
-import android.graphics.Color as AndroidColor
 import tachiyomi.core.common.i18n.stringResource as contextStringResource
 import tachiyomi.domain.entries.novel.model.Novel as DomainNovel
 import tachiyomi.domain.items.novelchapter.model.NovelChapter as DomainNovelChapter
@@ -1324,51 +1311,12 @@ private fun NovelAuroraDownloadSheet(
     var scope by remember { mutableStateOf<NovelDownloadScope>(NovelDownloadScope.Next(20)) }
     val colors = AuroraTheme.colors
     val appHaptics = LocalAppHaptics.current
-    val supportsBlurBehind = eu.kanade.presentation.util.rememberSupportsBlurBehind(colors.isEInk)
-    var sheetReveal by remember { mutableFloatStateOf(0f) }
     val accent = if (colors.isEInk) colors.textPrimary else colors.accent
     val selectedChipAmount = (scope as? NovelDownloadScope.Next)?.amount?.takeIf { it in setOf(1, 5, 10) }
 
-    AdaptiveSheet(
+    AuroraGlassSheet(
         onDismissRequest = onDismissRequest,
-        containerColor = when {
-            colors.isEInk -> MaterialTheme.colorScheme.surfaceContainerHigh
-            !supportsBlurBehind -> colors.surface
-            colors.isDark -> Color.Black.copy(alpha = 0.70f)
-            else -> Color.White.copy(alpha = 0.88f)
-        },
-        scrimAlpha = if (supportsBlurBehind) 0f else 0.5f,
-        onRevealChange = { sheetReveal = it },
     ) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val revealState = rememberUpdatedState(sheetReveal)
-
-        DisposableEffect(window, supportsBlurBehind) {
-            val w = window
-            if (w != null && supportsBlurBehind) {
-                w.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
-                w.setDimAmount(0f)
-                w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-            }
-            onDispose {
-                if (w != null && supportsBlurBehind) {
-                    w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                    w.setDimAmount(0f)
-                    w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                }
-            }
-        }
-
-        LaunchedEffect(window, supportsBlurBehind) {
-            val w = window ?: return@LaunchedEffect
-            if (!supportsBlurBehind) return@LaunchedEffect
-            snapshotFlow { revealState.value.coerceIn(0f, 1f) }
-                .map { reveal -> (reveal * 20f).roundToInt().coerceIn(0, 20) }
-                .distinctUntilChanged()
-                .collect { step -> applyAuroraSheetWindowFx(w, step / 20f) }
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1844,8 +1792,6 @@ private fun NovelEpubExportSheet(
 
     val colors = AuroraTheme.colors
     val appHaptics = LocalAppHaptics.current
-    val supportsBlurBehind = eu.kanade.presentation.util.rememberSupportsBlurBehind(colors.isEInk)
-    var sheetReveal by remember { mutableFloatStateOf(0f) }
     val pressInteraction = remember { MutableInteractionSource() }
     val isPressed by pressInteraction.collectIsPressedAsState()
     val animatedScale by animateFloatAsState(
@@ -1854,47 +1800,10 @@ private fun NovelEpubExportSheet(
         label = "epub_export_cta_scale",
     )
 
-    AdaptiveSheet(
+    AuroraGlassSheet(
         onDismissRequest = onDismissRequest,
         enableSwipeDismiss = !isExporting,
-        containerColor = when {
-            colors.isEInk -> MaterialTheme.colorScheme.surfaceContainerHigh
-            !supportsBlurBehind -> colors.surface
-            colors.isDark -> Color.Black.copy(alpha = 0.70f)
-            else -> Color.White.copy(alpha = 0.88f)
-        },
-        scrimAlpha = if (supportsBlurBehind) 0f else 0.5f,
-        onRevealChange = { sheetReveal = it },
     ) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val revealState = rememberUpdatedState(sheetReveal)
-
-        DisposableEffect(window, supportsBlurBehind) {
-            val w = window
-            if (w != null && supportsBlurBehind) {
-                w.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
-                w.setDimAmount(0f)
-                w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-            }
-            onDispose {
-                if (w != null && supportsBlurBehind) {
-                    w.attributes = w.attributes.apply { blurBehindRadius = 0 }
-                    w.setDimAmount(0f)
-                    w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                }
-            }
-        }
-
-        LaunchedEffect(window, supportsBlurBehind) {
-            val w = window ?: return@LaunchedEffect
-            if (!supportsBlurBehind) return@LaunchedEffect
-            snapshotFlow { revealState.value.coerceIn(0f, 1f) }
-                .map { reveal -> (reveal * 20f).roundToInt().coerceIn(0, 20) }
-                .distinctUntilChanged()
-                .collect { step -> applyAuroraSheetWindowFx(w, step / 20f) }
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
