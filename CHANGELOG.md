@@ -12,6 +12,31 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## Unreleased
 
+## [v0.77.38] - 2026-12-26
+
+### Adicionado
+
+- Cartão para retomar ao abrir o app: a capa do último título aparece por 5 segundos e, com um toque, você continua de onde parou ou começa o próximo capítulo ou episódio. Dá para desligar em Configurações → Aparência.
+- Escolha de quais abas aparecem na barra principal: Explorar, Histórico, Atualizações e Fontes. As que ficam de fora continuam na aba Mais.
+- Escolha do tipo de mídia que Títulos mostra ao abrir o app: anime, mangá, novel ou o último visto.
+- Botão de próximo capítulo no fim dos capítulos de novel, na leitura por rolagem.
+
+### Alterado
+
+- O app agora abre em Títulos. Início passou a se chamar Explorar, e Navegar, Fontes.
+- Histórico e Atualizações agora ficam na aba Mais por padrão.
+- O menu de navegação fica na lateral em paisagem e embaixo em retrato, em qualquer aparelho.
+
+### Melhorado
+
+- Desfoque atrás de painéis, diálogos e barras dos leitores, inclusive em aparelhos em que o desfoque do sistema não funciona.
+- Tradução completa para português do Brasil, com mais de 1.300 textos que ainda apareciam em inglês.
+
+### Corrigido
+
+- O fundo colorido agora continua por trás do menu lateral em paisagem.
+- O nome do app em espanhol, que ainda aparecia como Tadami.
+
 ## [v0.73.2] - 2026-12-24
 
 ### Corrigido
