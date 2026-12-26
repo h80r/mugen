@@ -256,6 +256,13 @@ object SettingsAppearanceScreen : SearchableSettings {
                     ),
                 )
                 add(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = uiPreferences.showLaunchResumeCard(),
+                        title = stringResource(AYMR.strings.pref_launch_resume_card),
+                        subtitle = stringResource(AYMR.strings.pref_launch_resume_card_summary),
+                    ),
+                )
+                add(
                     Preference.PreferenceItem.ListPreference(
                         preference = uiPreferences.dateFormat(),
                         entries = DateFormats

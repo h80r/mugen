@@ -66,11 +66,13 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +109,8 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.BottomNavAppearance
 import eu.kanade.domain.ui.model.NavBarLayout
+import eu.kanade.presentation.components.AuroraBackground
+import eu.kanade.presentation.components.LocalHostDrawsAuroraBackground
 import eu.kanade.presentation.components.LocalHostScaffoldContentPadding
 import eu.kanade.presentation.components.auroraCelestialBar
 import eu.kanade.presentation.components.auroraCelestialHalo
@@ -133,6 +137,9 @@ import eu.kanade.tachiyomi.ui.download.DownloadsTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.history.HistoriesTab
+import eu.kanade.tachiyomi.ui.home.resume.LaunchResumeHost
+import eu.kanade.tachiyomi.ui.home.resume.LaunchResumeSession
+import eu.kanade.tachiyomi.ui.home.resume.LocalSnackbarHeight
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
@@ -143,6 +150,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import soup.compose.material.motion.animation.materialFadeThroughIn
@@ -234,6 +242,7 @@ object HomeScreen : Screen() {
         val bottomNavVisibilityController = remember { BottomNavVisibilityController() }
         val liveBlurEnabled = rememberLiveBackdropBlurEnabled(isEInkMode)
         val hazeState = remember { HazeState() }
+        val snackbarHeight = remember { mutableIntStateOf(0) }
         val homeOverlayContent = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
         eu.kanade.presentation.tutorial.TutorialHost {
             TabNavigator(
@@ -282,6 +291,13 @@ object HomeScreen : Screen() {
                     }
                 }
 
+                LaunchedEffect(Unit) {
+                    // Switching tabs means the user already chose where to go
+                    snapshotFlow { tabNavigator.current }
+                        .drop(1)
+                        .collect { LaunchResumeSession.current.cancel() }
+                }
+
                 // Provide usable navigator to content screen + shared haze for glass overlays
                 CompositionLocalProvider(
                     LocalNavigator provides navigator,
@@ -289,6 +305,7 @@ object HomeScreen : Screen() {
                     LocalLiveBackdropBlurEnabled provides liveBlurEnabled,
                     LocalHomeHazeState provides hazeState.takeIf { liveBlurEnabled },
                     LocalHomeOverlayHost provides homeOverlayContent,
+                    LocalSnackbarHeight provides snackbarHeight,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Scaffold(
@@ -491,86 +508,98 @@ object HomeScreen : Screen() {
                             contentWindowInsets = WindowInsets(0),
                         ) { contentPadding ->
                             val layoutDirection = LocalLayoutDirection.current
-                            Box(
-                                modifier = Modifier
-                                    .padding(
-                                        top = contentPadding.calculateTopPadding(),
-                                        start = contentPadding.calculateStartPadding(layoutDirection),
-                                        end = contentPadding.calculateEndPadding(layoutDirection),
-                                    )
-                                    .consumeWindowInsets(contentPadding)
-                                    .then(if (liveBlurEnabled) Modifier.hazeSource(hazeState) else Modifier),
-                            ) {
-                                CompositionLocalProvider(
-                                    LocalHostScaffoldContentPadding provides PaddingValues(
-                                        bottom = contentPadding.calculateBottomPadding(),
-                                    ),
+                            // The whole width is the blur source, so the rail samples what is under it
+                            Box(modifier = if (liveBlurEnabled) Modifier.hazeSource(hazeState) else Modifier) {
+                                if (useNavigationRail) AuroraBackground {}
+                                Box(
+                                    modifier = Modifier
+                                        .padding(
+                                            top = contentPadding.calculateTopPadding(),
+                                            start = contentPadding.calculateStartPadding(layoutDirection),
+                                            end = contentPadding.calculateEndPadding(layoutDirection),
+                                        )
+                                        .consumeWindowInsets(contentPadding),
                                 ) {
-                                    if (resolvedTransitionMode == ResolvedNavigationTransitionMode.NONE) {
-                                        val currentTab = tabNavigator.current
-                                        tabNavigator.saveableState(key = "currentTab", currentTab) {
-                                            currentTab.Content()
-                                        }
-                                    } else {
-                                        AnimatedContent(
-                                            targetState = tabNavigator.current,
-                                            transitionSpec = {
-                                                when (resolvedTransitionMode) {
-                                                    ResolvedNavigationTransitionMode.NONE -> {
-                                                        EnterTransition.None togetherWith ExitTransition.None
-                                                    }
-                                                    ResolvedNavigationTransitionMode.LEGACY -> {
-                                                        materialFadeThroughIn(
-                                                            initialScale = 1f,
-                                                            durationMillis = TAB_FADE_DURATION,
-                                                        ) togetherWith
-                                                            materialFadeThroughOut(durationMillis = TAB_FADE_DURATION)
-                                                    }
-                                                    ResolvedNavigationTransitionMode.MODERN -> {
-                                                        val direction = tabDirection(
-                                                            initialTab = initialState,
-                                                            targetTab = targetState,
-                                                            layout = navBarLayout,
-                                                        )
-                                                        val enter = slideInHorizontally(
-                                                            animationSpec = tween(
-                                                                durationMillis = TAB_MODERN_ENTER_DURATION,
-                                                                easing = AURORA_EASING,
-                                                            ),
-                                                            initialOffsetX = { width -> direction * (width / 4) },
-                                                        ) + fadeIn(
-                                                            animationSpec = tween(
-                                                                durationMillis = TAB_MODERN_ENTER_DURATION,
-                                                                easing = AURORA_EASING,
-                                                            ),
-                                                        )
-                                                        val exit = slideOutHorizontally(
-                                                            animationSpec = tween(
-                                                                durationMillis = TAB_MODERN_EXIT_DURATION,
-                                                                easing = AURORA_EASING,
-                                                            ),
-                                                            targetOffsetX = { width -> -direction * (width / 5) },
-                                                        ) + fadeOut(
-                                                            animationSpec = tween(
-                                                                durationMillis = TAB_MODERN_EXIT_DURATION,
-                                                                easing = AURORA_EASING,
-                                                            ),
-                                                        )
-                                                        (enter togetherWith exit).apply {
-                                                            targetContentZIndex = 1f
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            label = "tabContent",
-                                        ) { currentTab ->
+                                    CompositionLocalProvider(
+                                        LocalHostDrawsAuroraBackground provides useNavigationRail,
+                                        LocalHostScaffoldContentPadding provides PaddingValues(
+                                            bottom = contentPadding.calculateBottomPadding(),
+                                        ),
+                                    ) {
+                                        if (resolvedTransitionMode == ResolvedNavigationTransitionMode.NONE) {
+                                            val currentTab = tabNavigator.current
                                             tabNavigator.saveableState(key = "currentTab", currentTab) {
                                                 currentTab.Content()
+                                            }
+                                        } else {
+                                            AnimatedContent(
+                                                targetState = tabNavigator.current,
+                                                transitionSpec = {
+                                                    when (resolvedTransitionMode) {
+                                                        ResolvedNavigationTransitionMode.NONE -> {
+                                                            EnterTransition.None togetherWith ExitTransition.None
+                                                        }
+                                                        ResolvedNavigationTransitionMode.LEGACY -> {
+                                                            materialFadeThroughIn(
+                                                                initialScale = 1f,
+                                                                durationMillis = TAB_FADE_DURATION,
+                                                            ) togetherWith
+                                                                materialFadeThroughOut(
+                                                                    durationMillis = TAB_FADE_DURATION,
+                                                                )
+                                                        }
+                                                        ResolvedNavigationTransitionMode.MODERN -> {
+                                                            val direction = tabDirection(
+                                                                initialTab = initialState,
+                                                                targetTab = targetState,
+                                                                layout = navBarLayout,
+                                                            )
+                                                            val enter = slideInHorizontally(
+                                                                animationSpec = tween(
+                                                                    durationMillis = TAB_MODERN_ENTER_DURATION,
+                                                                    easing = AURORA_EASING,
+                                                                ),
+                                                                initialOffsetX = { width -> direction * (width / 4) },
+                                                            ) + fadeIn(
+                                                                animationSpec = tween(
+                                                                    durationMillis = TAB_MODERN_ENTER_DURATION,
+                                                                    easing = AURORA_EASING,
+                                                                ),
+                                                            )
+                                                            val exit = slideOutHorizontally(
+                                                                animationSpec = tween(
+                                                                    durationMillis = TAB_MODERN_EXIT_DURATION,
+                                                                    easing = AURORA_EASING,
+                                                                ),
+                                                                targetOffsetX = { width -> -direction * (width / 5) },
+                                                            ) + fadeOut(
+                                                                animationSpec = tween(
+                                                                    durationMillis = TAB_MODERN_EXIT_DURATION,
+                                                                    easing = AURORA_EASING,
+                                                                ),
+                                                            )
+                                                            (enter togetherWith exit).apply {
+                                                                targetContentZIndex = 1f
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                label = "tabContent",
+                                            ) { currentTab ->
+                                                tabNavigator.saveableState(key = "currentTab", currentTab) {
+                                                    currentTab.Content()
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
+                            LaunchResumeHost(
+                                contentPadding = contentPadding,
+                                isBlocked = !bottomNavVisible,
+                                isEInkMode = isEInkMode,
+                                hazeState = hazeState.takeIf { liveBlurEnabled },
+                            )
                         }
                         // Overlay slot rendered OUTSIDE the hazeSource content above:
                         // overlays hosted here (e.g. the nickname editor) can use

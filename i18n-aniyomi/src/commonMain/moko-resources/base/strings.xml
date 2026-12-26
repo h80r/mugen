@@ -1388,6 +1388,8 @@
     <string name="label_watched_duration">Watched duration</string>
     <string name="label_watched_episodes">Watched</string>
     <string name="pref_start_screen">Start Screen</string>
+    <string name="pref_launch_resume_card">Resume card on launch</string>
+    <string name="pref_launch_resume_card_summary">Shows the last title read or watched for 5 seconds</string>
     <string name="pref_library_start_media_type">Media type when opening Titles</string>
     <string name="pref_library_start_media_type_last_seen">Last seen</string>
     <string name="pref_show_anime_section">Show anime section</string>
@@ -3839,4 +3841,15 @@
     <string name="library_selection_category_progress">%1$s: %2$d of %3$d</string>
     <string name="library_selection_all_short">All</string>
     <string name="library_selection_clear_short">Clear</string>
+    <string name="launch_resume_continue_chapter">Continue chapter %1$s</string>
+    <string name="launch_resume_start_chapter">Start chapter %1$s</string>
+    <string name="launch_resume_continue_episode">Continue episode %1$s</string>
+    <string name="launch_resume_start_episode">Start episode %1$s</string>
+    <string name="launch_resume_continue_unnumbered">Continue: %1$s</string>
+    <string name="launch_resume_start_unnumbered">Start: %1$s</string>
+    <string name="launch_resume_continue_chapter_short">Continue Ch. %1$s</string>
+    <string name="launch_resume_start_chapter_short">Start Ch. %1$s</string>
+    <string name="launch_resume_continue_episode_short">Continue Ep. %1$s</string>
+    <string name="launch_resume_start_episode_short">Start Ep. %1$s</string>
+    <string name="launch_resume_dismiss">Dismiss</string>
 </resources>

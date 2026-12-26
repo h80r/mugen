@@ -264,6 +264,8 @@
     <string name="label_watched_duration">Duração assistida</string>
     <string name="label_watched_episodes">Assistido</string>
     <string name="pref_start_screen">Tela inicial</string>
+    <string name="pref_launch_resume_card">Cartão para retomar ao abrir</string>
+    <string name="pref_launch_resume_card_summary">Mostra por 5 segundos o último título lido ou assistido</string>
     <string name="pref_library_start_media_type">Tipo ao abrir Títulos</string>
     <string name="pref_library_start_media_type_last_seen">Último visto</string>
     <string name="pref_library_manga_columns">Mangás por linha</string>
@@ -3640,4 +3642,15 @@
     <string name="library_selection_category_progress">%1$s: %2$d de %3$d</string>
     <string name="library_selection_all_short">Todos</string>
     <string name="library_selection_clear_short">Limpar</string>
+    <string name="launch_resume_continue_chapter">Continuar capítulo %1$s</string>
+    <string name="launch_resume_start_chapter">Começar capítulo %1$s</string>
+    <string name="launch_resume_continue_episode">Continuar episódio %1$s</string>
+    <string name="launch_resume_start_episode">Começar episódio %1$s</string>
+    <string name="launch_resume_continue_unnumbered">Continuar: %1$s</string>
+    <string name="launch_resume_start_unnumbered">Começar: %1$s</string>
+    <string name="launch_resume_continue_chapter_short">Continuar Cap. %1$s</string>
+    <string name="launch_resume_start_chapter_short">Começar Cap. %1$s</string>
+    <string name="launch_resume_continue_episode_short">Continuar Ep. %1$s</string>
+    <string name="launch_resume_start_episode_short">Começar Ep. %1$s</string>
+    <string name="launch_resume_dismiss">Dispensar</string>
 </resources>

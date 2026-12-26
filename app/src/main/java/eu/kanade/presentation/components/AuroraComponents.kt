@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,11 +44,22 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import kotlin.math.pow
 
+/**
+ * True when the host already draws the Aurora background behind this content, so that it runs
+ * unbroken under the side rail. [AuroraBackground] then leaves its own area transparent.
+ */
+val LocalHostDrawsAuroraBackground = compositionLocalOf { false }
+
 @Composable
 fun AuroraBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    if (LocalHostDrawsAuroraBackground.current) {
+        Box(modifier = modifier.fillMaxSize(), content = content)
+        return
+    }
+
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     val colors = AuroraTheme.colors
     val animatedAuroraBackground by uiPreferences.animatedAuroraBackground().collectAsState()

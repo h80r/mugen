@@ -40,6 +40,8 @@ class UiPreferences(
 
     fun startScreen() = preferenceStore.getEnum("start_screen", StartScreen.TITLES)
 
+    fun showLaunchResumeCard() = preferenceStore.getBoolean("show_launch_resume_card", true)
+
     fun libraryStartMediaType() = preferenceStore.getEnum("library_start_media_type", LibraryStartMediaType.MANGA)
 
     fun showAnimeSection() = preferenceStore.getBoolean("aurora_show_anime_section", true)

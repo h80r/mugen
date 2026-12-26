@@ -70,6 +70,11 @@ interface SecureActivityDelegate {
         fun unlock() {
             requireUnlock = false
         }
+
+        /** True while the user still has to authenticate to see the app. */
+        fun isAppLocked(): Boolean {
+            return requireUnlock && Injekt.get<SecurityPreferences>().useAuthenticator().get()
+        }
     }
 }
 

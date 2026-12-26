@@ -103,6 +103,7 @@ import eu.kanade.tachiyomi.extension.anime.api.AnimeExtensionApi
 import eu.kanade.tachiyomi.extension.manga.api.MangaExtensionApi
 import eu.kanade.tachiyomi.extension.novel.api.NovelExtensionUpdateRunner
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
+import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
@@ -117,6 +118,9 @@ import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.entries.novel.NovelScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.home.resume.LaunchResumeSession
+import eu.kanade.tachiyomi.ui.home.resume.shouldCancelLaunchResumeOnStop
+import eu.kanade.tachiyomi.ui.home.resume.shouldOfferLaunchResume
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
@@ -321,10 +325,31 @@ class MainActivity : BaseActivity() {
 
                         if (isLaunch) {
                             // Set start screen
-                            handleIntentAction(intent, navigator)
+                            val openedDestination = handleIntentAction(intent, navigator)
+
+                            if (
+                                shouldOfferLaunchResume(
+                                    isEnabled = Injekt.get<UiPreferences>().showLaunchResumeCard().get(),
+                                    isLaunch = true,
+                                    intentAction = intent.action,
+                                    openedDestination = openedDestination,
+                                    wasIncognito = preferences.incognitoMode().get(),
+                                )
+                            ) {
+                                LaunchResumeSession.current.start()
+                            } else {
+                                LaunchResumeSession.current.cancel()
+                            }
 
                             // Reset Incognito Mode on relaunch
                             preferences.incognitoMode().set(false)
+                        }
+                    }
+                    // Going anywhere else before the resume card is gone means it is not needed.
+                    LaunchedEffect(navigator.lastItem, globalIncognito) {
+                        val item = navigator.lastItem
+                        if (globalIncognito || (item !is HomeScreen && item !is OnboardingScreen)) {
+                            LaunchResumeSession.current.cancel()
                         }
                     }
                     // PERF: defer per-screen incognito tracking off the initial composition pass.
@@ -650,6 +675,9 @@ class MainActivity : BaseActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (shouldCancelLaunchResumeOnStop(isChangingConfigurations, SecureActivityDelegate.isAppLocked())) {
+            LaunchResumeSession.current.cancel()
+        }
         eu.kanade.tachiyomi.ui.home.HomeHubScreenModel.saveOnExit()
         eu.kanade.tachiyomi.ui.home.MangaHomeHubScreenModel.saveOnExit()
         eu.kanade.tachiyomi.ui.home.NovelHomeHubScreenModel.saveOnExit()

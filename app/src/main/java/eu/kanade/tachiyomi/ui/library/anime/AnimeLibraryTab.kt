@@ -59,6 +59,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -129,6 +130,7 @@ import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.components.AURORA_TAB_LEADING_STIFFNESS
 import eu.kanade.presentation.components.AuroraBackground
 import eu.kanade.presentation.components.AuroraTabRow
+import eu.kanade.presentation.components.LocalHostDrawsAuroraBackground
 import eu.kanade.presentation.components.LocalHostScaffoldContentPadding
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.components.TabbedScreenAurora
@@ -178,6 +180,7 @@ import eu.kanade.tachiyomi.ui.entries.novel.NovelTranslatedDownloadDialog
 import eu.kanade.tachiyomi.ui.history.HistoryContentTab
 import eu.kanade.tachiyomi.ui.history.resolveLatestHistoryContentTab
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.home.resume.reportSnackbarHeight
 import eu.kanade.tachiyomi.ui.library.LibraryImmersiveChromeState
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryScreenModel
@@ -1492,6 +1495,12 @@ data object AnimeLibraryTab : Tab {
         }
 
         Scaffold(
+            containerColor = if (LocalHostDrawsAuroraBackground.current) {
+                Color.Transparent
+            } else {
+                MaterialTheme.colorScheme.background
+            },
+            contentColor = MaterialTheme.colorScheme.onBackground,
             topBar = {},
             bottomBar = {
                 val bottomBarHazeState = libraryHazeState.takeIf { isAurora && liveBlurEnabled }
@@ -1666,7 +1675,8 @@ data object AnimeLibraryTab : Tab {
                         .navigationBarsPadding()
                         .padding(
                             bottom = LocalHostScaffoldContentPadding.current?.calculateBottomPadding() ?: 0.dp,
-                        ),
+                        )
+                        .reportSnackbarHeight(),
                 )
             },
         ) { contentPadding ->
