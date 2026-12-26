@@ -35,6 +35,8 @@ internal const val WEB_READER_STYLE_ELEMENT_ID = "__an_reader_style__"
 internal const val WEB_READER_BOOTSTRAP_STYLE_ELEMENT_ID = "__an_reader_bootstrap_style__"
 internal const val WEB_READER_SELECTION_SCRIPT_ELEMENT_ID = "__an-reader-selection__"
 internal const val WEB_READER_SELECTION_BRIDGE_NAME = "__an_reader_selection_bridge__"
+internal const val WEB_READER_NEXT_CHAPTER_URL = "mugen-reader://next-chapter"
+private const val WEB_READER_NEXT_CHAPTER_HEIGHT_CSS_PX = 96
 internal const val FORCED_PARAGRAPH_FIRST_LINE_INDENT_EM = 2f
 private const val EARLY_WEBVIEW_REVEAL_IMAGE_THRESHOLD = 6
 
@@ -46,6 +48,8 @@ internal fun buildInitialWebReaderHtml(
     rawHtml: String,
     readerCss: String,
     hideUntilReveal: Boolean = true,
+    nextChapterLabel: String? = null,
+    nextChapterButtonCss: String = "",
 ): String {
     val injection = buildString {
         append("<style id=\"")
@@ -71,7 +75,41 @@ internal fun buildInitialWebReaderHtml(
         append(buildNovelHighlightClickJs(WEB_READER_SELECTION_BRIDGE_NAME))
         append("</script>")
     }
-    return injectHtmlFragmentIntoHead(rawHtml, injection)
+    val html = injectHtmlFragmentIntoHead(rawHtml, injection)
+    if (nextChapterLabel == null) return html
+    val bodyEnd = html.lastIndexOf("</body>", ignoreCase = true).takeIf { it >= 0 } ?: html.length
+    val nextChapterHtml = buildWebReaderNextChapterHtml(nextChapterLabel, nextChapterButtonCss)
+    return html.substring(0, bodyEnd) + nextChapterHtml + html.substring(bodyEnd)
+}
+
+/**
+ * A plain link instead of a script handler: chapter documents may run with JavaScript disabled.
+ *
+ * Inline `!important` keeps the height fixed under the reader and custom CSS, because progress
+ * subtracts it. The nested style keeps the last text block free of bottom spacing, as the reader CSS
+ * does for the last child of the body, so the text height is the same with and without the link.
+ */
+private fun buildWebReaderNextChapterHtml(label: String, buttonCss: String): String {
+    val escapedLabel = label.replace("&", "&amp;").replace("<", "&lt;")
+    val lastBlock = "body > :nth-last-child(2)"
+    return "<nav style=\"display:flex !important;align-items:center !important;justify-content:center !important;" +
+        "box-sizing:border-box !important;height:${WEB_READER_NEXT_CHAPTER_HEIGHT_CSS_PX}px !important;" +
+        "margin:0 !important;padding:0 !important;overflow:hidden !important;" +
+        "-webkit-user-select:none;user-select:none\">" +
+        "<style>$lastBlock, $lastBlock > :last-child, $lastBlock > :last-child > :last-child " +
+        "{ margin-bottom: 0 !important; padding-bottom: 0 !important; }</style>" +
+        "<a href=\"$WEB_READER_NEXT_CHAPTER_URL\" style=\"display:flex !important;align-items:center !important;" +
+        "justify-content:center !important;gap:6px;box-sizing:border-box !important;width:100% !important;" +
+        "height:54px !important;padding:0 16px !important;border-radius:16px !important;" +
+        "font:bold 18px sans-serif !important;text-decoration:none !important;text-indent:0 !important;$buttonCss\">" +
+        "<svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"currentColor\">" +
+        "<path d=\"M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z\"/></svg>$escapedLabel</a></nav>"
+}
+
+/** Tells progress how much of the document loaded with [nextChapterLabel] is not chapter text. */
+internal fun WebView.setReaderNextChapterControl(nextChapterLabel: String?) {
+    (this as? NovelReaderWebView)?.trailingControlsCssPx =
+        if (nextChapterLabel != null) WEB_READER_NEXT_CHAPTER_HEIGHT_CSS_PX else 0
 }
 
 internal fun escapeCssForInlineStyleTag(css: String): String {
@@ -398,11 +436,24 @@ internal fun shouldEnableJavaScriptInReaderWebView(
     return pluginRequestsJavaScript || bookModeEnabled
 }
 
+/** Height of the chapter text, without the reader controls appended after it. */
 @Suppress("DEPRECATION")
 internal fun WebView.resolveWebViewContentHeightPx(): Int {
     val childHeight = getChildAt(0)?.height ?: 0
-    val scaledContentHeight = (contentHeight * scale).roundToInt()
+    val scaledContentHeight = resolveWebViewChapterHeightPx(
+        documentHeightCssPx = contentHeight,
+        trailingControlsCssPx = (this as? NovelReaderWebView)?.trailingControlsCssPx ?: 0,
+        scale = scale,
+    )
     return maxOf(childHeight, scaledContentHeight)
+}
+
+internal fun resolveWebViewChapterHeightPx(
+    documentHeightCssPx: Int,
+    trailingControlsCssPx: Int,
+    scale: Float,
+): Int {
+    return ((documentHeightCssPx - trailingControlsCssPx).coerceAtLeast(0) * scale).roundToInt()
 }
 
 internal fun WebView.resolveCurrentWebViewProgressPercent(

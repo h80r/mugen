@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -139,6 +140,7 @@ internal fun AuroraGlassCtaSurface(
     shape: Shape,
     contentPadding: PaddingValues,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    underlay: Color = Color.Transparent,
     content: @Composable BoxScope.(contentColor: Color) -> Unit,
 ) {
     val colors = AuroraTheme.colors
@@ -203,6 +205,7 @@ internal fun AuroraGlassCtaSurface(
                 scaleY = scale
             }
             .clip(shape)
+            .background(underlay)
             .background(
                 brush = if (surfaceSpec.usesGradient) {
                     Brush.verticalGradient(
@@ -265,6 +268,9 @@ internal fun AuroraTitleHeroActionButton(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
     textSize: TextUnit,
     textWeight: FontWeight,
+    icon: ImageVector = Icons.Filled.PlayArrow,
+    /** Opaque color behind the glass, for screens whose background does not follow the app theme. */
+    underlay: Color = Color.Transparent,
 ) {
     val colors = AuroraTheme.colors
     val titleHeroMode = rememberAuroraTitleHeroCtaMode()
@@ -286,13 +292,14 @@ internal fun AuroraTitleHeroActionButton(
         shape = actualShape,
         contentPadding = contentPadding,
         interactionSource = interactionSource,
+        underlay = underlay,
     ) { contentColor ->
         Row(
             modifier = Modifier.offset(x = (-2).dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Filled.PlayArrow,
+                imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(iconSize),

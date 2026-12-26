@@ -2,9 +2,12 @@ package eu.kanade.presentation.reader.novel
 
 import android.content.Context
 import android.graphics.Rect
+import android.os.SystemClock
 import android.view.ActionMode
+import android.view.GestureDetector
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import android.webkit.WebView
 import eu.kanade.tachiyomi.ui.reader.novel.NovelSelectedTextSelection
@@ -17,6 +20,9 @@ class NovelReaderWebView(context: Context) : WebView(context) {
     var isExecutingAction = false
     var isDictionaryEnabled = false
     var isTranslationEnabled = false
+
+    /** Height, in CSS px, of reader controls appended after the chapter text; excluded from progress. */
+    var trailingControlsCssPx = 0
 
     init {
         // Chromium shows selection drag handles only for a focusable WebView: with this view
@@ -92,6 +98,13 @@ class NovelReaderWebView(context: Context) : WebView(context) {
         }
         return false
     }
+}
+
+internal fun GestureDetector.cancelPendingTap() {
+    val now = SystemClock.uptimeMillis()
+    val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+    onTouchEvent(cancel)
+    cancel.recycle()
 }
 
 fun createNovelReaderWebView(context: Context): WebView {

@@ -134,6 +134,8 @@ import dev.chrisbanes.haze.hazeSource
 import dev.h80r.mugen.BuildConfig
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.entries.components.aurora.rememberAuroraTitleHeroCtaMode
+import eu.kanade.presentation.entries.components.aurora.toPresentationMode
 import eu.kanade.presentation.library.novel.quotes.NovelQuoteCardShareSheet
 import eu.kanade.presentation.reader.DisplayRefreshHost
 import eu.kanade.presentation.reader.components.AutoScrollActionFab
@@ -2937,6 +2939,9 @@ internal fun NovelReaderContentHost(
         )
     }
     val ttsHighlightColor = ttsHighlightPalette.paragraphBackground
+    val canScrollChapterForward by remember(textListState, nativeScrollItemsCount) {
+        derivedStateOf { textListState.canScrollChapterForward(nativeScrollItemsCount) }
+    }
     val readingProgressPercent by remember(
         showWebView,
         webProgressPercent,
@@ -2963,7 +2968,7 @@ internal fun NovelReaderContentHost(
                     )
                 }
                 nativeScrollItemsCount <= 0 -> 0
-                !textListState.canScrollForward -> 100
+                !canScrollChapterForward -> 100
                 else -> {
                     (((textListState.firstVisibleItemIndex + 1).toFloat() / nativeScrollItemsCount.toFloat()) * 100f)
                         .roundToInt()
@@ -3416,7 +3421,8 @@ internal fun NovelReaderContentHost(
                 listState = textListState,
                 nearConfiguredEnd = {
                     val layoutInfo = textListState.layoutInfo
-                    val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()
+                    val lastVisibleItem = layoutInfo.visibleItemsInfo
+                        .lastOrNull { it.index < nativeScrollItemsCount }
                     state.readerSettings.autoScrollOffset > 0 &&
                         lastVisibleItem != null &&
                         lastVisibleItem.index >= nativeScrollItemsCount - 1 &&
@@ -3665,7 +3671,7 @@ internal fun NovelReaderContentHost(
                             state.chapter.id,
                             textListState,
                             textListState.firstVisibleItemIndex,
-                            textListState.canScrollForward,
+                            canScrollChapterForward,
                             nativeScrollItemsCount,
                         ) {
                             if (
@@ -3681,7 +3687,7 @@ internal fun NovelReaderContentHost(
                             val (progressIndex, progressTotal) = resolveNativeScrollProgressForTracking(
                                 firstVisibleItemIndex = textListState.firstVisibleItemIndex,
                                 textBlocksCount = nativeScrollItemsCount,
-                                canScrollForward = textListState.canScrollForward,
+                                canScrollForward = canScrollChapterForward,
                             )
                             reportReadingProgress(
                                 progressIndex,
@@ -3720,7 +3726,7 @@ internal fun NovelReaderContentHost(
                                     val (progressIndex, progressTotal) = resolveNativeScrollProgressForTracking(
                                         firstVisibleItemIndex = itemIndex,
                                         textBlocksCount = nativeScrollItemsCount,
-                                        canScrollForward = textListState.canScrollForward,
+                                        canScrollForward = canScrollChapterForward,
                                     )
                                     reportReadingProgress(
                                         progressIndex,
@@ -3748,7 +3754,7 @@ internal fun NovelReaderContentHost(
                                 val (progressIndex, progressTotal) = resolveNativeScrollProgressForTracking(
                                     firstVisibleItemIndex = textListState.firstVisibleItemIndex,
                                     textBlocksCount = nativeScrollItemsCount,
-                                    canScrollForward = textListState.canScrollForward,
+                                    canScrollForward = canScrollChapterForward,
                                 )
                                 reportReadingProgress(
                                     progressIndex,
@@ -4411,7 +4417,18 @@ internal fun NovelReaderContentHost(
                         }
                     }
 
-                    val webReaderDocumentTag: Any = state.chapter.id to state.html
+                    val webNextChapterLabel = if (state.nextChapterId != null) {
+                        stringResource(MR.strings.action_next_chapter)
+                    } else {
+                        null
+                    }
+                    val auroraColors = AuroraTheme.colors
+                    val titleHeroCtaMode = rememberAuroraTitleHeroCtaMode()
+                    val webNextChapterButtonCss = remember(auroraColors, titleHeroCtaMode) {
+                        buildWebReaderNextChapterButtonCss(auroraColors, titleHeroCtaMode.toPresentationMode())
+                    }
+                    val webReaderDocumentTag: Any =
+                        listOf(state.chapter.id, state.html, webNextChapterLabel, webNextChapterButtonCss)
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { factoryContext ->
@@ -4440,7 +4457,10 @@ internal fun NovelReaderContentHost(
                                     forceItalicText = state.readerSettings.forceItalicText,
                                 ),
                                 hideUntilReveal = shouldHideWebViewUntilReveal,
+                                nextChapterLabel = webNextChapterLabel,
+                                nextChapterButtonCss = webNextChapterButtonCss,
                             )
+                            var tapDetector: GestureDetector? = null
                             val singleWebViewClient = object : WebViewClient() {
                                 private var hasEarlyRevealedPage = false
 
@@ -4459,6 +4479,20 @@ internal fun NovelReaderContentHost(
                                     if (!config.shouldEarlyRevealWebView || hasEarlyRevealedPage) return
                                     hasEarlyRevealedPage = true
                                     view?.revealReaderDocumentAndWebView(config.shouldHideWebViewUntilReveal)
+                                }
+
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                ): Boolean {
+                                    if (request?.url?.toString() == WEB_READER_NEXT_CHAPTER_URL) {
+                                        // The link opens before the tap is confirmed. Drop that tap, or it
+                                        // would reach a destroyed WebView or the next chapter's tap zones.
+                                        tapDetector?.cancelPendingTap()
+                                        latestOpenNextChapter()
+                                        return true
+                                    }
+                                    return super.shouldOverrideUrlLoading(view, request)
                                 }
 
                                 override fun shouldInterceptRequest(
@@ -4715,6 +4749,7 @@ internal fun NovelReaderContentHost(
                                         }
                                     },
                                 )
+                                tapDetector = gestureDetector
                                 setOnTouchListener { _, event ->
                                     when (event.actionMasked) {
                                         MotionEvent.ACTION_DOWN -> {
@@ -4837,6 +4872,7 @@ internal fun NovelReaderContentHost(
                                     }
                                 }
                                 cancelReaderScrollRestore()
+                                setReaderNextChapterControl(webNextChapterLabel)
                                 loadDataWithBaseURL(baseUrl, initialFactoryWebViewHtml, "text/html", "utf-8", null)
                                 tag = webReaderDocumentTag
                             }
@@ -4894,6 +4930,8 @@ internal fun NovelReaderContentHost(
                                     rawHtml = state.html,
                                     readerCss = currentReaderCss,
                                     hideUntilReveal = shouldHideWebViewUntilReveal && !seamlessInstantSwap,
+                                    nextChapterLabel = webNextChapterLabel,
+                                    nextChapterButtonCss = webNextChapterButtonCss,
                                 )
                                 if (isSeamlessChapterSwap) {
                                     // Chapter switch — restore the saved progress position.
@@ -4912,6 +4950,7 @@ internal fun NovelReaderContentHost(
                                 webView.animate().cancel()
                                 webView.alpha = if (shouldHideWebViewUntilReveal && !seamlessInstantSwap) 0f else 1f
                                 webView.cancelReaderScrollRestore()
+                                webView.setReaderNextChapterControl(webNextChapterLabel)
                                 webView.loadDataWithBaseURL(baseUrl, initialWebViewHtml, "text/html", "utf-8", null)
                                 webView.tag = webReaderDocumentTag
                             } else if (appliedWebCssFingerprintRef[0] != styleFingerprint) {
@@ -4944,6 +4983,8 @@ internal fun NovelReaderContentHost(
                                         rawHtml = state.html,
                                         readerCss = rebuiltCss,
                                         hideUntilReveal = false,
+                                        nextChapterLabel = webNextChapterLabel,
+                                        nextChapterButtonCss = webNextChapterButtonCss,
                                     )
                                     scrollTargetPercentAfterReload[0] = webProgressPercent
                                     shouldRestoreWebScrollRef[0] = false
@@ -5018,7 +5059,7 @@ internal fun NovelReaderContentHost(
                 pagerCurrentPage = pagerState.currentPage,
                 pageTurnCurrentPage = pageTurnCurrentPage,
                 firstVisibleItemIndex = textListState.firstVisibleItemIndex,
-                canScrollForward = textListState.canScrollForward,
+                canScrollForward = canScrollChapterForward,
                 seekbarItemsCount = seekbarItemsCount,
                 readingProgressPercent = readingProgressPercent,
                 isBookMode = isBookMode,
@@ -5768,6 +5809,7 @@ private fun NovelNativeScrollReaderContent(
                         showWebView,
                         state.previousChapterId,
                         state.nextChapterId,
+                        nativeScrollItemsCount,
                         selectionGestureActive,
                     ) {
                         awaitEachGesture {
@@ -5776,7 +5818,8 @@ private fun NovelNativeScrollReaderContent(
                             var currentPosition = down.position
                             var gestureEndUptime = down.uptimeMillis
                             val wasNearChapterEndAtDown =
-                                !textListState.canScrollForward || latestReadingProgressPercent > 97
+                                !textListState.canScrollChapterForward(nativeScrollItemsCount) ||
+                                    latestReadingProgressPercent > 97
                             val wasNearChapterStartAtDown =
                                 !textListState.canScrollBackward || latestReadingProgressPercent < 3
 
@@ -5801,7 +5844,8 @@ private fun NovelNativeScrollReaderContent(
                             val deltaX = currentPosition.x - down.position.x
                             val deltaY = currentPosition.y - down.position.y
                             val isNearChapterEnd =
-                                !textListState.canScrollForward || latestReadingProgressPercent > 97
+                                !textListState.canScrollChapterForward(nativeScrollItemsCount) ||
+                                    latestReadingProgressPercent > 97
                             val isNearChapterStart =
                                 !textListState.canScrollBackward || latestReadingProgressPercent < 3
                             val gestureDurationMillis = (gestureEndUptime - down.uptimeMillis)
@@ -6082,6 +6126,14 @@ private fun NovelNativeScrollReaderContent(
                         )
                     }
                 }
+            }
+        }
+        // Trailing item only: it must stay out of nativeScrollItemsCount, see canScrollChapterForward.
+        if (shouldShowNextChapterButton(state.nextChapterId, nativeScrollItemsCount)) {
+            item(key = "next-chapter-${state.chapter.id}") {
+                NovelReaderNextChapterButton(
+                    onClick = { latestOpenNextChapterFromReader() },
+                )
             }
         }
     }

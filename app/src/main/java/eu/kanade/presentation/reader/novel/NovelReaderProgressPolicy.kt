@@ -1,5 +1,7 @@
 package eu.kanade.presentation.reader.novel
 
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.foundation.lazy.LazyListState
 import eu.kanade.tachiyomi.ui.reader.novel.decodeNativeScrollProgress
 import eu.kanade.tachiyomi.ui.reader.novel.decodePageReaderProgress
 import eu.kanade.tachiyomi.ui.reader.novel.decodeWebScrollProgressPercent
@@ -76,6 +78,35 @@ internal fun resolveNativeScrollProgressForTracking(
         return (normalizedCount - 1) to normalizedCount
     }
     return normalizedIndex.coerceAtMost(normalizedCount - 1) to normalizedCount
+}
+
+/**
+ * [LazyListState.canScrollForward] for the chapter text alone: items after the first
+ * [contentItemsCount], such as the next chapter button, do not delay the end of the chapter.
+ */
+internal fun LazyListState.canScrollChapterForward(contentItemsCount: Int): Boolean {
+    return resolveCanScrollChapterForward(
+        canScrollForward = canScrollForward,
+        layoutInfo = layoutInfo,
+        contentItemsCount = contentItemsCount,
+    )
+}
+
+internal fun resolveCanScrollChapterForward(
+    canScrollForward: Boolean,
+    layoutInfo: LazyListLayoutInfo,
+    contentItemsCount: Int,
+): Boolean {
+    if (!canScrollForward) return false
+    if (contentItemsCount <= 0 || layoutInfo.totalItemsCount <= contentItemsCount) return true
+    val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull() ?: return true
+    val lastContentIndex = contentItemsCount - 1
+    if (lastVisibleItem.index < lastContentIndex) return true
+    // Scrolled past the text entirely: only trailing items are left on screen.
+    val lastContentItem = layoutInfo.visibleItemsInfo.firstOrNull { it.index == lastContentIndex }
+        ?: return false
+    return lastContentItem.offset + lastContentItem.size >
+        layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
 }
 
 internal fun resolveReaderUiAfterChapterChange(
