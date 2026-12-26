@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.home
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -30,14 +31,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -81,6 +86,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -91,6 +97,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
@@ -99,7 +106,7 @@ import dev.chrisbanes.haze.hazeSource
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.BottomNavAppearance
-import eu.kanade.domain.ui.model.StartScreen
+import eu.kanade.domain.ui.model.NavBarLayout
 import eu.kanade.presentation.components.LocalHostScaffoldContentPadding
 import eu.kanade.presentation.components.auroraCelestialBar
 import eu.kanade.presentation.components.auroraCelestialHalo
@@ -119,7 +126,7 @@ import eu.kanade.presentation.util.BottomNavVisibilityController
 import eu.kanade.presentation.util.LocalBottomNavVisibilityController
 import eu.kanade.presentation.util.ResolvedNavigationTransitionMode
 import eu.kanade.presentation.util.Screen
-import eu.kanade.presentation.util.isTabletUi
+import eu.kanade.presentation.util.rememberNavBarLayout
 import eu.kanade.presentation.util.resolveNavigationTransitionMode
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.download.DownloadsTab
@@ -169,9 +176,8 @@ val LocalHomeOverlayHost =
     staticCompositionLocalOf<MutableState<(@Composable () -> Unit)?>?> { null }
 
 object HomeScreen : Screen() {
-    // C1/C8: buffered - rendezvous sends suspended forever when HomeScreen was not composed
-    // (or, for showBottomNav, when the bottom bar slot does not exist on navigation-rail
-    // layouts), leaking suspended coroutines and dropping events.
+    // C1/C8: buffered - rendezvous sends suspended forever when HomeScreen was not composed,
+    // leaking suspended coroutines and dropping events.
     private val librarySearchEvent = Channel<LibrarySearchRequest>(Channel.BUFFERED)
     private val openTabEvent = Channel<Tab>(Channel.BUFFERED)
     private val showBottomNavEvent = Channel<Boolean>(
@@ -185,15 +191,18 @@ object HomeScreen : Screen() {
     private val AURORA_EASING = CubicBezierEasing(0.4f, 0.0f, 0.2f, 1.0f)
     private const val TAB_NAVIGATOR_KEY = "HomeTabs"
 
+    /** Below this window height (a phone in landscape) the rail tightens to fit up to six tabs. */
+    private const val COMPACT_RAIL_MAX_HEIGHT_DP = 480
+
     private val uiPreferences: UiPreferences by injectLazy()
-    private val startScreen = uiPreferences.startScreen().get()
-    private val defaultTab = startScreen.tab
+    private val defaultTab = uiPreferences.startScreen().get().tab
 
     @Composable
     override fun Content() {
         val context = LocalContext.current
 
-        val navStyle by uiPreferences.navStyle().collectAsState()
+        val navBarLayout = rememberNavBarLayout()
+        val barTabs = navBarLayout.barTabs
         val bottomNavAppearance by uiPreferences.bottomNavAppearance().collectAsState()
         val isEInkMode = LocalIsEInkMode.current
 
@@ -214,8 +223,11 @@ object HomeScreen : Screen() {
             }
         }
 
-        val currentMoreTab = navStyle.moreTab
-        val useNavigationRail = isTabletUi()
+        val useNavigationRail = shouldUseNavigationRail(LocalConfiguration.current.orientation)
+        // Collected here rather than in the bottom bar, so the last request survives a rotation.
+        val bottomNavVisible by produceState(initialValue = true) {
+            showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
+        }
         val useAuroraBottomNav = bottomNavAppearance == BottomNavAppearance.Aurora
 
         val navigator = LocalNavigator.currentOrThrow
@@ -234,6 +246,11 @@ object HomeScreen : Screen() {
                         coachMarkState.isBottomBarVisible = false
                     }
                 }
+                LaunchedEffect(navBarLayout) {
+                    coachMarkState.anchorsInMore = navBarLayout.moreTabs
+                        .mapNotNull { eu.kanade.presentation.tutorial.tipAnchorOf(it) }
+                        .toSet()
+                }
                 LaunchedEffect(coachMarkState.activeTip) {
                     val activeTip = coachMarkState.activeTip ?: return@LaunchedEffect
                     val targetTabName = when (activeTip.anchor) {
@@ -245,9 +262,9 @@ object HomeScreen : Screen() {
                         else -> null
                     }
                     if (targetTabName != null) {
-                        val matchingTab = navStyle.tabs.firstOrNull { tab ->
+                        val matchingTab = (barTabs + navBarLayout.moreTabs).firstOrNull { tab ->
                             tab::class.simpleName.orEmpty().contains(targetTabName, ignoreCase = true)
-                        } ?: if (targetTabName == "More") navStyle.moreTab else null
+                        }
 
                         if (matchingTab != null && tabNavigator.current != matchingTab) {
                             tabNavigator.current = matchingTab
@@ -280,7 +297,7 @@ object HomeScreen : Screen() {
                                     val circuitRail = !isEInkMode && rememberLatticeCircuitNavbarUnlocked()
                                     if (useAuroraBottomNav && !isEInkMode) {
                                         AuroraNavigationRail(
-                                            tabs = navStyle.tabs,
+                                            tabs = barTabs,
                                             hazeState = hazeState.takeIf { liveBlurEnabled },
                                             circuitDecoration = circuitRail,
                                         )
@@ -290,9 +307,20 @@ object HomeScreen : Screen() {
                                         } else {
                                             Modifier
                                         }
-                                        NavigationRail(modifier = railModifier) {
-                                            navStyle.tabs.fastForEach {
-                                                NavigationRailItem(it)
+                                        NavigationRail(modifier = railModifier, windowInsets = navigationRailInsets()) {
+                                            val compact = isCompactRail()
+                                            barTabs.fastForEach {
+                                                if (compact) {
+                                                    // The M3 item is too tall for six tabs here
+                                                    AuroraNavigationRailItem(
+                                                        tab = it,
+                                                        celestialHalo = false,
+                                                        auroraColors = AuroraTheme.colorsForCurrentTheme(),
+                                                        compact = true,
+                                                    )
+                                                } else {
+                                                    NavigationRailItem(it)
+                                                }
                                             }
                                         }
                                     }
@@ -300,12 +328,8 @@ object HomeScreen : Screen() {
                             },
                             bottomBar = {
                                 if (!useNavigationRail) {
-                                    val bottomNavVisible by produceState(initialValue = true) {
-                                        showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
-                                    }
                                     val showBottomNav = bottomNavVisible &&
-                                        bottomNavVisibilityController.isVisible &&
-                                        tabNavigator.current != currentMoreTab
+                                        bottomNavVisibilityController.isVisible
                                     LaunchedEffect(showBottomNav) {
                                         coachMarkState.isBottomBarVisible = showBottomNav
                                     }
@@ -345,9 +369,9 @@ object HomeScreen : Screen() {
                                     val celestialNavbar = useAuroraBottomNav && !isEInkMode && celestialUnlocked
                                     val celestialTabNavigator = if (celestialNavbar) LocalTabNavigator.current else null
                                     val celestialSelectedIndex = celestialTabNavigator?.let { tn ->
-                                        navStyle.tabs.indexOfFirst { it::class == tn.current::class }
+                                        barTabs.indexOfFirst { it::class == tn.current::class }
                                     } ?: -1
-                                    val auroraSelectedIndex = navStyle.tabs.indexOfFirst {
+                                    val auroraSelectedIndex = barTabs.indexOfFirst {
                                         it::class ==
                                             tabNavigator.current::class
                                     }
@@ -368,7 +392,7 @@ object HomeScreen : Screen() {
                                             accentVariant = auroraColors.accentVariant,
                                             isDark = auroraColors.isDark,
                                             selectedIndex = celestialSelectedIndex,
-                                            tabCount = navStyle.tabs.size,
+                                            tabCount = barTabs.size,
                                         )
                                     } else {
                                         navModifier
@@ -406,7 +430,7 @@ object HomeScreen : Screen() {
                                                 },
                                                 height = if (useAuroraBottomNav) 64.dp else 80.dp,
                                             ) {
-                                                navStyle.tabs.forEachIndexed { index, tab ->
+                                                barTabs.forEachIndexed { index, tab ->
                                                     NavigationBarItem(
                                                         tab,
                                                         useAuroraBottomNav,
@@ -449,7 +473,7 @@ object HomeScreen : Screen() {
                                                 },
                                                 height = if (useAuroraBottomNav) 64.dp else 80.dp,
                                             ) {
-                                                navStyle.tabs.forEachIndexed { index, tab ->
+                                                barTabs.forEachIndexed { index, tab ->
                                                     NavigationBarItem(
                                                         tab,
                                                         useAuroraBottomNav,
@@ -506,8 +530,7 @@ object HomeScreen : Screen() {
                                                         val direction = tabDirection(
                                                             initialTab = initialState,
                                                             targetTab = targetState,
-                                                            currentMoreTab = currentMoreTab,
-                                                            navStyle = navStyle,
+                                                            layout = navBarLayout,
                                                         )
                                                         val enter = slideInHorizontally(
                                                             animationSpec = tween(
@@ -556,25 +579,15 @@ object HomeScreen : Screen() {
                     }
                 }
 
-                val goToStartScreen = {
-                    tabNavigator.current = resolveHomeStartTab(
-                        defaultTab = defaultTab,
-                        currentMoreTab = currentMoreTab,
-                    )
-                }
                 BackHandler(
                     enabled = shouldHandleBackInHome(
                         currentTab = tabNavigator.current,
                         defaultTab = defaultTab,
-                        currentMoreTab = currentMoreTab,
                     ),
-                    onBack = goToStartScreen,
+                    onBack = { tabNavigator.current = defaultTab },
                 )
 
                 LaunchedEffect(Unit) {
-                    if (startScreen == StartScreen.NOVEL) {
-                        AnimeLibraryTab.showNovelSection()
-                    }
                     launch {
                         librarySearchEvent.receiveAsFlow().collectLatest { request ->
                             // C1/C2/C3: land on the library tab that hosts the requested media in
@@ -635,6 +648,7 @@ object HomeScreen : Screen() {
                             }
 
                             if (it is Tab.AnimeLib && it.animeIdToOpen != null) {
+                                AnimeLibraryTab.showAnimeSection()
                                 navigator.push(AnimeScreen(it.animeIdToOpen))
                             }
                             if (it is Tab.Library && it.mangaIdToOpen != null) {
@@ -883,6 +897,16 @@ object HomeScreen : Screen() {
         hazeState = hazeState,
     )
 
+    /** Keeps the rail clear of the system bars and, unlike the M3 default, of the camera cutout. */
+    @Composable
+    private fun navigationRailInsets(): WindowInsets = NavigationRailDefaults.windowInsets.union(
+        WindowInsets.displayCutout.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical),
+    )
+
+    @Composable
+    private fun isCompactRail(): Boolean =
+        LocalConfiguration.current.screenHeightDp < COMPACT_RAIL_MAX_HEIGHT_DP
+
     @Composable
     private fun AuroraNavigationRail(
         tabs: List<eu.kanade.presentation.util.Tab>,
@@ -891,12 +915,14 @@ object HomeScreen : Screen() {
     ) {
         val auroraColors = AuroraTheme.colorsForCurrentTheme()
         val railShape = RoundedCornerShape(28.dp)
+        val compact = isCompactRail()
+        val verticalMargin = if (compact) 4.dp else 12.dp
         val tabNavigator = LocalTabNavigator.current
         val celestialRail = rememberAuroraCelestialNavbarUnlocked()
         val selectedIndex = tabs.indexOfFirst { it::class == tabNavigator.current::class }
         val baseModifier = Modifier
-            .windowInsetsPadding(NavigationRailDefaults.windowInsets)
-            .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+            .windowInsetsPadding(navigationRailInsets())
+            .padding(start = 12.dp, end = 4.dp, top = verticalMargin, bottom = verticalMargin)
         val glassModifier = baseModifier.auroraGlassNav(auroraColors, railShape, hazeState)
         val celestialModifier = if (celestialRail) {
             glassModifier.auroraCelestialRail(
@@ -921,7 +947,7 @@ object HomeScreen : Screen() {
             contentColor = auroraColors.textPrimary,
             windowInsets = WindowInsets(0),
         ) {
-            tabs.forEachIndexed { _, tab -> AuroraNavigationRailItem(tab, celestialRail, auroraColors) }
+            tabs.forEachIndexed { _, tab -> AuroraNavigationRailItem(tab, celestialRail, auroraColors, compact) }
         }
     }
 
@@ -930,6 +956,7 @@ object HomeScreen : Screen() {
         tab: eu.kanade.presentation.util.Tab,
         celestialHalo: Boolean,
         auroraColors: AuroraColors,
+        compact: Boolean,
     ) {
         val tabNavigator = LocalTabNavigator.current
         val navigator = LocalNavigator.currentOrThrow
@@ -971,7 +998,7 @@ object HomeScreen : Screen() {
         Box(
             modifier = Modifier
                 .coachAnchorForTab(tab)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 10.dp, vertical = if (compact) 1.dp else 6.dp)
                 .selectable(
                     selected = selected,
                     role = Role.Tab,
@@ -993,7 +1020,7 @@ object HomeScreen : Screen() {
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 2.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -1023,7 +1050,7 @@ object HomeScreen : Screen() {
                                 Modifier
                             },
                         )
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                        .padding(horizontal = 12.dp, vertical = if (compact) 3.dp else 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     CompositionLocalProvider(LocalContentColor provides iconColor) {
@@ -1040,6 +1067,7 @@ object HomeScreen : Screen() {
                     color = labelColor,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontSize = MaterialTheme.typography.labelLarge.fontSize * 0.82f,
+                        lineHeight = MaterialTheme.typography.labelLarge.lineHeight * if (compact) 0.7f else 1f,
                     ),
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
@@ -1218,46 +1246,37 @@ internal fun shouldShowBrowseExtensionBadge(
     return !selected && currentCount > 0 && currentCount != seenCount
 }
 
-internal fun resolveHomeStartTab(
-    defaultTab: cafe.adriel.voyager.navigator.tab.Tab,
-    currentMoreTab: cafe.adriel.voyager.navigator.tab.Tab,
-): cafe.adriel.voyager.navigator.tab.Tab {
-    return if (defaultTab != currentMoreTab) defaultTab else AnimeLibraryTab
-}
-
 internal fun resolveLibraryTabForOpenTab(): eu.kanade.presentation.util.Tab {
     return AnimeLibraryTab
 }
 
+/** Navigation goes to the side in landscape and to the bottom otherwise, on any device. */
+internal fun shouldUseNavigationRail(orientation: Int): Boolean =
+    orientation == Configuration.ORIENTATION_LANDSCAPE
+
+/** Back returns to the start screen from any other tab; from the start screen it leaves the app. */
 internal fun shouldHandleBackInHome(
     currentTab: cafe.adriel.voyager.navigator.tab.Tab,
     defaultTab: cafe.adriel.voyager.navigator.tab.Tab,
-    currentMoreTab: cafe.adriel.voyager.navigator.tab.Tab,
-): Boolean {
-    return (currentTab == currentMoreTab || currentTab != defaultTab) &&
-        (currentTab != AnimeLibraryTab || defaultTab != currentMoreTab)
+): Boolean = currentTab != defaultTab
+
+/**
+ * Lands on a main tab from anywhere, closing whatever is on top of [HomeScreen]. The event is sent
+ * first because closing the caller's screen may cancel its scope.
+ */
+internal suspend fun openMainTab(navigator: Navigator, tab: HomeScreen.Tab) {
+    HomeScreen.openTab(tab)
+    navigator.popUntilRoot()
 }
 
-private fun tabDirection(
+/** Slide direction between tabs; the ones off the bar count as being after it, as «More» is last. */
+internal fun tabDirection(
     initialTab: cafe.adriel.voyager.navigator.tab.Tab,
     targetTab: cafe.adriel.voyager.navigator.tab.Tab,
-    currentMoreTab: cafe.adriel.voyager.navigator.tab.Tab,
-    navStyle: eu.kanade.domain.ui.model.NavStyle,
+    layout: NavBarLayout,
 ): Int {
-    val initialIndex = tabOrderIndex(initialTab, navStyle, currentMoreTab)
-    val targetIndex = tabOrderIndex(targetTab, navStyle, currentMoreTab)
+    val order = layout.barTabs + layout.moreTabs
+    val initialIndex = order.indexOfFirst { it::class == initialTab::class }
+    val targetIndex = order.indexOfFirst { it::class == targetTab::class }
     return if (targetIndex >= initialIndex) 1 else -1
-}
-
-private fun tabOrderIndex(
-    tab: cafe.adriel.voyager.navigator.tab.Tab,
-    navStyle: eu.kanade.domain.ui.model.NavStyle,
-    currentMoreTab: cafe.adriel.voyager.navigator.tab.Tab,
-): Int {
-    val visibleIndex = navStyle.tabs.indexOfFirst { it::class == tab::class }
-    return when {
-        visibleIndex >= 0 -> visibleIndex
-        tab::class == currentMoreTab::class -> navStyle.tabs.size
-        else -> navStyle.tabs.size + 1
-    }
 }

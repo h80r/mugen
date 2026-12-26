@@ -125,10 +125,6 @@
     <string name="pref_start_screen">Menu au démarrage</string>
     <string name="pref_library_manga_columns">Nombre de mangas par lignes</string>
     <string name="pref_library_anime_columns">Nombre d\'animés par lignes</string>
-    <string name="pref_bottom_nav_no_history">Déplacer l\'historique vers l\'onglet Plus</string>
-    <string name="pref_bottom_nav_no_updates">Déplacer les mises à jour vers l\'onglet Plus</string>
-    <string name="pref_bottom_nav_no_manga">Déplacer le Manga vers l\'onglet Plus</string>
-    <string name="pref_bottom_nav_no_browse">Déplacer Explorer vers l\'onglet Plus</string>
     <string name="action_filter_unseen">Non vus</string>
     <string name="action_global_manga_search">Recherche de Manga Globale</string>
     <string name="action_global_anime_search">Recherche d\'Anime Globale</string>
@@ -166,7 +162,6 @@
     <string name="action_order_by_episode_number">Par numéro d\'épisode</string>
     <string name="action_start_download_externally">Utiliser un téléchargeur externe</string>
     <string name="action_start_download_internally">Utiliser un téléchargeur interne</string>
-    <string name="pref_bottom_nav_style">Style de navigation en bas de page</string>
     <string name="pref_default_home_tab_library">Définir l\'écran de démarrage sur l\'onglet Manga</string>
     <string name="default_manga_category">Catégorie par défaut</string>
     <string name="default_anime_category">Catégorie d\'animé par défaut</string>

@@ -253,10 +253,6 @@
     <string name="pref_start_screen">Početni ekran</string>
     <string name="pref_library_manga_columns">Broj manga po retku</string>
     <string name="pref_library_anime_columns">Broj animeova po retku</string>
-    <string name="pref_bottom_nav_no_history">Premjesti „Povijest” na karticu „Više”</string>
-    <string name="pref_bottom_nav_no_updates">Premjesti „Aktualiziranja” na karticu „Više”</string>
-    <string name="pref_bottom_nav_no_manga">Premjesti „Manga” na karticu „Više”</string>
-    <string name="pref_bottom_nav_no_browse">Premjesti „Pretraživanje” na karticu „Više”</string>
     <string name="action_filter_unseen">Nepogledano</string>
     <string name="action_global_manga_search">Globalna pretraga manga</string>
     <string name="action_global_anime_search">Globalna pretraga animea</string>
@@ -294,7 +290,6 @@
     <string name="action_order_by_episode_number">Po broju epizode</string>
     <string name="action_start_download_externally">Koristi eksterno preuzimanje</string>
     <string name="action_start_download_internally">Koristi interno preuzimanje</string>
-    <string name="pref_bottom_nav_style">Stil donje navigacije</string>
     <string name="pref_default_home_tab_library">Postavi početni ekran na manga karticu</string>
     <string name="default_manga_category">Standardna manga kategorija</string>
     <string name="default_anime_category">Standardna anime kategorija</string>

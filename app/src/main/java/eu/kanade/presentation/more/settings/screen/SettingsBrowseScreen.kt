@@ -33,7 +33,7 @@ object SettingsBrowseScreen : SearchableSettings {
 
     @ReadOnlyComposable
     @Composable
-    override fun getTitleRes() = MR.strings.browse
+    override fun getTitleRes() = MR.strings.label_sources
 
     @Composable
     override fun getPreferences(): List<Preference> {

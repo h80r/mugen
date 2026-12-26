@@ -32,7 +32,11 @@ class CoachMarkState {
         anchorBounds.remove(anchor)
     }
 
-    fun boundsOf(anchor: TipAnchor): Rect? = anchorBounds[anchor]
+    /** Tabs that are off the bar: their tips point at «More», where they are listed. */
+    var anchorsInMore by mutableStateOf(emptySet<TipAnchor>())
+
+    fun boundsOf(anchor: TipAnchor): Rect? =
+        anchorBounds[if (anchor in anchorsInMore) TipAnchor.MORE_TAB else anchor]
 }
 
 val LocalCoachMarkState = staticCompositionLocalOf { CoachMarkState() }
@@ -55,14 +59,17 @@ fun Modifier.coachAnchor(anchor: TipAnchor): Modifier = composed {
  * the bottom navigation participate in the tour without hard-coding tab types.
  */
 fun Modifier.coachAnchorForTab(tab: eu.kanade.presentation.util.Tab): Modifier {
+    return this.coachAnchor(tipAnchorOf(tab) ?: return this)
+}
+
+internal fun tipAnchorOf(tab: eu.kanade.presentation.util.Tab): TipAnchor? {
     val name = tab::class.simpleName.orEmpty()
-    val anchor = when {
+    return when {
         name.contains("Library", ignoreCase = true) -> TipAnchor.LIBRARY_TAB
         name.contains("Browse", ignoreCase = true) -> TipAnchor.BROWSE_TAB
         name.contains("Source", ignoreCase = true) -> TipAnchor.BROWSE_TAB
         name.contains("Updates", ignoreCase = true) -> TipAnchor.UPDATES_TAB
         name.contains("More", ignoreCase = true) -> TipAnchor.MORE_TAB
         else -> null
-    } ?: return this
-    return this.coachAnchor(anchor)
+    }
 }

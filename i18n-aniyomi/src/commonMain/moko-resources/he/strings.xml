@@ -76,9 +76,6 @@
     <string name="label_watched_episodes">נצפה</string>
     <string name="pref_library_manga_columns">פריטי מנגה בכל שורה</string>
     <string name="pref_library_anime_columns">פריטי אנימה בכל שורה</string>
-    <string name="pref_bottom_nav_no_history">העברת היסטוריה לכרטיסיה \'עוד\'</string>
-    <string name="pref_bottom_nav_no_updates">העברת עדכונים לכרטיסיה \'עוד\'</string>
-    <string name="pref_bottom_nav_no_manga">העברת מנגה לכרטיסיה \'עוד\'</string>
     <string name="action_filter_unseen">לא נצפה</string>
     <string name="action_global_manga_search">חיפוש מנגה גלובלי</string>
     <string name="action_global_anime_search">חיפוש אנימה גלובלי</string>
@@ -116,7 +113,6 @@
     <string name="action_order_by_episode_number">לפי מספר פרק</string>
     <string name="action_start_download_externally">שימוש במנוע הורדה חיצוני</string>
     <string name="action_start_download_internally">שימוש במנוע הורדה פנימי</string>
-    <string name="pref_bottom_nav_style">סגנון ניווט תחתון</string>
     <string name="pref_default_home_tab_library">הגדר את מסך התחל לכרטיסיית מנגה</string>
     <string name="default_manga_category">קטגוריית ברירת המחדל מאנגה</string>
     <string name="default_anime_category">קטגוריית ברירת מחדל אנימה</string>

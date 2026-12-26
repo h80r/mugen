@@ -38,7 +38,7 @@ Source: `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsM
 #### Scenario: Conexões groups external-service settings
 - GIVEN the user opens Configurações → Conexões
 - WHEN the screen renders
-- THEN it lists exactly two entries — Rastreamento, Fontes & Navegar
+- THEN it lists exactly two entries — Rastreamento, Fontes
 
 #### Scenario: Sistema groups administrative settings
 - GIVEN the user opens Configurações → Sistema

@@ -158,7 +158,6 @@ internal fun AnimeHomeHub(
     val state by screenModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.currentOrThrow
     val context = LocalContext.current
-    val tabNavigator = LocalTabNavigator.current
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(screenModel, activeSection) {
@@ -247,14 +246,19 @@ internal fun AnimeHomeHub(
         },
         onBrowseClick = { navigator.push(AnimeExtensionStoreScreen()) },
         onExtensionClick = {
-            tabNavigator.current = BrowseTab
+            scope.launch { openMainTab(navigator, HomeScreen.Tab.Browse()) }
             BrowseTab.showAnimeExtension()
         },
         onHistoryClick = {
             HistoriesTab.showAnimeSection()
             navigator.push(HistoriesTab)
         },
-        onLibraryClick = { tabNavigator.current = AnimeLibraryTab },
+        onLibraryClick = {
+            scope.launch {
+                AnimeLibraryTab.showAnimeSection()
+                openMainTab(navigator, HomeScreen.Tab.AnimeLib())
+            }
+        },
         onForYouMoreClick = { navigator.push(DiscoveryFeedScreen(DiscoveryMediaType.ANIME.key)) },
         onDiscoveryRefreshClick = { screenModel.rotateOrRefreshDiscovery() },
         onDiscoveryItemFocused = onDiscoveryItemFocused ?: { screenModel.markDiscoveryItemShown(it) },
@@ -391,7 +395,7 @@ internal fun MangaHomeHub(
         },
         onBrowseClick = { navigator.push(MangaExtensionStoreScreen()) },
         onExtensionClick = {
-            tabNavigator.current = BrowseTab
+            scope.launch { openMainTab(navigator, HomeScreen.Tab.Browse()) }
             BrowseTab.showExtension()
         },
         onHistoryClick = {
@@ -399,8 +403,7 @@ internal fun MangaHomeHub(
             navigator.push(HistoriesTab)
         },
         onLibraryClick = {
-            scope.launch { AnimeLibraryTab.showMangaSection() }
-            tabNavigator.current = AnimeLibraryTab
+            scope.launch { openMainTab(navigator, HomeScreen.Tab.Library()) }
         },
         onForYouMoreClick = { navigator.push(DiscoveryFeedScreen(DiscoveryMediaType.MANGA.key)) },
         onDiscoveryRefreshClick = { screenModel.rotateOrRefreshDiscovery() },
@@ -541,7 +544,7 @@ internal fun NovelHomeHub(
         },
         onBrowseClick = { navigator.push(NovelExtensionStoreScreen()) },
         onExtensionClick = {
-            tabNavigator.current = BrowseTab
+            scope.launch { openMainTab(navigator, HomeScreen.Tab.Browse()) }
             BrowseTab.showNovelExtension()
         },
         onHistoryClick = {
@@ -549,8 +552,7 @@ internal fun NovelHomeHub(
             navigator.push(HistoriesTab)
         },
         onLibraryClick = {
-            scope.launch { AnimeLibraryTab.showNovelSection() }
-            tabNavigator.current = AnimeLibraryTab
+            scope.launch { openMainTab(navigator, HomeScreen.Tab.NovelLib()) }
         },
         onForYouMoreClick = { navigator.push(DiscoveryFeedScreen(DiscoveryMediaType.NOVEL.key)) },
         onDiscoveryRefreshClick = { screenModel.rotateOrRefreshDiscovery() },

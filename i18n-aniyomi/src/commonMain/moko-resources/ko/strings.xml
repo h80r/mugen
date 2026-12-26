@@ -101,10 +101,6 @@
     <string name="pref_start_screen">시작화면</string>
     <string name="pref_library_manga_columns">만화 정렬</string>
     <string name="pref_library_anime_columns">애니메이션 정렬</string>
-    <string name="pref_bottom_nav_no_history">기록을 더 보기 탭으로 이동</string>
-    <string name="pref_bottom_nav_no_updates">업데이트를 더 보기 탭으로 이동</string>
-    <string name="pref_bottom_nav_no_manga">만화를 더 보기 탭으로 이동</string>
-    <string name="pref_bottom_nav_no_browse">\"추가\" 탭으로 이동</string>
     <string name="action_filter_unseen">보기 전</string>
     <string name="action_global_manga_search">전체 만화 검색</string>
     <string name="action_global_anime_search">전체 애니메이션 검색</string>
@@ -142,7 +138,6 @@
     <string name="action_order_by_episode_number">에피소드 번호 순</string>
     <string name="action_start_download_externally">외부 다운로더 사용</string>
     <string name="action_start_download_internally">내부 다운로더 사용</string>
-    <string name="pref_bottom_nav_style">하단 탐색 스타일</string>
     <string name="pref_default_home_tab_library">만화 탭을 시작화면으로 설정</string>
     <string name="default_manga_category">기본 카테고리</string>
     <string name="default_anime_category">기본 애니메이션 카테고리</string>

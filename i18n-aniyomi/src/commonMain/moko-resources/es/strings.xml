@@ -230,10 +230,6 @@
     <string name="pref_start_screen">Pantalla de inicio</string>
     <string name="pref_library_manga_columns">Manga por fila</string>
     <string name="pref_library_anime_columns">Elementos del anime por fila</string>
-    <string name="pref_bottom_nav_no_history">Mover historial a la pestaña Más</string>
-    <string name="pref_bottom_nav_no_updates">Mover las actualizaciones a la pestaña Más</string>
-    <string name="pref_bottom_nav_no_manga">Desplazar Manga a la pestaña Más</string>
-    <string name="pref_bottom_nav_no_browse">Mover la navegación a más opciones</string>
     <string name="action_filter_unseen">Sin ver</string>
     <string name="action_global_manga_search">Búsqueda global del manga</string>
     <string name="action_global_anime_search">Búsqueda global del anime</string>
@@ -271,7 +267,6 @@
     <string name="action_order_by_episode_number">Por número de episodio</string>
     <string name="action_start_download_externally">Usar descargador externo</string>
     <string name="action_start_download_internally">Usar descargador interno</string>
-    <string name="pref_bottom_nav_style">Estilo inferior de navegación</string>
     <string name="pref_default_home_tab_library">Configure la pantalla de inicio en la pestaña Manga</string>
     <string name="default_manga_category">Categoría predeterminada de manga</string>
     <string name="default_anime_category">Categoría predeterminada de anime</string>
@@ -1452,7 +1447,6 @@
     <string name="aurora_episode_progress">Episodio %s</string>
     <string name="aurora_episode_progress_format">Episodio %1$d/%2$d</string>
     <string name="aurora_for_you">Para ti</string>
-    <string name="aurora_home">Inicio</string>
     <string name="aurora_nickname_cancel">Cancelar</string>
     <string name="aurora_nickname_color">Color</string>
     <string name="aurora_nickname_custom_color">Color personalizado (HEX)</string>
@@ -2810,7 +2804,6 @@
     <string name="aurora_greeting_binge_real_marathon">¡Todo un maratón!</string>
     <string name="aurora_greeting_binge_3_hours">¡Más de 3 horas! ¡Eres una leyenda!</string>
     <string name="aurora_greeting_binge_master">¡Maestro de los maratones!</string>
-    <string name="aurora_browse">Explorar</string>
     <string name="aurora_discover_sources">Descubre fuentes de anime</string>
     <string name="aurora_discover_titles">Descubrir títulos</string>
     <string name="aurora_extensions">Extensiones</string>

@@ -152,10 +152,6 @@
     <string name="pref_start_screen">திரை தொடக்க</string>
     <string name="pref_library_manga_columns">ஒரு வரிசையில் மங்கா உருப்படிகள்</string>
     <string name="pref_library_anime_columns">ஒரு வரிசையில் அனிம் உருப்படிகள்</string>
-    <string name="pref_bottom_nav_no_history">வரலாற்றை மேலும் தாவலுக்கு நகர்த்தவும்</string>
-    <string name="pref_bottom_nav_no_updates">புதுப்பிப்புகளை மேலும் தாவலுக்கு நகர்த்தவும்</string>
-    <string name="pref_bottom_nav_no_manga">மங்காவை மேலும் தாவலுக்கு நகர்த்தவும்</string>
-    <string name="pref_bottom_nav_no_browse">மேலும் தாவலுக்கு உலாவவும்</string>
     <string name="action_filter_unseen">காணப்படாதது</string>
     <string name="action_global_manga_search">உலகளாவிய மங்கா தேடல்</string>
     <string name="action_global_anime_search">உலகளாவிய அனிம் தேடல்</string>
@@ -193,7 +189,6 @@
     <string name="action_order_by_episode_number">அத்தியாயம் எண் மூலம்</string>
     <string name="action_start_download_externally">வெளிப்புற பதிவிறக்கத்தைப் பயன்படுத்தவும்</string>
     <string name="action_start_download_internally">உள் பதிவிறக்கத்தைப் பயன்படுத்தவும்</string>
-    <string name="pref_bottom_nav_style">கீழே உள்ள வழிசெலுத்தல் நடை</string>
     <string name="pref_default_home_tab_library">தொடக்கத் திரையை மங்கா தாவலுக்கு அமைக்கவும்</string>
     <string name="default_manga_category">இயல்புநிலை மங்கா வகை</string>
     <string name="default_anime_category">இயல்புநிலை அனிம் வகை</string>

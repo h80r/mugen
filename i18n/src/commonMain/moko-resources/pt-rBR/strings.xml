@@ -1400,7 +1400,7 @@
     <string name="onboarding_sources_empty">Nenhum repositório predefinido encontrado para os modos selecionados</string>
     <string name="onboarding_sources_loading">Adicionando repositórios, aguarde...</string>
     <string name="onboarding_sources_success">Repositórios registrados com sucesso!</string>
-    <string name="onboarding_sources_tip">Dica: após a configuração, você poderá instalar extensões para os tipos de conteúdo escolhidos na seção "Explorar".</string>
+    <string name="onboarding_sources_tip">Dica: após a configuração, você poderá instalar extensões para os tipos de conteúdo escolhidos na seção "Fontes".</string>
     <string name="onboarding_sources_title">Repositórios de fontes</string>
     <string name="onboarding_storage_no_folder">Nenhuma pasta selecionada</string>
     <string name="onboarding_storage_selected_folder">Pasta selecionada: %s</string>
@@ -1573,7 +1573,7 @@
     <string name="status_unknown">Desconhecido</string>
     <string name="storage_location_unavailable">Local de armazenamento indisponível</string>
     <string name="storage_location_unavailable_message">A pasta selecionada não pode ser usada. Escolha outro local de armazenamento.</string>
-    <string name="suggestions_disabled_state">As sugestões estão desativadas.\nAtive-as em Configurações → Explorar → Sugestões.</string>
+    <string name="suggestions_disabled_state">As sugestões estão desativadas.\nAtive-as em Configurações → Fontes → Sugestões.</string>
     <string name="suggestions_empty_related_novel">Nenhum título relacionado encontrado nesta fonte</string>
     <string name="suggestions_empty_search_novel">Nenhuma correspondência de busca encontrada nesta fonte</string>
     <string name="suggestions_empty_state">Nenhuma sugestão encontrada para este título.\nTente atualizar ou verifique se o título está disponível no AniList ou no MangaUpdates.</string>

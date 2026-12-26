@@ -262,10 +262,6 @@
     <string name="pref_start_screen">Початковий екран</string>
     <string name="pref_library_manga_columns">Елементи манґи в рядку</string>
     <string name="pref_library_anime_columns">Елементи аніме на рядок</string>
-    <string name="pref_bottom_nav_no_history">Перемістити історію на вкладку Детальніше</string>
-    <string name="pref_bottom_nav_no_updates">Перемістити оновлення в вкладку Детальніше</string>
-    <string name="pref_bottom_nav_no_manga">Перемістити Манґа в вкладку Детальніше</string>
-    <string name="pref_bottom_nav_no_browse">Перемістіть Огляд на вкладку Більше</string>
     <string name="action_filter_unseen">Не переглянуто</string>
     <string name="action_global_manga_search">Глобальний пошук манґи</string>
     <string name="action_global_anime_search">Глобальний пошук аніме</string>
@@ -303,7 +299,6 @@
     <string name="action_order_by_episode_number">За номером епізоду</string>
     <string name="action_start_download_externally">Використати зовнішній завантажувач</string>
     <string name="action_start_download_internally">Використати внутрішній завантажувач</string>
-    <string name="pref_bottom_nav_style">Стиль нижньої навігації</string>
     <string name="pref_default_home_tab_library">Встановіть стартовий екран на вкладку Манґа</string>
     <string name="default_manga_category">Категорія манґи за замовчуванням</string>
     <string name="default_anime_category">Категорія аніме за замовчуванням</string>

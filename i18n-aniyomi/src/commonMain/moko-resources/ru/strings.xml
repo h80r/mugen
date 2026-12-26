@@ -933,10 +933,6 @@
     <string name="pref_start_screen">Начальный экран</string>
     <string name="pref_library_manga_columns">Элементы манги в строке</string>
     <string name="pref_library_anime_columns">Элементы аниме в строке</string>
-    <string name="pref_bottom_nav_no_history">Переместить вкладку «История» на вкладку «Больше»</string>
-    <string name="pref_bottom_nav_no_updates">Переместить вкладку «Обновления» на вкладку «Больше»</string>
-    <string name="pref_bottom_nav_no_manga">Переместить вкладку «Тайтлы» на вкладку «Больше»</string>
-    <string name="pref_bottom_nav_no_browse">Переместить вкладку «Обзор» на вкладку «Больше»</string>
     <string name="action_filter_unseen">Не просмотрено</string>
     <string name="action_filter_read">Прочитано</string>
     <string name="action_filter_seen">Просмотрено</string>
@@ -1056,7 +1052,6 @@
     <string name="pref_episode_list_density_comfortable">Обычная</string>
     <string name="pref_episode_list_density_compact">Компактная</string>
     <string name="pref_episode_list_density_dense">Плотная</string>
-    <string name="pref_bottom_nav_style">Компоновка нижней навигации</string>
     <string name="pref_category_motion">Анимация</string>
     <string name="pref_navigation_transition_mode">Режим анимации переходов</string>
     <string name="pref_navigation_transition_mode_summary">Авто использует Modern и переключается на Legacy в режиме энергосбережения</string>
@@ -1333,7 +1328,6 @@
     <!-- Aurora Theme Strings -->
     <!-- Home Screen -->
     <string name="aurora_welcome_back">Окаэри насай, Гошуджин-сама! (ну или просто с возвращением)</string>
-    <string name="aurora_home">Главная</string>
     <string name="aurora_continue_watching">Продолжить просмотр</string>
     <string name="aurora_continue_watching_header">ПРОДОЛЖИТЬ ПРОСМОТР</string>
     <string name="aurora_play">Смотреть</string>
@@ -1640,7 +1634,6 @@
     <string name="aurora_greeting_ui_haptic">Чувствуешь вибрацию? Это новые главы стучатся к тебе в библиотеку 📳</string>
     <string name="aurora_greeting_ui_welcome_master">Библиотека отсортирована, обновления проверены. Ждём ваших указаний! 👑</string>
     <!-- Browse Screen -->
-    <string name="aurora_browse">Обзор</string>
     <string name="aurora_discover_sources">Открыть источники</string>
     <string name="aurora_discover_titles">Найти тайтлы</string>
     <string name="aurora_global_search">Глобальный поиск</string>

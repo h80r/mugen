@@ -1055,10 +1055,6 @@
     <string name="pref_show_home_streak">إظهار عداد السلسلة على الصفحة الرئيسية</string>
     <string name="pref_library_manga_columns">عناصر المانغا لكل صف</string>
     <string name="pref_library_anime_columns">عناصر الأنمي لكل صف</string>
-    <string name="pref_bottom_nav_no_history">انقل \"السجل\" إلى علامة التبويب \"المزيد\"</string>
-    <string name="pref_bottom_nav_no_updates">انقل \"التحديثات\" إلى علامة التبويب \"المزيد\"</string>
-    <string name="pref_bottom_nav_no_manga">انقل \"المانغا\" إلى علامة التبويب \"المزيد\"</string>
-    <string name="pref_bottom_nav_no_browse">انتقل إلى علامة التبويب \"المزيد\"</string>
     <string name="pref_bottom_nav_appearance">مظهر التنقل السفلي</string>
     <string name="pref_bottom_nav_classic">كلاسيكي</string>
     <string name="pref_bottom_nav_aurora">أورورا</string>
@@ -1149,7 +1145,6 @@
     <string name="action_order_by_episode_number">حسب رقم الحلقة</string>
     <string name="action_start_download_externally">استخدام أداة التحميل الخارجية</string>
     <string name="action_start_download_internally">إستخدام أداة التحميل الداخلية</string>
-    <string name="pref_bottom_nav_style">نمط شريط التنقل السفلي</string>
     <string name="pref_category_motion">الحركة</string>
     <string name="pref_navigation_transition_mode">وضع انتقال التنقل</string>
     <string name="pref_navigation_transition_mode_summary">تلقائي يستخدم الحديث ويعود إلى القديم في وضع توفير البطارية</string>
@@ -1374,7 +1369,6 @@
     <string name="show_episode_previews">صور مصغرة للحلقات</string>
     <string name="show_episode_summaries">ملخصات الحلقات</string>
     <string name="aurora_welcome_back">مرحباً بعودتك</string>
-    <string name="aurora_home">الرئيسية</string>
     <string name="aurora_continue_watching">متابعة المشاهدة</string>
     <string name="aurora_continue_watching_header">متابعة المشاهدة</string>
     <string name="aurora_play">تشغيل</string>
@@ -1636,7 +1630,6 @@
     <string name="aurora_greeting_ui_dark_mode">الوضع الداكن: صديق الشباب وراعي الليالي الطويلة 🌙</string>
     <string name="aurora_greeting_ui_haptic">تشعر بذلك الاهتزاز؟ فصول جديدة تطرق مكتبتك 📳</string>
     <string name="aurora_greeting_ui_welcome_master">المكتبة مرتبة، التحديثات مفحوصة. في انتظار أوامرك! 📋</string>
-    <string name="aurora_browse">تصفح</string>
     <string name="aurora_discover_sources">اكتشف مصادر الأنمي</string>
     <string name="aurora_discover_titles">اكتشف العناوين</string>
     <string name="aurora_global_search">بحث عام</string>

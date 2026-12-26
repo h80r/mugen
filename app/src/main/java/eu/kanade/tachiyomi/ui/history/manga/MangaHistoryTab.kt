@@ -40,7 +40,6 @@ val resumeLastChapterReadEvent = Channel<Unit>()
 @Composable
 fun Screen.mangaHistoryTab(
     context: Context,
-    fromMore: Boolean,
 ): TabContent {
     val snackbarHostState = SnackbarHostState()
 

@@ -262,10 +262,6 @@
     <string name="pref_start_screen">Schermata di avvio</string>
     <string name="pref_library_manga_columns">Manga per riga</string>
     <string name="pref_library_anime_columns">Anime per riga</string>
-    <string name="pref_bottom_nav_no_history">Sposta Cronologia nella scheda Altro</string>
-    <string name="pref_bottom_nav_no_updates">Sposta Aggiornamenti nella scheda Altro</string>
-    <string name="pref_bottom_nav_no_manga">Sposta Manga nella scheda Altro</string>
-    <string name="pref_bottom_nav_no_browse">Sposta Sfoglia nella tab Altro</string>
     <string name="action_filter_unseen">Non visti</string>
     <string name="action_global_manga_search">Ricerca Manga Globale</string>
     <string name="action_global_anime_search">Ricerca Anime Globale</string>
@@ -303,7 +299,6 @@
     <string name="action_order_by_episode_number">Numero dell\'episodio</string>
     <string name="action_start_download_externally">Usa un downloader esterno</string>
     <string name="action_start_download_internally">Usa un downloader interno</string>
-    <string name="pref_bottom_nav_style">Stile barra di navigazione</string>
     <string name="pref_default_home_tab_library">Imposta la schermata iniziale su Manga</string>
     <string name="default_manga_category">Categoria manga predefinita</string>
     <string name="default_anime_category">Categoria anime predefinita</string>

@@ -253,10 +253,6 @@
     <string name="pref_start_screen">Start Screen</string>
     <string name="pref_library_manga_columns">Manga perbaris</string>
     <string name="pref_library_anime_columns">Anime perbaris</string>
-    <string name="pref_bottom_nav_no_history">Pindahkan Riwayat ke tab Lainnya</string>
-    <string name="pref_bottom_nav_no_updates">Pindahkan Update ke tab Lainnya</string>
-    <string name="pref_bottom_nav_no_manga">Pindahkan Manga ke tab Lainnya</string>
-    <string name="pref_bottom_nav_no_browse">Pindahkan Telusuri ke tab Lainnya</string>
     <string name="action_filter_unseen">Belum dilihat</string>
     <string name="action_global_manga_search">Pencarian Manga Global</string>
     <string name="action_global_anime_search">Pencarian Anime Global</string>
@@ -294,7 +290,6 @@
     <string name="action_order_by_episode_number">Dengan jumlah episode</string>
     <string name="action_start_download_externally">Gunakan pengunduhan eksternal</string>
     <string name="action_start_download_internally">Gunakan pengunduhan internal</string>
-    <string name="pref_bottom_nav_style">Gaya tombol navigasi</string>
     <string name="pref_default_home_tab_library">Atur layar awal ke Tab Manga</string>
     <string name="default_manga_category">Kategori bawaan</string>
     <string name="default_anime_category">Kategori anime standar default</string>

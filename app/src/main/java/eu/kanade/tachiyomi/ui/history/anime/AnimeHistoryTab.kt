@@ -42,7 +42,6 @@ val resumeLastEpisodeSeenEvent = Channel<Unit>()
 @Composable
 fun Screen.animeHistoryTab(
     context: Context,
-    fromMore: Boolean,
 ): TabContent {
     val snackbarHostState = SnackbarHostState()
 

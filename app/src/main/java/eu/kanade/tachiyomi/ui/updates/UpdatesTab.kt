@@ -25,6 +25,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sync
@@ -59,7 +60,6 @@ import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import dev.h80r.mugen.R
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.components.AuroraTabRow
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.components.TabbedScreenAurora
@@ -71,6 +71,7 @@ import eu.kanade.presentation.updates.anime.AnimeUpdatesAuroraContent
 import eu.kanade.presentation.updates.manga.MangaUpdatesAuroraContent
 import eu.kanade.presentation.updates.novel.NovelUpdatesAuroraContent
 import eu.kanade.presentation.util.Tab
+import eu.kanade.presentation.util.rememberTabNavigateUp
 import eu.kanade.tachiyomi.data.library.LibraryUpdateCoordinator
 import eu.kanade.tachiyomi.data.library.novel.NovelLibraryUpdateJob
 import eu.kanade.tachiyomi.ui.download.DownloadsTab
@@ -105,14 +106,8 @@ data object UpdatesTab : Tab {
         get() {
             val isSelected = LocalTabNavigator.current.current.key == key
             val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_updates_enter)
-            val index: UShort = when (currentNavigationStyle()) {
-                NavStyle.MOVE_UPDATES_TO_MORE -> 5u
-                NavStyle.MOVE_HISTORY_TO_MORE -> 2u
-                NavStyle.MOVE_BROWSE_TO_MORE -> 2u
-                NavStyle.MOVE_MANGA_TO_MORE -> 1u
-            }
             return TabOptions(
-                index = index,
+                index = 3u,
                 title = stringResource(MR.strings.label_recent_updates),
                 icon = rememberAnimatedVectorPainter(image, isSelected),
             )
@@ -128,7 +123,6 @@ data object UpdatesTab : Tab {
         val showAnimeSection by uiPreferences.showAnimeSection().collectAsStateWithLifecycle()
         val showMangaSection by uiPreferences.showMangaSection().collectAsStateWithLifecycle()
         val showNovelSection by uiPreferences.showNovelSection().collectAsStateWithLifecycle()
-        val fromMore = currentNavigationStyle() == NavStyle.MOVE_UPDATES_TO_MORE
         val libraryPreferences = remember { Injekt.get<LibraryPreferences>() }
 
         LaunchedEffect(Unit) {
@@ -136,6 +130,7 @@ data object UpdatesTab : Tab {
         }
 
         val navigator = LocalNavigator.currentOrThrow
+        val navigateUp = rememberTabNavigateUp(navigator)
         val internalErrorMessage = stringResource(MR.strings.internal_error)
         val updatingAnimeMessage = stringResource(AYMR.strings.aurora_updating_anime)
         val updatingMangaMessage = stringResource(AYMR.strings.aurora_updating_manga)
@@ -411,6 +406,7 @@ data object UpdatesTab : Tab {
                     onRefreshCurrent = { scope.launch { refreshCurrentTab() } },
                     onRefreshAll = { scope.launch { refreshAllTabs() } },
                     onOpenUpcoming = onOpenUpcoming,
+                    navigateUp = navigateUp,
                     onOpenPacingSettings = {
                         navigator.push(LibraryUpdatePacingScreen)
                     },
@@ -472,6 +468,7 @@ private fun AuroraUpdatesPinnedHeader(
     onRefreshCurrent: () -> Unit,
     onRefreshAll: () -> Unit,
     onOpenUpcoming: (() -> Unit)?,
+    navigateUp: (() -> Unit)?,
     onOpenPacingSettings: () -> Unit,
 ) {
     val colors = AuroraTheme.colors
@@ -498,6 +495,14 @@ private fun AuroraUpdatesPinnedHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (navigateUp != null) {
+                eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
+                    onClick = navigateUp,
+                    icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = stringResource(MR.strings.action_bar_up_description),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+            }
             Column(
                 modifier = Modifier.weight(1f),
             ) {

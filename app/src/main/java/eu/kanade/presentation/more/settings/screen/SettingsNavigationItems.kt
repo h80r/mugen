@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FormatQuote
@@ -174,7 +175,7 @@ internal fun connectionsSettingsNavigationItems(): List<SettingsNavigationItem> 
         key = "browse",
         titleRes = AYMR.strings.label_sources_browse,
         subtitleRes = MR.strings.pref_browse_summary,
-        icon = Icons.Outlined.Explore,
+        icon = Icons.Outlined.Dns,
         screen = SettingsBrowseScreen,
     ),
 )

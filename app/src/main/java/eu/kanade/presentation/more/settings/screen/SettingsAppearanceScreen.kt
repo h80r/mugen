@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.tutorial.TutorialPreferences
 import eu.kanade.domain.tutorial.model.TutorialMode
 import eu.kanade.domain.ui.UiPreferences
@@ -35,7 +36,6 @@ import eu.kanade.domain.ui.model.EInkProfile
 import eu.kanade.domain.ui.model.EpisodeListDensity
 import eu.kanade.domain.ui.model.HomeHeroCtaMode
 import eu.kanade.domain.ui.model.HomeHubRecentCardMode
-import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.NavTransitionMode
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
@@ -72,6 +72,7 @@ import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.LocalDate
+import tachiyomi.core.common.preference.Preference as PreferenceData
 
 object SettingsAppearanceScreen : SearchableSettings {
 
@@ -299,6 +300,16 @@ object SettingsAppearanceScreen : SearchableSettings {
     }
 
     @Composable
+    private fun navBarTabSwitch(
+        preference: PreferenceData<Boolean>,
+        tabTitleRes: StringResource,
+    ) = Preference.PreferenceItem.SwitchPreference(
+        preference = preference,
+        title = stringResource(AYMR.strings.pref_nav_bar_show_tab, stringResource(tabTitleRes)),
+        subtitle = stringResource(AYMR.strings.pref_nav_bar_show_tab_summary),
+    )
+
+    @Composable
     private fun getNavigationGroup(
         uiPreferences: UiPreferences,
     ): Preference.PreferenceGroup {
@@ -313,14 +324,10 @@ object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(AYMR.strings.pref_bottom_nav_appearance),
                     onValueChanged = { true },
                 ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = uiPreferences.navStyle(),
-                    entries = NavStyle.entries
-                        .associateWith { stringResource(it.titleRes) }
-                        .toImmutableMap(),
-                    title = stringResource(AYMR.strings.pref_bottom_nav_style),
-                    onValueChanged = { true },
-                ),
+                navBarTabSwitch(uiPreferences.navBarShowExplore(), AYMR.strings.tab_explore),
+                navBarTabSwitch(uiPreferences.navBarShowHistory(), MR.strings.history),
+                navBarTabSwitch(uiPreferences.navBarShowUpdates(), MR.strings.label_recent_updates),
+                navBarTabSwitch(uiPreferences.navBarShowSources(), MR.strings.label_sources),
                 Preference.PreferenceItem.ListPreference(
                     preference = uiPreferences.navigationTransitionMode(),
                     entries = mapOf(

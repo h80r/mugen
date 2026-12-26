@@ -253,10 +253,6 @@
     <string name="pref_start_screen">启动界面</string>
     <string name="pref_library_manga_columns">每行漫画数目</string>
     <string name="pref_library_anime_columns">每行动画数目</string>
-    <string name="pref_bottom_nav_no_history">将历史记录移至更多选项</string>
-    <string name="pref_bottom_nav_no_updates">将更新移至更多选项</string>
-    <string name="pref_bottom_nav_no_manga">将漫画移至更多选项</string>
-    <string name="pref_bottom_nav_no_browse">将浏览移至更多选项</string>
     <string name="action_filter_unseen">未看</string>
     <string name="action_global_manga_search">全局漫画搜索</string>
     <string name="action_global_anime_search">全局动画搜索</string>
@@ -294,7 +290,6 @@
     <string name="action_order_by_episode_number">根据剧集序号</string>
     <string name="action_start_download_externally">使用外置下载器</string>
     <string name="action_start_download_internally">使用内置下载器</string>
-    <string name="pref_bottom_nav_style">底部导航栏设置</string>
     <string name="pref_default_home_tab_library">将启动界面设置到漫画栏</string>
     <string name="default_manga_category">默认漫画分类</string>
     <string name="default_anime_category">默认动画分类</string>

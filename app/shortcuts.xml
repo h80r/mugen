@@ -1,11 +1,11 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/sc_home_48dp"
+        android:icon="@drawable/sc_explore_48dp"
         android:shortcutDisabledMessage="@string/app_not_available"
         android:shortcutId="show_home"
-        android:shortcutLongLabel="@string/aurora_home"
-        android:shortcutShortLabel="@string/aurora_home">
+        android:shortcutLongLabel="@string/tab_explore"
+        android:shortcutShortLabel="@string/tab_explore">
         <intent
             android:action="eu.kanade.tachiyomi.SHOW_HOME"
             android:targetClass="eu.kanade.tachiyomi.ui.main.MainActivity"
@@ -37,11 +37,11 @@
     </shortcut>
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/sc_explore_48dp"
+        android:icon="@drawable/sc_sources_48dp"
         android:shortcutDisabledMessage="@string/app_not_available"
         android:shortcutId="show_browse"
-        android:shortcutLongLabel="@string/aurora_browse"
-        android:shortcutShortLabel="@string/aurora_browse">
+        android:shortcutLongLabel="@string/label_sources"
+        android:shortcutShortLabel="@string/label_sources">
         <intent
             android:action="eu.kanade.tachiyomi.SHOW_CATALOGUES"
             android:targetClass="eu.kanade.tachiyomi.ui.main.MainActivity"

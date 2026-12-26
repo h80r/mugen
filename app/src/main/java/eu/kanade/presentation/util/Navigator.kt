@@ -16,6 +16,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,7 +32,8 @@ import cafe.adriel.voyager.core.stack.StackEvent
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.transitions.ScreenTransitionContent
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.domain.ui.model.NavStyle
+import eu.kanade.domain.ui.model.NavBarLayout
+import eu.kanade.domain.ui.model.resolveNavBarLayout
 import eu.kanade.presentation.reader.novel.NovelReaderSystemUiSession
 import eu.kanade.presentation.theme.LocalIsEInkMode
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
@@ -67,9 +70,38 @@ private val MODERN_SLIDE_DISTANCE = 30.dp
 
 interface Tab : cafe.adriel.voyager.navigator.tab.Tab {
     suspend fun onReselect(navigator: Navigator) {}
+}
 
-    @Composable
-    fun currentNavigationStyle(): NavStyle = uiPreferences.navStyle().collectAsState().value
+/**
+ * Back action for a main tab opened from the «More» screen, or null when it is shown by the
+ * navigation bar host. Decided once, so pushing a screen on top does not flash a back button.
+ */
+@Composable
+fun rememberTabNavigateUp(navigator: Navigator): (() -> Unit)? {
+    return remember(navigator) {
+        if (navigator.canPop) {
+            { navigator.pop() }
+        } else {
+            null
+        }
+    }
+}
+
+/** Current split of the main tabs between the navigation bar and the «More» screen. */
+@Composable
+fun rememberNavBarLayout(): NavBarLayout {
+    val showExplore by uiPreferences.navBarShowExplore().collectAsState()
+    val showHistory by uiPreferences.navBarShowHistory().collectAsState()
+    val showUpdates by uiPreferences.navBarShowUpdates().collectAsState()
+    val showSources by uiPreferences.navBarShowSources().collectAsState()
+    return remember(showExplore, showHistory, showUpdates, showSources) {
+        resolveNavBarLayout(
+            showExplore = showExplore,
+            showHistory = showHistory,
+            showUpdates = showUpdates,
+            showSources = showSources,
+        )
+    }
 }
 
 abstract class Screen : Screen {

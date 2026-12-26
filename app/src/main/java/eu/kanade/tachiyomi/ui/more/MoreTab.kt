@@ -20,10 +20,13 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.more.MoreScreenAurora
 import eu.kanade.presentation.more.settings.screen.HelpScreen
 import eu.kanade.presentation.util.Tab
+import eu.kanade.presentation.util.rememberNavBarLayout
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.download.DownloadsTab
+import eu.kanade.tachiyomi.ui.home.HomeHubScreen
+import eu.kanade.tachiyomi.ui.home.HomeHubTab
 import eu.kanade.tachiyomi.ui.library.novel.quotes.NovelQuotesLibraryScreen
 import eu.kanade.tachiyomi.ui.libraryUpdateError.LibraryUpdateErrorScreen
 import eu.kanade.tachiyomi.ui.more.DebugAppUpdatePreviewScreen
@@ -68,14 +71,14 @@ data object MoreTab : Tab {
         val screenModel = rememberScreenModel { MoreScreenModel() }
         val downloadQueueState by screenModel.downloadQueueState.collectAsStateWithLifecycle(DownloadQueueState.Stopped)
 
-        val navStyle = currentNavigationStyle()
+        val navBarLayout = rememberNavBarLayout()
 
         val downloadedOnly by screenModel.downloadedOnlyFlow.collectAsStateWithLifecycle()
         val incognitoMode by screenModel.incognitoModeFlow.collectAsStateWithLifecycle()
 
         MoreScreenAurora(
-            navStyle = navStyle,
-            onClickAlt = { navigator.push(navStyle.moreTab) },
+            moreTabs = navBarLayout.moreTabs,
+            onTabClick = { tab -> navigator.push(if (tab == HomeHubTab) HomeHubScreen else tab) },
             downloadQueueStateProvider = { downloadQueueState },
             downloadedOnly = downloadedOnly,
             onDownloadedOnlyChange = { screenModel.toggleDownloadedOnly() },

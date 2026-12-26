@@ -23,9 +23,9 @@ import cafe.adriel.voyager.navigator.tab.TabOptions
 import dev.h80r.mugen.R
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.UserProfilePreferences
-import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.components.TabbedScreenAurora
 import eu.kanade.presentation.util.Tab
+import eu.kanade.presentation.util.rememberTabNavigateUp
 import eu.kanade.tachiyomi.ui.history.anime.AnimeHistoryScreenModel
 import eu.kanade.tachiyomi.ui.history.anime.animeHistoryTab
 import eu.kanade.tachiyomi.ui.history.manga.MangaHistoryScreenModel
@@ -71,13 +71,8 @@ data object HistoriesTab : Tab {
         get() {
             val isSelected = LocalTabNavigator.current.current.key == key
             val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_history_enter)
-            val index: UShort = when (currentNavigationStyle()) {
-                NavStyle.MOVE_HISTORY_TO_MORE -> 5u
-                NavStyle.MOVE_BROWSE_TO_MORE -> 3u
-                else -> 2u
-            }
             return TabOptions(
-                index = index,
+                index = 2u,
                 title = stringResource(MR.strings.history),
                 icon = rememberAnimatedVectorPainter(image, isSelected),
             )
@@ -91,13 +86,7 @@ data object HistoriesTab : Tab {
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
-        val canNavigateUp = remember(navigator) { navigator.canPop }
-        val navigateUp: (() -> Unit)? = if (canNavigateUp) {
-            { navigator.pop() }
-        } else {
-            null
-        }
-        val fromMore = currentNavigationStyle() == NavStyle.MOVE_HISTORY_TO_MORE
+        val navigateUp = rememberTabNavigateUp(navigator)
         val uiPreferences = Injekt.get<UiPreferences>()
 
         val showAnimeSection by uiPreferences.showAnimeSection().collectAsStateWithLifecycle()
@@ -118,9 +107,9 @@ data object HistoriesTab : Tab {
         val tabs = sectionTabs
             .map { tab ->
                 val content = when (tab) {
-                    HistoryContentTab.ANIME -> animeHistoryTab(context, fromMore)
-                    HistoryContentTab.MANGA -> mangaHistoryTab(context, fromMore)
-                    HistoryContentTab.NOVEL -> novelHistoryTab(context, fromMore)
+                    HistoryContentTab.ANIME -> animeHistoryTab(context)
+                    HistoryContentTab.MANGA -> mangaHistoryTab(context)
+                    HistoryContentTab.NOVEL -> novelHistoryTab(context)
                 }
                 content.copy(navigateUp = navigateUp)
             }

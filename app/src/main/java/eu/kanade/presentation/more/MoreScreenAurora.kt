@@ -23,7 +23,11 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -41,11 +45,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.h80r.mugen.BuildConfig
+import dev.h80r.mugen.R
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.components.AuroraBackground
 import eu.kanade.presentation.components.LocalHostScaffoldContentPadding
 import eu.kanade.presentation.more.resolveAuroraMoreSwitchColors
@@ -53,7 +58,12 @@ import eu.kanade.presentation.more.settings.AuroraTopBarTitleText
 import eu.kanade.presentation.more.settings.auroraCardStyle
 import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.theme.LocalIsDefaultAppUiFont
+import eu.kanade.presentation.util.Tab
+import eu.kanade.tachiyomi.ui.browse.BrowseTab
+import eu.kanade.tachiyomi.ui.history.HistoriesTab
+import eu.kanade.tachiyomi.ui.home.HomeHubTab
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
+import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -64,8 +74,8 @@ import uy.kohesive.injekt.api.get
 
 @Composable
 fun MoreScreenAurora(
-    navStyle: NavStyle,
-    onClickAlt: () -> Unit,
+    moreTabs: List<Tab>,
+    onTabClick: (Tab) -> Unit,
     downloadQueueStateProvider: () -> DownloadQueueState,
     downloadedOnly: Boolean,
     onDownloadedOnlyChange: (Boolean) -> Unit,
@@ -113,12 +123,14 @@ fun MoreScreenAurora(
             }
 
             item {
-                AuroraSettingItem(
-                    title = navStyle.moreTab.options.title,
-                    icon = navStyle.moreIcon,
-                    onClick = onClickAlt,
-                    darkRimLightEnabled = darkRimLightEnabled,
-                )
+                moreTabs.forEach { tab ->
+                    AuroraSettingItem(
+                        title = tab.options.title,
+                        icon = tab.moreMenuIcon(),
+                        onClick = { onTabClick(tab) },
+                        darkRimLightEnabled = darkRimLightEnabled,
+                    )
+                }
 
                 AuroraSettingItem(
                     title = stringResource(AYMR.strings.aurora_settings),
@@ -222,6 +234,15 @@ fun MoreScreenAurora(
             }
         }
     }
+}
+
+@Composable
+private fun Tab.moreMenuIcon(): ImageVector = when (this) {
+    HomeHubTab -> Icons.Outlined.Explore
+    HistoriesTab -> Icons.Outlined.History
+    UpdatesTab -> ImageVector.vectorResource(id = R.drawable.ic_updates_outline_24dp)
+    BrowseTab -> Icons.Outlined.Dns
+    else -> Icons.Outlined.CollectionsBookmark
 }
 
 @Composable

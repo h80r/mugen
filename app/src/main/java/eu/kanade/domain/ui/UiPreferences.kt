@@ -5,7 +5,7 @@ import eu.kanade.domain.ui.model.BottomNavAppearance
 import eu.kanade.domain.ui.model.EInkProfile
 import eu.kanade.domain.ui.model.EInkThemeMode
 import eu.kanade.domain.ui.model.EpisodeListDensity
-import eu.kanade.domain.ui.model.NavStyle
+import eu.kanade.domain.ui.model.LibraryStartMediaType
 import eu.kanade.domain.ui.model.NavTransitionMode
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
@@ -38,7 +38,9 @@ class UiPreferences(
 
     fun tabletUiMode() = preferenceStore.getEnum("tablet_ui_mode", TabletUiMode.AUTOMATIC)
 
-    fun startScreen() = preferenceStore.getEnum("start_screen", StartScreen.HOME)
+    fun startScreen() = preferenceStore.getEnum("start_screen", StartScreen.TITLES)
+
+    fun libraryStartMediaType() = preferenceStore.getEnum("library_start_media_type", LibraryStartMediaType.MANGA)
 
     fun showAnimeSection() = preferenceStore.getBoolean("aurora_show_anime_section", true)
     fun showMangaSection() = preferenceStore.getBoolean("aurora_show_manga_section", true)
@@ -81,7 +83,11 @@ class UiPreferences(
 
     fun episodeListDensity() = preferenceStore.getEnum("episode_list_density", EpisodeListDensity.Comfortable)
 
-    fun navStyle() = preferenceStore.getEnum("bottom_rail_nav_style", NavStyle.MOVE_HISTORY_TO_MORE)
+    // Optional tabs of the main navigation bar; the ones switched off are listed in «More».
+    fun navBarShowExplore() = preferenceStore.getBoolean("nav_bar_show_explore", true)
+    fun navBarShowHistory() = preferenceStore.getBoolean("nav_bar_show_history", false)
+    fun navBarShowUpdates() = preferenceStore.getBoolean("nav_bar_show_updates", false)
+    fun navBarShowSources() = preferenceStore.getBoolean("nav_bar_show_sources", true)
 
     /** Order of the Aurora «More» screen entries; empty means the default order. */
     fun moreMenuOrder() = preferenceStore.getString("aurora_more_menu_order", "")

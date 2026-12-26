@@ -75,6 +75,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -122,10 +123,13 @@ import dev.h80r.mugen.R
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.UserProfilePreferences
 import eu.kanade.domain.ui.model.EInkProfile
+import eu.kanade.domain.ui.model.LibraryStartMediaType
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.components.AURORA_TAB_LEADING_STIFFNESS
+import eu.kanade.presentation.components.AuroraBackground
 import eu.kanade.presentation.components.AuroraTabRow
+import eu.kanade.presentation.components.LocalHostScaffoldContentPadding
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.components.TabbedScreenAurora
 import eu.kanade.presentation.components.auroraMenuRimLightBrush
@@ -171,6 +175,8 @@ import eu.kanade.tachiyomi.ui.entries.novel.NovelBatchDownloadDialog
 import eu.kanade.tachiyomi.ui.entries.novel.NovelDownloadChapterPickerDialog
 import eu.kanade.tachiyomi.ui.entries.novel.NovelScreen
 import eu.kanade.tachiyomi.ui.entries.novel.NovelTranslatedDownloadDialog
+import eu.kanade.tachiyomi.ui.history.HistoryContentTab
+import eu.kanade.tachiyomi.ui.history.resolveLatestHistoryContentTab
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.LibraryImmersiveChromeState
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
@@ -191,14 +197,17 @@ import eu.kanade.tachiyomi.ui.series.manga.MangaSeriesScreen
 import eu.kanade.tachiyomi.ui.series.novel.NovelSeriesScreen
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import logcat.LogPriority
 import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
@@ -239,8 +248,50 @@ data object AnimeLibraryTab : Tab {
 
     private var lastAuroraSection: Section = Section.Anime
 
-    /** One-shot restore of the persisted section on the first composition after process death. */
+    /** Whether [lastAuroraSection] already belongs to this session; see [onAppLaunch]. */
     private var lastAuroraSectionRestored = false
+
+    /** Makes the library open on the media type chosen in settings again. */
+    fun onAppLaunch() {
+        lastAuroraSectionRestored = false
+    }
+
+    /** Null while the history is being read, which only [LibraryStartMediaType.LAST_SEEN] needs. */
+    @Composable
+    private fun rememberSessionSection(): Section? {
+        val uiPreferences = remember { Injekt.get<UiPreferences>() }
+        val mediaType = remember { uiPreferences.libraryStartMediaType().get() }
+        fun startSection(lastSeen: HistoryContentTab?) = resolveLibraryStartSection(
+            mediaType = mediaType,
+            lastSeen = lastSeen,
+            availableSections = listOfNotNull(
+                Section.Anime.takeIf { uiPreferences.showAnimeSection().get() },
+                Section.Manga.takeIf { uiPreferences.showMangaSection().get() },
+                Section.Novel.takeIf { uiPreferences.showNovelSection().get() },
+            ),
+        )
+
+        val immediate = remember {
+            when {
+                lastAuroraSectionRestored -> lastAuroraSection
+                mediaType != LibraryStartMediaType.LAST_SEEN -> startSection(lastSeen = null)
+                else -> null
+            }
+        }
+        val section by produceState(immediate) {
+            if (value != null) return@produceState
+            val lastSeen = try {
+                withContext(Dispatchers.IO) { resolveLatestHistoryContentTab() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "Failed to read the last seen media type" }
+                null
+            }
+            value = startSection(lastSeen)
+        }
+        return section
+    }
 
     private val userProfilePreferences: UserProfilePreferences by injectLazy()
 
@@ -299,9 +350,19 @@ data object AnimeLibraryTab : Tab {
     private val continueActionGuard = ContinueActionGuard()
     private val novelPickerDialogState = NovelPickerDialogState()
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
+        val sessionSection = rememberSessionSection()
+        if (sessionSection != null) {
+            LibraryContent(sessionSection)
+        } else {
+            AuroraBackground {}
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun LibraryContent(sessionSection: Section) {
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -360,21 +421,9 @@ data object AnimeLibraryTab : Tab {
             Section.Novel.takeIf { showNovelSection },
         )
         val auroraPageCount = availableSections.size.coerceAtLeast(1)
-        // Restore the section the user actually worked in (survives process death); fall back
-        // to the first enabled one when the stored value is missing or now hidden.
-        // C9: resolve the restored section WITHOUT writing the tab-level globals during
-        // composition - a discarded speculative composition used to consume the one-shot
-        // restore flag; the globals are updated in the effect below instead.
-        val restoredSection = remember {
-            if (!lastAuroraSectionRestored) {
-                val stored = userProfilePreferences.libraryLastSection().get()
-                Section.entries.firstOrNull { it.name.equals(stored, ignoreCase = true) }
-                    ?: lastAuroraSection
-            } else {
-                lastAuroraSection
-            }
-        }
-        val initialSection = restoredSection.takeIf { it in availableSections }
+        // C9: the tab-level globals are updated in the effect below, never during composition - a
+        // discarded speculative composition must not consume the one-shot start section.
+        val initialSection = sessionSection.takeIf { it in availableSections }
             ?: resolveFallbackAuroraLibrarySection(availableSections)
         LaunchedEffect(Unit) {
             lastAuroraSection = initialSection
@@ -1609,12 +1658,15 @@ data object AnimeLibraryTab : Tab {
             },
             snackbarHost = {
                 // The Aurora bottom nav is a floating glass pill drawn over tab
-                // content; lift snackbars above it or they render underneath.
+                // content; lift snackbars above it or they render underneath. The host padding
+                // is zero while the navigation is a side rail or the bar is hidden.
                 SnackbarHost(
                     hostState = snackbarHostState,
                     modifier = Modifier
                         .navigationBarsPadding()
-                        .padding(bottom = 80.dp),
+                        .padding(
+                            bottom = LocalHostScaffoldContentPadding.current?.calculateBottomPadding() ?: 0.dp,
+                        ),
                 )
             },
         ) { contentPadding ->
@@ -2213,6 +2265,7 @@ data object AnimeLibraryTab : Tab {
         routeIntent.value = LibraryRouteIntent(section = section)
     }
 
+    suspend fun showAnimeSection() = requestSection(Section.Anime)
     suspend fun showNovelSection() = requestSection(Section.Novel)
     suspend fun showMangaSection() = requestSection(Section.Manga)
 

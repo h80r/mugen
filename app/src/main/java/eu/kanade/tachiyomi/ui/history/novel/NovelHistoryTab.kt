@@ -30,7 +30,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 @Composable
 fun Screen.novelHistoryTab(
     context: Context,
-    fromMore: Boolean,
 ): TabContent {
     val snackbarHostState = SnackbarHostState()
     val navigator = LocalNavigator.currentOrThrow

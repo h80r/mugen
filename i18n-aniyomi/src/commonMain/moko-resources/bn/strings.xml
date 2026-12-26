@@ -20,9 +20,6 @@
     <string name="label_watched_episodes">দেখেছে</string>
     <string name="pref_library_manga_columns">সারি প্রতি Manga আইটেম</string>
     <string name="pref_library_anime_columns">প্রতি সারি এনিমে আইটেম</string>
-    <string name="pref_bottom_nav_no_history">আরও ট্যাবে ইতিহাস সরান</string>
-    <string name="pref_bottom_nav_no_updates">আরও ট্যাবে আপডেটগুলি সরান</string>
-    <string name="pref_bottom_nav_no_manga">মাঙ্গাকে আরও ট্যাবে সরান</string>
     <string name="action_filter_unseen">অদেখা</string>
     <string name="action_global_manga_search">গ্লোবাল মাঙ্গা অনুসন্ধান</string>
     <string name="action_global_anime_search">গ্লোবাল অ্যানিমে অনুসন্ধান</string>

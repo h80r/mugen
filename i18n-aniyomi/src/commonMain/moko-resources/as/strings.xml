@@ -253,10 +253,6 @@
     <string name="pref_start_screen">আৰম্ভণি পৰ্দা</string>
     <string name="pref_library_manga_columns">প্ৰতি শাৰীত মাঙ্গাৰ বস্তু</string>
     <string name="pref_library_anime_columns">প্ৰতি শাৰীত এনিমেৰ বস্তু</string>
-    <string name="pref_bottom_nav_no_history">ইতিহাসক অধিক টেবলৈ স্থানান্তৰ কৰক</string>
-    <string name="pref_bottom_nav_no_updates">আপডেটক অধিক টেবলৈ স্থানান্তৰ কৰক</string>
-    <string name="pref_bottom_nav_no_manga">মাঙ্গাক অধিক টেবলৈ স্থানান্তৰ কৰক</string>
-    <string name="pref_bottom_nav_no_browse">ব্ৰাউজক অধিক টেবলৈ স্থানান্তৰ কৰক</string>
     <string name="action_filter_unseen">নদেখা</string>
     <string name="action_global_manga_search">বিশ্বজনীন মাঙ্গা অনুসন্ধান</string>
     <string name="action_global_anime_search">বিশ্বজনীন এনিমে অনুসন্ধান</string>
@@ -294,7 +290,6 @@
     <string name="action_order_by_episode_number">পৰ্বৰ সংখ্যা অনুসৰি</string>
     <string name="action_start_download_externally">বাহ্যিক ডাউনলোডাৰ ব্যৱহাৰ কৰক</string>
     <string name="action_start_download_internally">অভ্যন্তৰীণ ডাউনলোডাৰ ব্যৱহাৰ কৰক</string>
-    <string name="pref_bottom_nav_style">তলৰ নেভিগেশ্যন শৈলী</string>
     <string name="pref_default_home_tab_library">আৰম্ভণি পৰ্দা মাঙ্গা টেবত স্থাপন কৰক</string>
     <string name="default_manga_category">ডিফল্ট মাঙ্গা শ্ৰেণী</string>
     <string name="default_anime_category">ডিফল্ট এনিমে শ্ৰেণী</string>

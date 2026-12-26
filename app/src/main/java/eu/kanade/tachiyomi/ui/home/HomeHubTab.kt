@@ -47,6 +47,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,8 +83,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.model.rememberScreenModel
+import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
+import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
+import cafe.adriel.voyager.navigator.tab.TabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -105,7 +109,10 @@ import eu.kanade.presentation.entries.components.aurora.AuroraHeroCtaMode
 import eu.kanade.presentation.theme.AuroraColors
 import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.theme.aurora.adaptive.AuroraDeviceClass
+import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.Tab
+import eu.kanade.presentation.util.rememberTabNavigateUp
+import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.ui.home.components.AnimatedNicknameOverlay
 import eu.kanade.tachiyomi.ui.home.components.NicknameBadgeDecorator
 import eu.kanade.tachiyomi.ui.home.components.isTreasury
@@ -773,6 +780,22 @@ internal data class HomeHubDiscoveryItem(
 internal fun HomeHubDiscoveryItem.showsDirectOpenBadge(): Boolean =
     sourceId != null && !sourceUrl.isNullOrBlank()
 
+/**
+ * [HomeHubTab] opened from the «More» screen. The hub reads the tab navigator, which only exists
+ * inside [HomeScreen], so this screen brings its own while keeping the app navigator in place.
+ */
+object HomeHubScreen : Screen() {
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        TabNavigator(tab = HomeHubTab, key = "HomeHubScreen") {
+            CompositionLocalProvider(LocalNavigator provides navigator) {
+                HomeHubTab.Content()
+            }
+        }
+    }
+}
+
 object HomeHubTab : Tab {
 
     private val uiPreferences: UiPreferences by injectLazy()
@@ -785,9 +808,9 @@ object HomeHubTab : Tab {
     override val options: TabOptions
         @Composable
         get() {
-            val title = stringResource(AYMR.strings.aurora_home)
+            val title = stringResource(AYMR.strings.tab_explore)
             val isSelected = LocalTabNavigator.current.current is HomeHubTab
-            val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_home_enter)
+            val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_explore_enter)
             return TabOptions(
                 index = 0u,
                 title = title,
@@ -796,12 +819,13 @@ object HomeHubTab : Tab {
         }
 
     override suspend fun onReselect(navigator: Navigator) {
-        navigator.push(uiPreferences.navStyle().get().moreTab)
+        navigator.push(HistoriesTab)
     }
 
     @Composable
     override fun Content() {
         var hasReportedDrawn by remember { mutableStateOf(false) }
+        val navigateUp = rememberTabNavigateUp(LocalNavigator.currentOrThrow)
 
         val showAnimeSection by uiPreferences.showAnimeSection().collectAsStateWithLifecycle()
         val showMangaSection by uiPreferences.showMangaSection().collectAsStateWithLifecycle()
@@ -1429,6 +1453,7 @@ object HomeHubTab : Tab {
                     beyondViewportPageCount = beyondViewportPageCount,
                     extraHeaderContent = {
                         HomeHubPinnedHeader(
+                            navigateUp = navigateUp,
                             headerOffsetPxProvider = headerOffsetPxProvider,
                             onHeightMeasured = onHeaderHeightMeasured,
                             greeting = headerGreeting,

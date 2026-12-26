@@ -68,9 +68,6 @@
     <string name="label_watched_episodes">مشاهده شده</string>
     <string name="pref_library_manga_columns">آیتم‌های مانگا در هر ردیف</string>
     <string name="pref_library_anime_columns">آیتم‌های انیمه در هر ردیف</string>
-    <string name="pref_bottom_nav_no_history">انتقال تاریخچه به برگه \"بیشتر\"</string>
-    <string name="pref_bottom_nav_no_updates">انتقال آپدیت‌ها به برگه \"بیشتر\"</string>
-    <string name="pref_bottom_nav_no_manga">انتقال مانگا به برگه \"بیشتر\"</string>
     <string name="action_filter_unseen">دیده نشده</string>
     <string name="action_global_manga_search">جستجو کلی مانگا</string>
     <string name="action_global_anime_search">جستجو کلی انیمه</string>
@@ -108,7 +105,6 @@
     <string name="action_order_by_episode_number">بر اساس شماره قسمت</string>
     <string name="action_start_download_externally">استفاده از دانلودر خارجی</string>
     <string name="action_start_download_internally">استفاده از دانلودر داخلی</string>
-    <string name="pref_bottom_nav_style">سبک ناوبری پایینی</string>
     <string name="pref_default_home_tab_library">تنظیم صفحه شروع به برگه مانگا</string>
     <string name="default_manga_category">دسته بندی پیشفرض</string>
     <string name="default_anime_category">دسته‌بندی پیشفرض انیمه</string>

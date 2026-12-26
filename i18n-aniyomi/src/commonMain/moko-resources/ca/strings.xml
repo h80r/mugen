@@ -95,9 +95,6 @@
     <string name="pref_start_screen">Pantalla d’inici</string>
     <string name="pref_library_manga_columns">Ítems Manga per línia</string>
     <string name="pref_library_anime_columns">Ítems Anime per línia</string>
-    <string name="pref_bottom_nav_no_history">Moure Història a la pestanya Més</string>
-    <string name="pref_bottom_nav_no_updates">Moure Actualitzacions a la pestanya Més</string>
-    <string name="pref_bottom_nav_no_manga">Moure Manga a la pestanya Més</string>
     <string name="action_filter_unseen">No llegit</string>
     <string name="action_global_manga_search">Cerca de Manga Global</string>
     <string name="action_global_anime_search">Cerca de Anime Global</string>
@@ -135,7 +132,6 @@
     <string name="action_order_by_episode_number">Per número d\'espisodi</string>
     <string name="action_start_download_externally">Utilitza descarregador extern</string>
     <string name="action_start_download_internally">Utilitza descarregador intern</string>
-    <string name="pref_bottom_nav_style">Estil de navegació inferior</string>
     <string name="pref_default_home_tab_library">Estableix la pestanya Manga com a pantalla d\'inici</string>
     <string name="default_manga_category">Categoria per defecte</string>
     <string name="default_anime_category">Categoria anime per defecte</string>

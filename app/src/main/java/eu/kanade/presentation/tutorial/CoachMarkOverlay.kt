@@ -1,5 +1,6 @@
 package eu.kanade.presentation.tutorial
 
+import android.content.res.Configuration
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -106,6 +107,12 @@ fun CoachMarkOverlay(
             )
         }
 
+        // On a side rail the anchor can be at any height, so the card goes beside it.
+        val isAnchorOnRail = bounds != null &&
+            configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+            bounds.center.x < with(density) { configuration.screenWidthDp.dp.toPx() } / 4f
+        val railWidth = if (bounds != null && isAnchorOnRail) with(density) { bounds.right.toDp() } else 0.dp
+
         val cardModifier = if (isAnchorInBottomHalf) {
             Modifier
                 .align(Alignment.TopCenter)
@@ -123,7 +130,7 @@ fun CoachMarkOverlay(
             tip = tip,
             onNext = onNext,
             onSkip = onSkip,
-            modifier = cardModifier,
+            modifier = cardModifier.padding(start = railWidth),
         )
     }
 }

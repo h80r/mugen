@@ -84,9 +84,6 @@
     <string name="label_watched_episodes">Obejrzane</string>
     <string name="pref_library_manga_columns">Liczba mang w rzędzie</string>
     <string name="pref_library_anime_columns">Liczba anime w rzędzie</string>
-    <string name="pref_bottom_nav_no_history">Przenieś Historię to zakładki Więcej</string>
-    <string name="pref_bottom_nav_no_updates">Przenieś Aktualizacje do zakładki Więcej</string>
-    <string name="pref_bottom_nav_no_manga">Przenieś Manga do zakładki Więcej</string>
     <string name="action_filter_unseen">Nie obejrzane</string>
     <string name="action_global_manga_search">Globalne wyszukiwanie mangi</string>
     <string name="action_global_anime_search">Globalne wyszukiwanie Anime</string>
@@ -124,7 +121,6 @@
     <string name="action_order_by_episode_number">Według numeru odcinka</string>
     <string name="action_start_download_externally">Użyj zewnętrznego programu do pobierania</string>
     <string name="action_start_download_internally">Użyj wewnętrznego programu do pobierania</string>
-    <string name="pref_bottom_nav_style">Styl dolnej nawigacji</string>
     <string name="pref_default_home_tab_library">Ustaw stronę startową na zakładke mangi</string>
     <string name="default_manga_category">Domyślna kategoria</string>
     <string name="default_anime_category">Domyślna kategoria anime</string>

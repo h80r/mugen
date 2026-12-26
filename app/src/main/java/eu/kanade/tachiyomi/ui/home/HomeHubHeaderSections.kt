@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Edit
@@ -72,6 +73,7 @@ import eu.kanade.presentation.components.AuroraFrostConfirm
 import eu.kanade.presentation.components.AuroraFrostDialog
 import eu.kanade.presentation.components.AuroraTabRow
 import eu.kanade.presentation.components.TabContent
+import eu.kanade.presentation.more.settings.AuroraTopBarIconButton
 import eu.kanade.presentation.more.settings.SettingsUiStyle
 import eu.kanade.presentation.more.settings.rememberResolvedSettingsUiStyle
 import eu.kanade.presentation.theme.AuroraColors
@@ -80,12 +82,14 @@ import eu.kanade.presentation.theme.aurora.adaptive.auroraCenteredMaxWidth
 import eu.kanade.presentation.theme.aurora.adaptive.rememberAuroraAdaptiveSpec
 import eu.kanade.tachiyomi.ui.home.components.AvatarFrameDecorations
 import eu.kanade.tachiyomi.ui.home.components.avatarGlitch
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.math.roundToInt
 
 @Composable
 internal fun HomeHubPinnedHeader(
+    navigateUp: (() -> Unit)?,
     headerOffsetPxProvider: () -> Float,
     onHeightMeasured: (Int) -> Unit,
     greeting: dev.icerock.moko.resources.StringResource,
@@ -125,6 +129,14 @@ internal fun HomeHubPinnedHeader(
                 Spacer(Modifier.height(statusBarTopInset()))
                 Spacer(Modifier.height(3.dp))
                 Spacer(Modifier.height(7.dp))
+                if (navigateUp != null) {
+                    AuroraTopBarIconButton(
+                        onClick = navigateUp,
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = stringResource(MR.strings.action_bar_up_description),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 HomeHubProfileHeaderCanvas(
                     modifier = Modifier.fillMaxWidth(),
                     layoutSpec = homeHeaderLayout,

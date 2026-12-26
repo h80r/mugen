@@ -234,10 +234,6 @@
     <string name="pref_start_screen">Simulang Pahina</string>
     <string name="pref_library_manga_columns">Mga item ng manga bawat hilera</string>
     <string name="pref_library_anime_columns">Mga item sa anime bawat hilera</string>
-    <string name="pref_bottom_nav_no_history">Ilipat ang Nakaraan sa Higit Pa na tab</string>
-    <string name="pref_bottom_nav_no_updates">Ilipat ang Bago sa Higit Pa na tab</string>
-    <string name="pref_bottom_nav_no_manga">Ilipat ang Manga sa Higit Pa na tab</string>
-    <string name="pref_bottom_nav_no_browse">Ilipat ang Maghanap sa Iba pa na tab</string>
     <string name="action_filter_unseen">Hindi pa nakita</string>
     <string name="action_global_manga_search">Pangkahalatang Paghahanap ng Manga</string>
     <string name="action_global_anime_search">Pangkahalatang Paghahanap ng Anime</string>
@@ -275,7 +271,6 @@
     <string name="action_order_by_episode_number">Ayon sa bilang ng episode</string>
     <string name="action_start_download_externally">Gumamit ng external downloader</string>
     <string name="action_start_download_internally">Gumamit ng internal na downloader</string>
-    <string name="pref_bottom_nav_style">Estilo ng nabigasyon sa ibaba</string>
     <string name="pref_default_home_tab_library">Itakda ang panimulang screen sa Manga Tab</string>
     <string name="default_manga_category">Panimulang lagayan</string>
     <string name="default_anime_category">Default na kategorya ng anime</string>

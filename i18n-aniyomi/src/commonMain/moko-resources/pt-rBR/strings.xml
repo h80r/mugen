@@ -10,7 +10,7 @@
     <string name="pref_category_reading_domain">Leitura</string>
     <string name="pref_reading_domain_summary">Configurações de leitor de mangá, novel e vídeo</string>
     <string name="label_video_reading">Vídeo</string>
-    <string name="label_sources_browse">Fontes &amp; Navegar</string>
+    <string name="label_sources_browse">Fontes</string>
     <string name="pref_category_library_data">Biblioteca &amp; Dados</string>
     <string name="pref_library_data_summary">Biblioteca, downloads, armazenamento e backup</string>
     <string name="pref_category_connections">Conexões</string>
@@ -264,12 +264,10 @@
     <string name="label_watched_duration">Duração assistida</string>
     <string name="label_watched_episodes">Assistido</string>
     <string name="pref_start_screen">Tela inicial</string>
+    <string name="pref_library_start_media_type">Tipo ao abrir Títulos</string>
+    <string name="pref_library_start_media_type_last_seen">Último visto</string>
     <string name="pref_library_manga_columns">Mangás por linha</string>
     <string name="pref_library_anime_columns">Animes por linha</string>
-    <string name="pref_bottom_nav_no_history">Mover Histórico para a guia Mais</string>
-    <string name="pref_bottom_nav_no_updates">Mover Atualizações para a guia Mais</string>
-    <string name="pref_bottom_nav_no_manga">Mover Mangá para a guia Mais</string>
-    <string name="pref_bottom_nav_no_browse">Mover Navegar para a guia Mais</string>
     <string name="action_filter_unseen">Não visto</string>
     <string name="action_filter_read">Lido</string>
     <string name="action_filter_seen">Visto</string>
@@ -311,7 +309,8 @@
     <string name="action_order_by_episode_number">Por número do episódios</string>
     <string name="action_start_download_externally">Usar downloader externo</string>
     <string name="action_start_download_internally">Usar downloader interno</string>
-    <string name="pref_bottom_nav_style">Estilo de navegação inferior</string>
+    <string name="pref_nav_bar_show_tab">Mostrar %s na barra</string>
+    <string name="pref_nav_bar_show_tab_summary">Desligada, fica na lista de Mais</string>
     <string name="pref_default_home_tab_library">Defina a tela inicial para a guia Mangá</string>
     <string name="default_manga_category">Categoria de mangá padrão</string>
     <string name="default_anime_category">Categoria de anime padrão</string>
@@ -1250,7 +1249,6 @@
     <string name="aurora_add_extension">Adicionar extensão</string>
     <string name="aurora_anime_statistics">Estatísticas de anime</string>
     <string name="aurora_back">Voltar</string>
-    <string name="aurora_browse">Explorar</string>
     <string name="aurora_browse_sources">Conectar repositório</string>
     <string name="aurora_categories">Categorias</string>
     <string name="aurora_quotes">Citações</string>
@@ -1495,7 +1493,7 @@
     <string name="aurora_greeting_youre_back">Você voltou!</string>
     <string name="aurora_help">Ajuda</string>
     <string name="help_github_issues_title">GitHub Issues</string>
-    <string name="aurora_home">Início</string>
+    <string name="tab_explore">Explorar</string>
     <string name="aurora_in_global_update">Em atualização global</string>
     <string name="aurora_in_library">Na biblioteca</string>
     <string name="aurora_incognito_mode">Modo incógnito</string>
@@ -2141,7 +2139,7 @@
     <string name="action_enable_auto_jump_next_chapter">Ativar salto automático para o próximo capítulo</string>
     <string name="action_enable_auto_jump_next_episode">Ativar salto automático para o próximo episódio</string>
     <string name="action_fillermark_episode">Marcar episódio como recheio</string>
-    <string name="action_hide_from_home_hub">Ocultar do Home Hub</string>
+    <string name="action_hide_from_home_hub">Ocultar de Explorar</string>
     <string name="action_ok">OK</string>
     <string name="action_open_download_folder">Abrir pasta</string>
     <string name="action_remove_fillermark_episode">Desmarcar episódio como recheio</string>
@@ -2213,7 +2211,7 @@
     <string name="google_drive_sync_data_purge_error">Erro ao excluir os dados de sincronização do Google Drive; tente entrar novamente</string>
     <string name="google_drive_sync_data_purged">Dados de sincronização excluídos do Google Drive</string>
     <string name="home_header_layout_editor_cancel">Cancelar</string>
-    <string name="home_header_layout_editor_description">Arraste os elementos para reposicioná-los dentro do cabeçalho da tela inicial.</string>
+    <string name="home_header_layout_editor_description">Arraste os elementos para reposicioná-los dentro do cabeçalho de Explorar.</string>
     <string name="home_header_layout_editor_greeting_align_right">Alinhar saudação à direita</string>
     <string name="home_header_layout_editor_nickname_align_right">Alinhar apelido à direita</string>
     <string name="home_header_layout_editor_only_selected_overlay">Mostrar apenas o contorno selecionado</string>
@@ -2230,7 +2228,7 @@
     <string name="home_header_layout_editor_streak_style_no_badge">Sem selo</string>
     <string name="home_header_layout_editor_streak_style_number_badge_only">Somente selo numérico</string>
     <string name="home_header_layout_editor_streak_style_title">Estilo do contador de sequência</string>
-    <string name="home_header_layout_editor_title">Layout do cabeçalho inicial</string>
+    <string name="home_header_layout_editor_title">Layout do cabeçalho de Explorar</string>
     <string name="home_header_layout_element_avatar">Avatar</string>
     <string name="home_header_layout_element_greeting">Saudação</string>
     <string name="home_header_layout_element_nickname">Apelido</string>
@@ -2385,7 +2383,7 @@
     <string name="pref_bottom_nav_classic">Clássica</string>
     <string name="pref_category_app_interface">Interface do app</string>
     <string name="pref_category_debug">Depuração</string>
-    <string name="pref_category_home_screen">Tela inicial</string>
+    <string name="pref_category_home_screen">Explorar</string>
     <string name="pref_category_long_press">Toque longo</string>
     <string name="pref_category_metadata">Metadados de anime e mangá</string>
     <string name="pref_category_motion">Movimento</string>
@@ -2408,7 +2406,7 @@
     <string name="pref_cloud_sync_options_summary">Escolha quais dados sincronizar</string>
     <string name="pref_cloud_sync_summary">Sincronize sua biblioteca entre dispositivos usando o Google Drive</string>
     <string name="pref_cover_title_font_family">Fonte do cartão de título</string>
-    <string name="pref_customize_home_header_layout">Personalizar layout do cabeçalho inicial</string>
+    <string name="pref_customize_home_header_layout">Personalizar layout do cabeçalho de Explorar</string>
     <string name="pref_customize_home_header_layout_summary">Arraste as posições de saudação, apelido, avatar e sequência</string>
     <string name="pref_debug_bypass_treasury_locks">Ignorar bloqueios para teste</string>
     <string name="pref_debug_bypass_treasury_locks_summary">Desbloqueia temporariamente todas as recompensas da Tesouraria para validação visual</string>
@@ -2450,14 +2448,14 @@
     <string name="pref_google_drive_sign_in">Entrar</string>
     <string name="pref_google_drive_sign_out">Sair</string>
     <string name="pref_hide_in_novel_library_items">Ocultar entradas de novel já na biblioteca</string>
-    <string name="pref_home_hero_cta_mode">Botão de ação da tela inicial</string>
+    <string name="pref_home_hero_cta_mode">Botão de ação de Explorar</string>
     <string name="pref_home_hero_cta_mode_aurora">Aurora</string>
     <string name="pref_home_hero_cta_mode_classic">Clássico</string>
-    <string name="pref_home_hero_cta_mode_summary">Estilo do botão de ação na tela inicial: %s</string>
-    <string name="pref_home_recent_card_mode">Blocos recentes na tela inicial</string>
+    <string name="pref_home_hero_cta_mode_summary">Estilo do botão de ação em Explorar: %s</string>
+    <string name="pref_home_recent_card_mode">Blocos recentes em Explorar</string>
     <string name="pref_home_recent_card_mode_aurora">Aurora</string>
     <string name="pref_home_recent_card_mode_classic">Clássico</string>
-    <string name="pref_home_recent_card_mode_summary">Estilo dos cartões recentes na tela inicial: %s</string>
+    <string name="pref_home_recent_card_mode_summary">Estilo dos cartões recentes em Explorar: %s</string>
     <string name="pref_hoster_source_all">Todas as fontes</string>
     <string name="pref_hoster_source_cdn_only">Somente CDN (prefixo [C])</string>
     <string name="pref_hoster_source_filter">Filtro de fonte</string>
@@ -2838,10 +2836,10 @@
     <string name="for_you_retry">Tentar de novo</string>
     <string name="for_you_direct_open_badge">Abre direto na fonte</string>
     <string name="pref_discovery_title">Sugestões do Para você</string>
-    <string name="pref_discovery_summary">Feed personalizado na tela inicial</string>
+    <string name="pref_discovery_summary">Feed personalizado em Explorar</string>
     <string name="pref_discovery_group_general">Geral</string>
     <string name="pref_discovery_enabled">Sugestões do “Para você”</string>
-    <string name="pref_discovery_enabled_summary">Chave geral: prévia na Home, tela do feed completo, atualização em segundo plano</string>
+    <string name="pref_discovery_enabled_summary">Chave geral: prévia em Explorar, tela do feed completo, atualização em segundo plano</string>
     <string name="pref_discovery_nsfw_filter">Ocultar conteúdo 18+</string>
     <string name="pref_discovery_nsfw_filter_summary">Chave independente: filtra conteúdo adulto de provedores externos, independentemente da configuração de NSFW do app. Os catálogos dos plugins seguem a configuração do app</string>
     <string name="pref_discovery_external_providers">Serviços externos de recomendação</string>
@@ -2927,7 +2925,7 @@
     <string name="pref_discovery_eager_refill">Manter o feed cheio (60)</string>
     <string name="pref_discovery_eager_refill_summary">Repor depois de cada título lido, em vez de esperar sobrarem menos de 48</string>
     <string name="pref_discovery_group_display">Exibição</string>
-    <string name="pref_discovery_teaser_count">Cards na prévia da Home</string>
+    <string name="pref_discovery_teaser_count">Cards na prévia de Explorar</string>
     <string name="pref_discovery_show_reasons">Mostrar motivos</string>
     <string name="pref_discovery_show_reasons_summary">Legendas “Parecido com X” / “Em alta” nos cards</string>
     <string name="pref_discovery_group_signals">Sinais e linhas</string>

@@ -1,0 +1,43 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:name="sources_enter"
+            android:width="24dp"
+            android:height="24dp"
+            android:viewportWidth="24"
+            android:viewportHeight="24">
+            <path
+                android:name="racks"
+                android:fillColor="#000000"
+                android:fillType="evenOdd"
+                android:pathData="M 4 3 L 20 3 C 20.55 3 21 3.45 21 4 L 21 10 C 21 10.55 20.55 11 20 11 L 4 11 C 3.45 11 3 10.55 3 10 L 3 4 C 3 3.45 3.45 3 4 3 Z M 5 5 L 19 5 L 19 9 L 5 9 Z M 4 13 L 20 13 C 20.55 13 21 13.45 21 14 L 21 20 C 21 20.55 20.55 21 20 21 L 4 21 C 3.45 21 3 20.55 3 20 L 3 14 C 3 13.45 3.45 13 4 13 Z M 5 15 L 19 15 L 19 19 L 5 19 Z" />
+            <path
+                android:name="dots"
+                android:fillColor="#000000"
+                android:pathData="M 8.5 7 C 8.5 7.83 7.83 8.5 7 8.5 C 6.17 8.5 5.5 7.83 5.5 7 C 5.5 6.17 6.17 5.5 7 5.5 C 7.83 5.5 8.5 6.17 8.5 7 Z M 8.5 17 C 8.5 17.83 7.83 18.5 7 18.5 C 6.17 18.5 5.5 17.83 5.5 17 C 5.5 16.17 6.17 15.5 7 15.5 C 7.83 15.5 8.5 16.17 8.5 17 Z" />
+        </vector>
+    </aapt:attr>
+    <target android:name="racks">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="300"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="pathData"
+                android:valueFrom="M 4 3 L 20 3 C 20.55 3 21 3.45 21 4 L 21 10 C 21 10.55 20.55 11 20 11 L 4 11 C 3.45 11 3 10.55 3 10 L 3 4 C 3 3.45 3.45 3 4 3 Z M 5 5 L 19 5 L 19 9 L 5 9 Z M 4 13 L 20 13 C 20.55 13 21 13.45 21 14 L 21 20 C 21 20.55 20.55 21 20 21 L 4 21 C 3.45 21 3 20.55 3 20 L 3 14 C 3 13.45 3.45 13 4 13 Z M 5 15 L 19 15 L 19 19 L 5 19 Z"
+                android:valueTo="M 4 3 L 20 3 C 20.55 3 21 3.45 21 4 L 21 10 C 21 10.55 20.55 11 20 11 L 4 11 C 3.45 11 3 10.55 3 10 L 3 4 C 3 3.45 3.45 3 4 3 Z M 6 6 L 9 6 L 9 8 L 6 8 Z M 4 13 L 20 13 C 20.55 13 21 13.45 21 14 L 21 20 C 21 20.55 20.55 21 20 21 L 4 21 C 3.45 21 3 20.55 3 20 L 3 14 C 3 13.45 3.45 13 4 13 Z M 6 16 L 9 16 L 9 18 L 6 18 Z"
+                android:valueType="pathType" />
+        </aapt:attr>
+    </target>
+    <target android:name="dots">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="fillAlpha"
+                android:valueFrom="1"
+                android:valueTo="0"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

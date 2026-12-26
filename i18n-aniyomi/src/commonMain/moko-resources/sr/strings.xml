@@ -235,10 +235,6 @@
     <string name="pref_start_screen">Почетни екран</string>
     <string name="pref_library_manga_columns">Ставке манге по реду</string>
     <string name="pref_library_anime_columns">Ставке анимеа по реду</string>
-    <string name="pref_bottom_nav_no_history">Премести Историју на још картицу</string>
-    <string name="pref_bottom_nav_no_updates">Премести Ажурирања на још картицу</string>
-    <string name="pref_bottom_nav_no_manga">Премести Мангу на још картицу</string>
-    <string name="pref_bottom_nav_no_browse">Помери Претраживање на картицу Више</string>
     <string name="action_filter_unseen">Невидљиво</string>
     <string name="action_global_manga_search">Глобална претрага манге</string>
     <string name="action_global_anime_search">Глобална претрага анимеа</string>
@@ -276,7 +272,6 @@
     <string name="action_order_by_episode_number">По броју епизоде</string>
     <string name="action_start_download_externally">Користи екстерни преузимач</string>
     <string name="action_start_download_internally">Користи интерни преузимач</string>
-    <string name="pref_bottom_nav_style">Стил доње навигације</string>
     <string name="pref_default_home_tab_library">Постави почетни екран на картицу Манга</string>
     <string name="default_manga_category">Podrazumevana kategorija</string>
     <string name="default_anime_category">Подразумевана аниме категорија</string>

@@ -105,10 +105,6 @@
     <string name="pref_start_screen">Màn hình bắt đầu</string>
     <string name="pref_library_manga_columns">Số manga mỗi hàng</string>
     <string name="pref_library_anime_columns">Số anime mỗi dòng</string>
-    <string name="pref_bottom_nav_no_history">Chuyển Lịch sử vào tab Thêm</string>
-    <string name="pref_bottom_nav_no_updates">Chuyển Cập Nhật vào tab Thêm</string>
-    <string name="pref_bottom_nav_no_manga">Chuyển Manga vào tab Thêm</string>
-    <string name="pref_bottom_nav_no_browse">Chuyển Duyệt vào tab Thêm</string>
     <string name="action_filter_unseen">Bỏ đã xem</string>
     <string name="action_global_manga_search">Tìm Manga (Global)</string>
     <string name="action_global_anime_search">Tìm Anime (Global)</string>
@@ -146,7 +142,6 @@
     <string name="action_order_by_episode_number">Theo số tập</string>
     <string name="action_start_download_externally">Dùng trình tải xuống khác</string>
     <string name="action_start_download_internally">Dùng trình tải xuống của ứng dụng</string>
-    <string name="pref_bottom_nav_style">Kiểu điều hướng bên dưới</string>
     <string name="pref_default_home_tab_library">Đặt màn hình khởi động là tab Manga</string>
     <string name="default_manga_category">Danh mục mặc định</string>
     <string name="default_anime_category">Thể loại anime mặc định</string>

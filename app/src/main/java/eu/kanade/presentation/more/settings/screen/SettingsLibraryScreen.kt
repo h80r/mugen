@@ -16,6 +16,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.LibraryStartMediaType
 import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.more.settings.CUSTOM_UPDATE_INTERVAL_ENTRY
 import eu.kanade.presentation.more.settings.Preference
@@ -84,6 +85,13 @@ object SettingsLibraryScreen : SearchableSettings {
         val uiPreferences = remember { Injekt.get<UiPreferences>() }
 
         return listOf(
+            Preference.PreferenceItem.ListPreference(
+                preference = uiPreferences.libraryStartMediaType(),
+                entries = LibraryStartMediaType.entries
+                    .associateWith { stringResource(it.titleRes) }
+                    .toImmutableMap(),
+                title = stringResource(AYMR.strings.pref_library_start_media_type),
+            ),
             getCategoriesGroup(
                 LocalNavigator.currentOrThrow,
                 allCategories,

@@ -62,4 +62,6 @@ val migrations: List<Migration>
         RemoveNovelBookReadingModeMigration(),
         ResetPlayerDecoderPrefsMigration(),
         SetupDiscoveryUpdateMigration(),
+        NavBarTabSwitchesMigration(),
+        StartScreenTitlesMigration(),
     )

@@ -105,10 +105,6 @@
     <string name="pref_start_screen">開始放映</string>
     <string name="pref_library_manga_columns">每行漫畫數量</string>
     <string name="pref_library_anime_columns">每行動漫數量</string>
-    <string name="pref_bottom_nav_no_history">將歷史記錄移至“更多”選項</string>
-    <string name="pref_bottom_nav_no_updates">將更新移至“更多”選項</string>
-    <string name="pref_bottom_nav_no_manga">將漫畫移至“更多”選項</string>
-    <string name="pref_bottom_nav_no_browse">將「瀏覽」移至「更多」分頁</string>
     <string name="action_filter_unseen">未看</string>
     <string name="action_global_manga_search">全域漫畫搜尋</string>
     <string name="action_global_anime_search">全域動漫搜尋</string>
@@ -146,7 +142,6 @@
     <string name="action_order_by_episode_number">按集數</string>
     <string name="action_start_download_externally">使用外部下載器</string>
     <string name="action_start_download_internally">使用內部下載器</string>
-    <string name="pref_bottom_nav_style">底部導航樣式</string>
     <string name="pref_default_home_tab_library">將起始畫面設定為漫畫分頁</string>
     <string name="default_manga_category">預設類別</string>
     <string name="default_anime_category">預設動漫類別</string>

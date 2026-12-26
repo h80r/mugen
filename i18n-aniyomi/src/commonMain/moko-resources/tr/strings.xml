@@ -261,10 +261,6 @@
     <string name="pref_start_screen">Başlangıç Ekranı</string>
     <string name="pref_library_manga_columns">Satır başına manga sayısı</string>
     <string name="pref_library_anime_columns">Satır başına anime sayısı</string>
-    <string name="pref_bottom_nav_no_history">Geçmiş sekmesini Daha Fazla bölümüne taşı</string>
-    <string name="pref_bottom_nav_no_updates">Güncellemeler sekmesini Daha Fazla bölümüne taşı</string>
-    <string name="pref_bottom_nav_no_manga">Manga sekmesini Daha Fazla bölümüne taşı</string>
-    <string name="pref_bottom_nav_no_browse">Göz At sekmesini Daha Fazla bölümüne taşı</string>
     <string name="action_filter_unseen">İzlenmemiş</string>
     <string name="action_global_manga_search">Genel Manga Arama</string>
     <string name="action_global_anime_search">Genel Anime Arama</string>
@@ -302,7 +298,6 @@
     <string name="action_order_by_episode_number">Bölüm numarasına göre</string>
     <string name="action_start_download_externally">Harici indirme yöneticisi kullan</string>
     <string name="action_start_download_internally">Dahili indirme yöneticisi kullan</string>
-    <string name="pref_bottom_nav_style">Alt gezinme çubuğu stili</string>
     <string name="pref_default_home_tab_library">Başlangıç ekranını Manga Sekmesi olarak ayarla</string>
     <string name="default_manga_category">Varsayılan manga kategorisi</string>
     <string name="default_anime_category">Varsayılan anime kategorisi</string>

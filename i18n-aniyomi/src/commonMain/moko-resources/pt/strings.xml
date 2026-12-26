@@ -99,9 +99,6 @@
     <string name="pref_start_screen">Tela inicial</string>
     <string name="pref_library_manga_columns">Mangás por linha</string>
     <string name="pref_library_anime_columns">Anime por fileira</string>
-    <string name="pref_bottom_nav_no_history">Mover Histórico para o separador Mais</string>
-    <string name="pref_bottom_nav_no_updates">Mover Atualizações para o separador Mais</string>
-    <string name="pref_bottom_nav_no_manga">Mover Mangá para o separador Mais</string>
     <string name="action_filter_unseen">Não visto</string>
     <string name="action_global_manga_search">Pesquisa Global de Mangás</string>
     <string name="action_global_anime_search">Pesquisa Global de Animes</string>
@@ -139,7 +136,6 @@
     <string name="action_order_by_episode_number">Por número do episódio</string>
     <string name="action_start_download_externally">Usar downloader externo</string>
     <string name="action_start_download_internally">Usar downloader interno</string>
-    <string name="pref_bottom_nav_style">Estilo de navegação inferior</string>
     <string name="pref_default_home_tab_library">Definir o ecrã inicial para o separador Mangá</string>
     <string name="default_manga_category">Categoria de mangá padrão</string>
     <string name="default_anime_category">Categoria de anime padrão</string>

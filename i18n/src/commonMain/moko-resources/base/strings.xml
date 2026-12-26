@@ -236,7 +236,7 @@
     <string name="onboarding_sources_desc">Select which extension repositories to register. Predefined links will help you find extensions quickly.</string>
     <string name="onboarding_sources_empty">No predefined repositories found for your selected modes</string>
     <string name="onboarding_sources_loading">Adding repositories, please wait...</string>
-    <string name="onboarding_sources_tip">Tip: After the setup, you will be able to install extensions for your chosen content types from the "Browse" section.</string>
+    <string name="onboarding_sources_tip">Tip: After the setup, you will be able to install extensions for your chosen content types from the "Sources" section.</string>
     <string name="onboarding_storage_warning_title">Important Storage Notice</string>
     <string name="onboarding_storage_warning_desc">Do NOT select the root directory (/storage/emulated/0), the system \"Android\" folder, or the \"Downloads\" folder. On Android 11+ these locations are restricted by Scoped Storage and will lead to permission and reading errors. Please select or create a dedicated subfolder instead (e.g. \"Documents/Tadami\").</string>
     <string name="onboarding_language_title">Language</string>
@@ -1576,7 +1576,7 @@
     <string name="pref_entry_suggestions_overflow">Show in overflow menu</string>
     <string name="pref_entry_suggestions_overflow_summary">Access suggestions from the ⋮ overflow menu on the entry screen. A dedicated screen shows all results.</string>
     <string name="suggestions_empty_state">No suggestions found for this title.\nTry refreshing or check if the title is available on AniList or MangaUpdates.</string>
-    <string name="suggestions_disabled_state">Suggestions are disabled.\nEnable them in Settings → Browse → Suggestions.</string>
+    <string name="suggestions_disabled_state">Suggestions are disabled.\nEnable them in Settings → Sources → Suggestions.</string>
     <string name="suggestions_provider_failure">Could not load suggestions from one or more providers. Tap Retry to try again.</string>
     <string name="suggestions_no_safe_results">No safe suggestions found.\nThe title may not be available under any recognized alias on the configured providers.</string>
     <string name="suggestions_empty_state_novel">No similar novels found</string>

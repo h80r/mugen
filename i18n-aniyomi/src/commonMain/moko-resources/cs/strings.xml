@@ -117,9 +117,6 @@
     <string name="label_watched_episodes">Zhlédnuto</string>
     <string name="pref_library_manga_columns">Mangy na řádek</string>
     <string name="pref_library_anime_columns">Anime na řádek</string>
-    <string name="pref_bottom_nav_no_history">Přesunout historii do záložky Více</string>
-    <string name="pref_bottom_nav_no_updates">Přesunout aktualitace do záložky Více</string>
-    <string name="pref_bottom_nav_no_manga">Přesunout Mangy do záložky Více</string>
     <string name="action_filter_unseen">Nezhlédnuto</string>
     <string name="action_global_manga_search">Globální vyhledávání mangy</string>
     <string name="action_global_anime_search">Globální vyhledávání anime</string>
@@ -153,7 +150,6 @@
     <string name="action_order_by_episode_number">Podle čísla epizody</string>
     <string name="action_start_download_externally">Použít stahovač mimo aplikaci</string>
     <string name="action_start_download_internally">Použít stahovač uvnitř aplikace</string>
-    <string name="pref_bottom_nav_style">Styl spodní navigace</string>
     <string name="default_manga_category">Výchozí kategorie mangy</string>
     <string name="default_anime_category">Výchozí kategorie anime</string>
     <string name="pref_manga_library_update_categories_details">Položky ve vynechaných kategoriích nebudou aktualizovány, i kdyby byly také v zahrnutých kategoriích.</string>

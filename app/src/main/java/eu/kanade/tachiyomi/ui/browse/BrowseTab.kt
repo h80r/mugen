@@ -22,7 +22,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.model.rememberScreenModel
+import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
+import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import dev.h80r.mugen.R
@@ -35,6 +37,7 @@ import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.theme.aurora.adaptive.AuroraDeviceClass
 import eu.kanade.presentation.theme.aurora.adaptive.rememberAuroraAdaptiveSpec
 import eu.kanade.presentation.util.Tab
+import eu.kanade.presentation.util.rememberTabNavigateUp
 import eu.kanade.tachiyomi.ui.browse.anime.extension.AnimeExtensionsScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.extension.animeExtensionsTab
 import eu.kanade.tachiyomi.ui.browse.anime.feed.animeFeedTab
@@ -71,10 +74,10 @@ data object BrowseTab : Tab {
         @Composable
         get() {
             val isSelected = LocalTabNavigator.current.current is BrowseTab
-            val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_browse_enter)
+            val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_sources_enter)
             return TabOptions(
                 index = 3u,
-                title = stringResource(MR.strings.browse),
+                title = stringResource(MR.strings.label_sources),
                 icon = rememberAnimatedVectorPainter(image, isSelected),
             )
         }
@@ -157,6 +160,7 @@ data object BrowseTab : Tab {
     @Composable
     override fun Content() {
         val context = LocalContext.current
+        val navigateUp = rememberTabNavigateUp(LocalNavigator.currentOrThrow)
         val showAnimeSection by uiPreferences.showAnimeSection().collectAsStateWithLifecycle()
         val showMangaSection by uiPreferences.showMangaSection().collectAsStateWithLifecycle()
         val showNovelSection by uiPreferences.showNovelSection().collectAsStateWithLifecycle()
@@ -252,7 +256,7 @@ data object BrowseTab : Tab {
             BrowseSection.Anime -> animeTabs
             BrowseSection.Manga -> mangaTabs
             BrowseSection.Novel -> novelTabs
-        }
+        }.map { it.copy(navigateUp = navigateUp) }.toPersistentList()
         val state = rememberPagerState { currentTabs.size }
         val isMangaSection = effectiveSection == BrowseSection.Manga
         val auroraAdaptiveSpec = rememberAuroraAdaptiveSpec()
@@ -260,7 +264,7 @@ data object BrowseTab : Tab {
 
         Column(modifier = Modifier.fillMaxSize()) {
             TabbedScreenAurora(
-                titleRes = MR.strings.browse,
+                titleRes = MR.strings.label_sources,
                 tabs = currentTabs,
                 state = state,
                 mangaSearchQuery = if (isMangaSection) mangaExtensionsState.searchQuery else null,
