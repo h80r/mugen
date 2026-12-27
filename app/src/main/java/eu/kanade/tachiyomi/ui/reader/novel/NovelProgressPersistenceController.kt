@@ -283,7 +283,9 @@ internal class NovelProgressPersistenceController(
                     ),
                 )
 
-                if (nextUpdate.read) {
+                // Only the write that marks the chapter as read: a read chapter keeps writing its
+                // position while it is scrolled.
+                if (nextUpdate.emitReadEvent) {
                     maybeDeleteReadChapterDownloads(nextUpdate)
                 }
 
@@ -414,6 +416,8 @@ internal class NovelProgressPersistenceController(
      * Reader-side auto-cleanup: honors "Remove when marked as read" (delete the finished
      * chapter download) and "After Reading Automatically Delete" slots (delete the chapter
      * N behind in reading order), with the same bookmark/category protections as the screen.
+     *
+     * Finding the files lists storage directories, so it must stay off the caller's thread.
      */
     private suspend fun maybeDeleteReadChapterDownloads(update: PendingProgressPersistence) {
         val novel = host.progressCurrentNovel() ?: return
@@ -436,7 +440,9 @@ internal class NovelProgressPersistenceController(
         }
         val deletable = ordered.filter { it.id in targetIds && (allowBookmarked || !it.bookmark) }
         if (deletable.isEmpty()) return
-        novelDownloadManager?.deleteChapters(novel, deletable.mapTo(mutableSetOf()) { it.id })
+        withContext(Dispatchers.IO) {
+            novelDownloadManager?.deleteChapters(novel, deletable.mapTo(mutableSetOf()) { it.id })
+        }
     }
 
     /** Flushes any remaining pending progress & history writes on a non-cancellable IO scope during disposal. */

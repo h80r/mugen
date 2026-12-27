@@ -4,17 +4,21 @@ import android.app.Application
 import eu.kanade.domain.source.novel.interactor.GetNovelIncognitoState
 import eu.kanade.domain.track.novel.interactor.TrackNovelChapter
 import eu.kanade.domain.track.service.TrackPreferences
+import eu.kanade.tachiyomi.data.download.novel.NovelDownloadManager
 import eu.kanade.tachiyomi.test.PersistingPreferenceStore
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -29,6 +33,7 @@ import tachiyomi.domain.items.novelchapter.model.NovelChapterUpdate
 import tachiyomi.domain.items.novelchapter.repository.NovelChapterRepository
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.addSingleton
+import java.util.concurrent.Executors
 
 class NovelProgressPersistenceControllerTest {
 
@@ -622,4 +627,104 @@ class NovelProgressPersistenceControllerTest {
         updatedChapters.last().lastPageRead shouldBe 99L
         historyUpdates.sumOf { it.sessionReadDuration } shouldBe 100L
     }
+
+    @Test
+    fun `finishing a chapter runs the read cleanup once, not on every later scroll`() = runTest {
+        downloadPreferences.removeAfterReadSlots().set(1)
+        val deleted = mutableListOf<Set<Long>>()
+        val controller = cleanupController(CoroutineScope(Dispatchers.Unconfined + SupervisorJob())) {
+            synchronized(deleted) { deleted.add(it) }
+        }
+
+        controller.enqueueProgressPersistence(cleanupUpdate(page = 5L, read = false))
+        controller.awaitPendingProgressPersistence()
+        deleted shouldBe emptyList()
+
+        controller.enqueueProgressPersistence(cleanupUpdate(page = 10L, read = true, becameRead = true))
+        controller.awaitPendingProgressPersistence()
+        (9L downTo 1L).forEach { page ->
+            controller.enqueueProgressPersistence(cleanupUpdate(page = page, read = true))
+            controller.awaitPendingProgressPersistence()
+        }
+
+        deleted shouldBe listOf(setOf(1L))
+    }
+
+    @Test
+    fun `scrolling a chapter that was already read never runs the read cleanup`() = runTest {
+        downloadPreferences.removeAfterReadSlots().set(0)
+        downloadPreferences.removeAfterMarkedAsRead().set(true)
+        val deleted = mutableListOf<Set<Long>>()
+        val controller = cleanupController(CoroutineScope(Dispatchers.Unconfined + SupervisorJob())) {
+            synchronized(deleted) { deleted.add(it) }
+        }
+
+        (1L..5L).forEach { page ->
+            controller.enqueueProgressPersistence(cleanupUpdate(page = page, read = true))
+            controller.awaitPendingProgressPersistence()
+        }
+
+        deleted shouldBe emptyList()
+    }
+
+    @Test
+    fun `read cleanup deletes files away from the reader thread`() = runTest {
+        downloadPreferences.removeAfterReadSlots().set(1)
+        val readerDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        try {
+            val readerThread = withContext(readerDispatcher) { Thread.currentThread() }
+            val deleteThreads = mutableListOf<Thread>()
+            val controller = cleanupController(CoroutineScope(readerDispatcher + SupervisorJob())) {
+                synchronized(deleteThreads) { deleteThreads.add(Thread.currentThread()) }
+            }
+
+            withContext(readerDispatcher) {
+                controller.enqueueProgressPersistence(cleanupUpdate(page = 10L, read = true, becameRead = true))
+                controller.awaitPendingProgressPersistence()
+            }
+
+            deleteThreads.size shouldBe 1
+            (deleteThreads.single() === readerThread) shouldBe false
+        } finally {
+            readerDispatcher.close()
+        }
+    }
+
+    /** Reader on chapter 2 of 3, reporting every batch of chapter ids sent for deletion. */
+    private fun cleanupController(
+        scope: CoroutineScope,
+        onDelete: (Set<Long>) -> Unit,
+    ): NovelProgressPersistenceController {
+        val downloadManager = mockk<NovelDownloadManager> {
+            every { deleteChapters(any(), any(), any()) } answers {
+                onDelete(secondArg<Collection<Long>>().toSet())
+                1
+            }
+        }
+        return NovelProgressPersistenceController(
+            host = TestHost(
+                progressScope = scope,
+                currentChapterId = 2L,
+                orderedChapters = (1L..3L).map { NovelChapter.create().copy(id = it, novelId = 42L) },
+            ),
+            novelChapterRepository = mockk(relaxed = true),
+            getIncognitoState = mockk { every { shouldPauseHistory(any(), any()) } returns false },
+            activityDataRepository = mockk(relaxed = true),
+            historyRepository = mockk(relaxed = true),
+            downloadPreferences = downloadPreferences,
+            getNovelCategories = getNovelCategories,
+            novelDownloadManager = downloadManager,
+        )
+    }
+
+    private fun cleanupUpdate(page: Long, read: Boolean, becameRead: Boolean = false) = PendingProgressPersistence(
+        chapterId = 2L,
+        novelId = 42L,
+        chapterNumber = 2,
+        read = read,
+        lastPageRead = page,
+        emitReadEvent = becameRead,
+        emitNovelCompleted = false,
+        sessionReadDurationMs = 0L,
+    )
 }

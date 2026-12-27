@@ -42,3 +42,16 @@ The system SHALL support per-media auto-download of new chapters/episodes (with 
 - GIVEN a downloaded chapter is bookmarked and "remove after read" is active
 - WHEN that chapter is marked read
 - THEN it is not deleted, because bookmarked entries are excluded from removal
+
+### Requirement: Novel read cleanup runs once per completed chapter
+The system SHALL run the novel reader's automatic download removal only when a chapter goes from unread to read, and MUST NOT do its storage work on the main thread.
+
+#### Scenario: Finishing a chapter
+- GIVEN "After reading automatically delete" is set to the second to last read chapter
+- WHEN the user reaches the end of an unread novel chapter
+- THEN the download of the chapter before it is removed once
+
+#### Scenario: Scrolling a chapter that is already read
+- GIVEN automatic removal is enabled and the open novel chapter is already read
+- WHEN the user scrolls through it
+- THEN no download removal runs and scrolling stays as smooth as in an unread chapter
