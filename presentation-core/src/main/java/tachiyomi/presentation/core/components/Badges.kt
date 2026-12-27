@@ -1,7 +1,8 @@
 package tachiyomi.presentation.core.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.InlineTextContent
@@ -29,7 +30,11 @@ fun BadgeGroup(
     shape: Shape = MaterialTheme.shapes.extraSmall,
     content: @Composable RowScope.() -> Unit,
 ) {
-    Row(modifier = modifier.clip(shape)) {
+    // Wraps instead of squeezing the last badge when the cover is too narrow for all of them.
+    FlowRow(
+        modifier = modifier.clip(shape),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         content()
     }
 }

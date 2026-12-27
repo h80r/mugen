@@ -1914,7 +1914,7 @@
     <string name="pref_aurora_library_immersive_mode">Modo imersivo</string>
     <string name="pref_aurora_library_immersive_mode_summary">Ocultar a barra superior e a navegação inferior durante a rolagem, mantendo as categorias visíveis.</string>
     <string name="pref_aurora_library_swipe_switches_categories">Deslizar troca de categorias</string>
-    <string name="pref_aurora_library_swipe_switches_categories_summary">Usar deslizes horizontais na biblioteca para trocar entre categorias em vez de seções (anime/mangá/novels).</string>
+    <string name="pref_aurora_library_swipe_switches_categories_summary">Usar deslizes horizontais na biblioteca para trocar de categoria. Depois da última ou antes da primeira, o deslize passa para a seção seguinte ou anterior (anime/mangá/novels).</string>
     <string name="pref_aurora_title_hero_cta_mode">Botão de ação do cartão de título</string>
     <string name="pref_aurora_title_hero_cta_mode_aurora">Aurora</string>
     <string name="pref_aurora_title_hero_cta_mode_classic">Clássico</string>

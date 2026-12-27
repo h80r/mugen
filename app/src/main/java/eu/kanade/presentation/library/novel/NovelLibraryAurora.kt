@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
@@ -53,6 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -63,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AuroraCard
+import eu.kanade.presentation.components.AuroraCardTopOverlay
 import eu.kanade.presentation.components.AuroraTabRow
 import eu.kanade.presentation.components.LocalTabState
 import eu.kanade.presentation.components.buildAuroraCoverImageRequest
@@ -618,10 +622,9 @@ private fun NovelLibraryCompactGridItem(
         errorPainter = placeholderPainter,
         coverBadgeStart = {
             if (badgeState.showDownloaded) {
-                Badge(
-                    text = stringResource(AYMR.strings.aurora_downloaded),
+                NovelDownloadedBadge(
                     color = MaterialTheme.colorScheme.tertiary,
-                    textColor = MaterialTheme.colorScheme.onTertiary,
+                    contentColor = MaterialTheme.colorScheme.onTertiary,
                 )
             }
             UnviewedBadge(count = badgeState.unreadCount ?: 0L)
@@ -814,6 +817,8 @@ private fun NovelLibraryAuroraCard(
     }
 }
 
+private val DownloadedLabelMinWidth = 56.dp
+
 @Composable
 private fun NovelAuroraBadgeGroup(
     badgeState: NovelLibraryBadgeState,
@@ -833,10 +838,9 @@ private fun NovelAuroraBadgeGroup(
 
     BadgeGroup {
         if (badgeState.showDownloaded) {
-            Badge(
-                text = stringResource(AYMR.strings.aurora_downloaded),
+            NovelDownloadedBadge(
                 color = badgeContainerColor,
-                textColor = badgeTextColor,
+                contentColor = badgeTextColor,
                 shape = RoundedCornerShape(4.dp),
             )
         }
@@ -855,6 +859,32 @@ private fun NovelAuroraBadgeGroup(
                 color = badgeContainerColor,
                 textColor = badgeTextColor,
                 shape = RoundedCornerShape(4.dp),
+            )
+        }
+    }
+}
+
+/** A single word cannot wrap, so covers too narrow for the label get an icon instead. */
+@Composable
+private fun NovelDownloadedBadge(
+    color: Color,
+    contentColor: Color,
+    shape: Shape = RectangleShape,
+) {
+    BoxWithConstraints {
+        if (maxWidth >= DownloadedLabelMinWidth) {
+            Badge(
+                text = stringResource(AYMR.strings.aurora_downloaded),
+                color = color,
+                textColor = contentColor,
+                shape = shape,
+            )
+        } else {
+            Badge(
+                imageVector = Icons.Outlined.Download,
+                color = color,
+                iconColor = contentColor,
+                shape = shape,
             )
         }
     }
@@ -936,81 +966,6 @@ private fun NovelLibraryAuroraCoverOnlyCard(
                 )
             }
 
-            if (badgeState.hasBadge()) {
-                BadgeGroup(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(6.dp),
-                ) {
-                    if (badgeState.showDownloaded) {
-                        Badge(
-                            text = stringResource(AYMR.strings.aurora_downloaded),
-                            color = colors.accent,
-                            textColor = colors.textOnAccent,
-                            shape = RoundedCornerShape(4.dp),
-                        )
-                    }
-                    badgeState.unreadCount?.let {
-                        Badge(
-                            text = it.toString(),
-                            color = colors.accent,
-                            textColor = colors.textOnAccent,
-                            shape = RoundedCornerShape(4.dp),
-                        )
-                    }
-                    badgeState.language?.let {
-                        Badge(
-                            // H12: locale-sensitive uppercase() mangled ISO language codes.
-                            text = it.uppercase(java.util.Locale.ROOT),
-                            color = colors.accent,
-                            textColor = colors.textOnAccent,
-                            shape = RoundedCornerShape(4.dp),
-                        )
-                    }
-                }
-            }
-
-            if (topEndBadge != null || menuContent != null) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    topEndBadge?.invoke()
-
-                    if (menuContent != null) {
-                        Box {
-                            FilledIconButton(
-                                onClick = {
-                                    appHaptics.tap()
-                                    showMenu = true
-                                },
-                                modifier = Modifier.size(28.dp),
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = colors.surface.copy(alpha = 0.9f),
-                                    contentColor = colors.textPrimary,
-                                ),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.MoreVert,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-
-                            AuroraEntryDropdownMenu(
-                                expanded = showMenu,
-                                onDismissRequest = { showMenu = false },
-                            ) {
-                                menuContent { showMenu = false }
-                            }
-                        }
-                    }
-                }
-            }
-
             if (onClickContinueViewing != null) {
                 FilledIconButton(
                     onClick = onClickContinueViewing,
@@ -1030,6 +985,56 @@ private fun NovelLibraryAuroraCoverOnlyCard(
                     )
                 }
             }
+
+            // After the button, so on tiny covers it cannot hide a count.
+            AuroraCardTopOverlay(
+                badge = if (badgeState.hasBadge()) {
+                    { NovelAuroraBadgeGroup(badgeState = badgeState, glowStyle = false) }
+                } else {
+                    null
+                },
+                topEnd = if (topEndBadge != null || menuContent != null) {
+                    {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            topEndBadge?.invoke()
+
+                            if (menuContent != null) {
+                                Box {
+                                    FilledIconButton(
+                                        onClick = {
+                                            appHaptics.tap()
+                                            showMenu = true
+                                        },
+                                        modifier = Modifier.size(28.dp),
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = colors.surface.copy(alpha = 0.9f),
+                                            contentColor = colors.textPrimary,
+                                        ),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.MoreVert,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+
+                                    AuroraEntryDropdownMenu(
+                                        expanded = showMenu,
+                                        onDismissRequest = { showMenu = false },
+                                    ) {
+                                        menuContent { showMenu = false }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
         }
     }
 }

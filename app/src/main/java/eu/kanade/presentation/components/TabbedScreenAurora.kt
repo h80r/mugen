@@ -188,8 +188,8 @@ fun TabbedScreenAurora(
     extraActionGapAfterTitle: String? = null,
     extraHeaderContent: @Composable () -> Unit = {},
     backgroundOverlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
-    disablePagerScroll: Boolean = false,
     beyondViewportPageCount: Int = 0,
+    pagerModifier: Modifier = Modifier,
 ) {
     val auroraAdaptiveSpec = rememberAuroraAdaptiveSpec()
     val contentMaxWidthDp = auroraAdaptiveSpec.updatesMaxWidthDp ?: auroraAdaptiveSpec.entryMaxWidthDp
@@ -423,12 +423,11 @@ fun TabbedScreenAurora(
                         )
                     }
                     HorizontalPager(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = pagerModifier.fillMaxSize(),
                         state = state,
                         beyondViewportPageCount = beyondViewportPageCount.coerceAtLeast(0),
                         key = { it },
                         verticalAlignment = Alignment.Top,
-                        userScrollEnabled = !disablePagerScroll,
                     ) { page ->
                         CompositionLocalProvider(LocalTabState provides sharedTabState) {
                             Box(

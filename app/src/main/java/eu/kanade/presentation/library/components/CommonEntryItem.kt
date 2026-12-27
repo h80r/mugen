@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -75,6 +76,8 @@ private val ContinueViewingButtonIconSizeLarge = 20.dp
 
 private val ContinueViewingButtonGridPadding = 6.dp
 private val ContinueViewingButtonListSpacing = 8.dp
+
+private val MergedBadgesMaxWidth = 104.dp
 
 private const val GRID_SELECTED_COVER_ALPHA = 0.76f
 
@@ -286,59 +289,63 @@ private fun EntryGridCover(
     ) {
         cover()
         content?.invoke(this)
-        if (badgesStart != null) {
-            BadgeGroup(
-                modifier = Modifier
-                    .padding(4.dp)
-                    .align(Alignment.TopStart),
-                content = badgesStart,
-            )
-        }
-
-        if (badgesEnd != null) {
-            BadgeGroup(
-                modifier = Modifier
-                    .padding(4.dp)
-                    .align(Alignment.TopEnd),
-                content = badgesEnd,
-            )
-        }
-
-        if (topEndBadge != null || menuContent != null) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+        BoxWithConstraints(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth(),
+        ) {
+            // Narrow covers cannot fit both groups side by side, so they share one that wraps.
+            val mergeBadges = badgesStart != null && badgesEnd != null && maxWidth < MergedBadgesMaxWidth
+            // One row, so the start badges wrap in the width the end column leaves them.
+            Row(
+                modifier = Modifier.padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                topEndBadge?.invoke(this@Box)
-
-                if (menuContent != null) {
-                    Box {
-                        FilledIconButton(
-                            onClick = {
-                                appHaptics.tap()
-                                showMenu = true
-                            },
-                            modifier = Modifier.size(28.dp),
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.MoreVert,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
+                Box(modifier = Modifier.weight(1f)) {
+                    if (badgesStart != null) {
+                        BadgeGroup {
+                            badgesStart()
+                            if (mergeBadges) badgesEnd?.invoke(this)
                         }
+                    }
+                }
 
-                        AuroraEntryDropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                        ) {
-                            menuContent { showMenu = false }
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (badgesEnd != null && !mergeBadges) {
+                        BadgeGroup(content = badgesEnd)
+                    }
+
+                    topEndBadge?.invoke(this@Box)
+
+                    if (menuContent != null) {
+                        Box {
+                            FilledIconButton(
+                                onClick = {
+                                    appHaptics.tap()
+                                    showMenu = true
+                                },
+                                modifier = Modifier.size(28.dp),
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.MoreVert,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+
+                            AuroraEntryDropdownMenu(
+                                expanded = showMenu,
+                                onDismissRequest = { showMenu = false },
+                            ) {
+                                menuContent { showMenu = false }
+                            }
                         }
                     }
                 }

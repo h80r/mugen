@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -172,58 +173,6 @@ fun AuroraCard(
                     )
                 }
 
-                // Badge overlay (e.g. Unread count)
-                if (badge != null) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(6.dp),
-                    ) {
-                        badge()
-                    }
-                }
-
-                if (topEndBadge != null || menuContent != null) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp),
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        topEndBadge?.invoke()
-
-                        if (menuContent != null) {
-                            Box {
-                                FilledIconButton(
-                                    onClick = {
-                                        appHaptics.tap()
-                                        showMenu = true
-                                    },
-                                    modifier = Modifier.size(28.dp),
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = colors.surface.copy(alpha = 0.9f),
-                                        contentColor = colors.textPrimary,
-                                    ),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.MoreVert,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-
-                                AuroraEntryDropdownMenu(
-                                    expanded = showMenu,
-                                    onDismissRequest = { showMenu = false },
-                                ) {
-                                    menuContent { showMenu = false }
-                                }
-                            }
-                        }
-                    }
-                }
-
                 if (onClickContinueViewing != null) {
                     FilledIconButton(
                         onClick = {
@@ -246,6 +195,52 @@ fun AuroraCard(
                         )
                     }
                 }
+
+                // After the button, so on tiny covers it cannot hide a count.
+                AuroraCardTopOverlay(
+                    badge = badge,
+                    topEnd = if (topEndBadge != null || menuContent != null) {
+                        {
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                topEndBadge?.invoke()
+
+                                if (menuContent != null) {
+                                    Box {
+                                        FilledIconButton(
+                                            onClick = {
+                                                appHaptics.tap()
+                                                showMenu = true
+                                            },
+                                            modifier = Modifier.size(28.dp),
+                                            colors = IconButtonDefaults.filledIconButtonColors(
+                                                containerColor = colors.surface.copy(alpha = 0.9f),
+                                                contentColor = colors.textPrimary,
+                                            ),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.MoreVert,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+
+                                        AuroraEntryDropdownMenu(
+                                            expanded = showMenu,
+                                            onDismissRequest = { showMenu = false },
+                                        ) {
+                                            menuContent { showMenu = false }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                )
             }
 
             if (showTextContent) {
@@ -309,6 +304,48 @@ fun AuroraCard(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Below this the end slot leaves too little room beside it for a four-digit count. */
+private val TopOverlayStackMaxWidth = 68.dp
+
+/**
+ * Top edge of a card cover. The end slot keeps its own space, so the badges wrap in what is left
+ * instead of running underneath it - or go below it when the card is too narrow for both.
+ */
+@Composable
+internal fun BoxScope.AuroraCardTopOverlay(
+    badge: @Composable (() -> Unit)?,
+    topEnd: @Composable (() -> Unit)?,
+) {
+    if (badge == null && topEnd == null) return
+    BoxWithConstraints(
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .fillMaxWidth(),
+    ) {
+        if (topEnd != null && maxWidth < TopOverlayStackMaxWidth) {
+            Column(
+                modifier = Modifier.padding(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Box(modifier = Modifier.align(Alignment.End)) {
+                    topEnd()
+                }
+                badge?.invoke()
+            }
+        } else {
+            Row(
+                modifier = Modifier.padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    badge?.invoke()
+                }
+                topEnd?.invoke()
             }
         }
     }

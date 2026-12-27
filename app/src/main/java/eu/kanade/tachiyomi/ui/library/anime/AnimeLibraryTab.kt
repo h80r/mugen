@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -106,9 +107,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastAll
@@ -202,6 +206,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -236,6 +241,10 @@ import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import eu.kanade.presentation.library.anime.components.AddToSeriesDialog as AnimeAddToSeriesDialog
 import eu.kanade.presentation.library.anime.components.CreateSeriesDialog as AnimeCreateSeriesDialog
 import eu.kanade.presentation.library.manga.components.AddToSeriesDialog as MangaAddToSeriesDialog
@@ -781,6 +790,91 @@ data object AnimeLibraryTab : Tab {
             }
         }
 
+        val animeCategoryPagerState = rememberAuroraCategoryPagerState(
+            categoryIndex = animeCategoryIndex,
+            pageCount = { animeStateHolder.value.categories.size },
+            isCurrentSection = auroraCurrentSection == Section.Anime,
+            activeCategoryIndex = { screenModel.activeCategoryIndex },
+            onCategorySettled = { screenModel.activeCategoryIndex = it },
+        )
+        val mangaCategoryPagerState = rememberAuroraCategoryPagerState(
+            categoryIndex = mangaCategoryIndex,
+            pageCount = { mangaStateHolder.value.categories.size },
+            isCurrentSection = auroraCurrentSection == Section.Manga,
+            activeCategoryIndex = { mangaScreenModel.activeCategoryIndex },
+            onCategorySettled = { mangaScreenModel.activeCategoryIndex = it },
+        )
+        val novelCategoryPagerState = rememberAuroraCategoryPagerState(
+            categoryIndex = novelCategoryIndex,
+            pageCount = { novelStateHolder.value.categories.size },
+            isCurrentSection = auroraCurrentSection == Section.Novel,
+            activeCategoryIndex = { sharedNovelScreenModel.activeCategoryIndex },
+            onCategorySettled = { sharedNovelScreenModel.activeCategoryIndex = it },
+        )
+        val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val minFlingVelocityPx = with(LocalDensity.current) { AURORA_LIBRARY_MIN_FLING_VELOCITY.toPx() }
+        val currentSections by rememberUpdatedState(availableSections)
+        // Sits outside the section pager, so it sees every page drag whether the category pager or
+        // the section pager itself picked it up - but not the header's own horizontal scrolling.
+        val categorySwipeConnection = remember(isRtl, minFlingVelocityPx, auroraPagerState) {
+            object : NestedScrollConnection {
+                private var settleJob: Job? = null
+
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (source != NestedScrollSource.UserInput || available.x == 0f) return Offset.Zero
+                    settleJob?.cancel()
+                    val categoryPagerOf: (Section) -> PagerState = { section ->
+                        when (section) {
+                            Section.Anime -> animeCategoryPagerState
+                            Section.Manga -> mangaCategoryPagerState
+                            Section.Novel -> novelCategoryPagerState
+                        }
+                    }
+                    val sectionIndex = auroraPagerState.currentPage
+                    val section = currentSections.getOrNull(sectionIndex) ?: return Offset.Zero
+                    val categoryPager = categoryPagerOf(section)
+                    // Mid-drag the target is already decided; only the start of a move counts.
+                    if (!auroraPagerState.isAtPageRest() || !categoryPager.isAtPageRest()) return Offset.Zero
+
+                    val forward = (available.x < 0f) != isRtl
+                    val target = resolveAuroraLibrarySwipeTarget(
+                        forward = forward,
+                        categoryIndex = categoryPager.currentPage,
+                        categoryCount = categoryPager.pageCount,
+                        sectionIndex = sectionIndex,
+                        sectionCount = currentSections.size,
+                    )
+                    if (target is AuroraLibrarySwipeTarget.Section) {
+                        val targetPager = categoryPagerOf(currentSections[target.index])
+                        // Zero while the section is still loading: keep its remembered category.
+                        if (targetPager.pageCount > 0) {
+                            targetPager.requestScrollToPage(
+                                resolveAuroraLibraryEntryCategoryIndex(forward, targetPager.pageCount),
+                            )
+                        }
+                    }
+                    return Offset.Zero
+                }
+
+                // The category pager swallows the fling velocity even with nowhere left to go, so
+                // a short flick past the last category would spring back. Settle the section here.
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    if (auroraPagerState.isAtPageRest()) return Velocity.Zero
+                    val forwardVelocity = if (isRtl) available.x else -available.x
+                    val targetSection = resolveAuroraLibraryFlingSection(
+                        position = auroraPagerState.currentPage + auroraPagerState.currentPageOffsetFraction,
+                        forwardVelocity = forwardVelocity,
+                        minFlingVelocity = minFlingVelocityPx,
+                    ).coerceIn(0, auroraPagerState.pageCount - 1)
+                    // This call runs in the section being left, which is disposed once it slides
+                    // off, so the animation runs in the tab's scope rather than depend on it.
+                    settleJob = scope.launch { auroraPagerState.animateScrollToPage(targetSection) }
+                    settleJob?.join()
+                    return available
+                }
+            }
+        }
+
         val animeTab = TabContent(
             titleRes = AYMR.strings.label_anime,
             searchEnabled = true,
@@ -791,31 +885,8 @@ data object AnimeLibraryTab : Tab {
                 if (state.isLoading) {
                     return@TabContent LoadingScreen(Modifier.padding(contentPadding))
                 }
-                val pagerState = rememberPagerState(
-                    initialPage = animeCategoryIndex,
-                    pageCount = { state.categories.size },
-                )
-                // Sync pager → model only when the pager has settled: this cannot
-                // interleave with programmatic animations and never drops a user
-                // swipe performed mid-animation (the old flag-based sync could).
-                LaunchedEffect(pagerState) {
-                    snapshotFlow { pagerState.currentPage to pagerState.isScrollInProgress }
-                        .collect { (page, scrolling) ->
-                            // B3: skip transient empty-category settles (pageCount = 0 right after
-                            // returning from a pushed screen) and redundant rewrites of the same page.
-                            if (!scrolling && pagerState.pageCount > 0 && page != screenModel.activeCategoryIndex) {
-                                screenModel.activeCategoryIndex = page
-                            }
-                        }
-                }
-                // When model changes from tap → animate pager
-                LaunchedEffect(animeCategoryIndex) {
-                    if (animeCategoryIndex != pagerState.currentPage) {
-                        pagerState.animateScrollToPage(animeCategoryIndex)
-                    }
-                }
                 HorizontalPager(
-                    state = pagerState,
+                    state = animeCategoryPagerState,
                     modifier = Modifier.fillMaxSize(),
                     verticalAlignment = Alignment.Top,
                     userScrollEnabled = swipeSwitchesCategories && state.categories.size > 1,
@@ -895,30 +966,8 @@ data object AnimeLibraryTab : Tab {
                 if (mangaState.isLoading) {
                     return@TabContent LoadingScreen(Modifier.padding(contentPadding))
                 }
-                val pagerState = rememberPagerState(
-                    initialPage = mangaCategoryIndex,
-                    pageCount = { mangaState.categories.size },
-                )
-                // Settled-page sync (see anime tab comment): race-free pager → model.
-                LaunchedEffect(pagerState) {
-                    snapshotFlow { pagerState.currentPage to pagerState.isScrollInProgress }
-                        .collect { (page, scrolling) ->
-                            // B3: skip transient empty-category settles (pageCount = 0 right after
-                            // returning from a pushed screen) and redundant rewrites of the same page.
-                            if (!scrolling && pagerState.pageCount > 0 &&
-                                page != mangaScreenModel.activeCategoryIndex
-                            ) {
-                                mangaScreenModel.activeCategoryIndex = page
-                            }
-                        }
-                }
-                LaunchedEffect(mangaCategoryIndex) {
-                    if (mangaCategoryIndex != pagerState.currentPage) {
-                        pagerState.animateScrollToPage(mangaCategoryIndex)
-                    }
-                }
                 HorizontalPager(
-                    state = pagerState,
+                    state = mangaCategoryPagerState,
                     modifier = Modifier.fillMaxSize(),
                     verticalAlignment = Alignment.Top,
                     userScrollEnabled = swipeSwitchesCategories && mangaState.categories.size > 1,
@@ -1008,31 +1057,8 @@ data object AnimeLibraryTab : Tab {
                     return@TabContent LoadingScreen(Modifier.padding(contentPadding))
                 }
 
-                val pagerState = rememberPagerState(
-                    initialPage = novelCategoryIndex,
-                    pageCount = { novelState.categories.size },
-                )
-                // Settled-page sync (see anime tab comment): race-free pager → model.
-                LaunchedEffect(pagerState) {
-                    snapshotFlow { pagerState.currentPage to pagerState.isScrollInProgress }
-                        .collect { (page, scrolling) ->
-                            // B3: skip transient empty-category settles (pageCount = 0 right after
-                            // returning from a pushed screen) and redundant rewrites of the same page.
-                            if (!scrolling &&
-                                pagerState.pageCount > 0 &&
-                                page != activeNovelScreenModel.activeCategoryIndex
-                            ) {
-                                activeNovelScreenModel.activeCategoryIndex = page
-                            }
-                        }
-                }
-                LaunchedEffect(novelCategoryIndex) {
-                    if (novelCategoryIndex != pagerState.currentPage) {
-                        pagerState.animateScrollToPage(novelCategoryIndex)
-                    }
-                }
                 HorizontalPager(
-                    state = pagerState,
+                    state = novelCategoryPagerState,
                     modifier = Modifier.fillMaxSize(),
                     verticalAlignment = Alignment.Top,
                     userScrollEnabled = swipeSwitchesCategories && novelState.categories.size > 1,
@@ -1718,6 +1744,11 @@ data object AnimeLibraryTab : Tab {
                                 Modifier
                             },
                         ),
+                        pagerModifier = if (swipeSwitchesCategories) {
+                            Modifier.nestedScroll(categorySwipeConnection)
+                        } else {
+                            Modifier
+                        },
                         titleRes = null,
                         tabs = auroraTabs,
                         state = auroraPagerState,
@@ -1877,7 +1908,6 @@ data object AnimeLibraryTab : Tab {
                                 },
                             )
                         },
-                        disablePagerScroll = swipeSwitchesCategories,
                     )
                 }
             }
@@ -3197,6 +3227,99 @@ internal fun shouldShowAuroraSearchField(
     searchQuery: String?,
 ): Boolean {
     return isSearchExpanded || searchQuery != null
+}
+
+internal sealed interface AuroraLibrarySwipeTarget {
+    data class Category(val index: Int) : AuroraLibrarySwipeTarget
+    data class Section(val index: Int) : AuroraLibrarySwipeTarget
+    data object None : AuroraLibrarySwipeTarget
+}
+
+/**
+ * Where a horizontal swipe leads when swiping is set to change categories: the next category in
+ * that direction, or the adjacent section once the categories run out.
+ */
+internal fun resolveAuroraLibrarySwipeTarget(
+    forward: Boolean,
+    categoryIndex: Int,
+    categoryCount: Int,
+    sectionIndex: Int,
+    sectionCount: Int,
+): AuroraLibrarySwipeTarget {
+    val step = if (forward) 1 else -1
+    val nextCategory = categoryIndex + step
+    val nextSection = sectionIndex + step
+    return when {
+        nextCategory in 0 until categoryCount -> AuroraLibrarySwipeTarget.Category(nextCategory)
+        nextSection in 0 until sectionCount -> AuroraLibrarySwipeTarget.Section(nextSection)
+        else -> AuroraLibrarySwipeTarget.None
+    }
+}
+
+/** Category shown on entering a section by swipe, so the sequence reads as continuous. */
+internal fun resolveAuroraLibraryEntryCategoryIndex(forward: Boolean, categoryCount: Int): Int {
+    return if (forward) 0 else (categoryCount - 1).coerceAtLeast(0)
+}
+
+/** Per second; same threshold the pager uses for its own flings. */
+private val AURORA_LIBRARY_MIN_FLING_VELOCITY = 400.dp
+
+/** Section a released drag settles on; [position] is the fractional page, 1.3 being 30% past page 1. */
+internal fun resolveAuroraLibraryFlingSection(
+    position: Float,
+    forwardVelocity: Float,
+    minFlingVelocity: Float,
+): Int {
+    return when {
+        forwardVelocity >= minFlingVelocity -> ceil(position).toInt()
+        forwardVelocity <= -minFlingVelocity -> floor(position).toInt()
+        else -> position.roundToInt()
+    }
+}
+
+private fun PagerState.isAtPageRest(): Boolean = abs(currentPageOffsetFraction) < 0.001f
+
+/**
+ * Category pager of one section, kept in sync with the persisted category.
+ *
+ * Held outside the section page because that page only exists while it is on screen, and a swipe
+ * has to position the section it is about to enter.
+ */
+@Composable
+private fun rememberAuroraCategoryPagerState(
+    categoryIndex: Int,
+    pageCount: () -> Int,
+    isCurrentSection: Boolean,
+    activeCategoryIndex: () -> Int,
+    onCategorySettled: (Int) -> Unit,
+): PagerState {
+    val currentPageCount by rememberUpdatedState(pageCount)
+    val currentActiveCategoryIndex by rememberUpdatedState(activeCategoryIndex)
+    val currentOnCategorySettled by rememberUpdatedState(onCategorySettled)
+    val pagerState = remember { PagerState(currentPage = activeCategoryIndex()) { currentPageCount() } }
+    // Sync pager -> model only once settled: this cannot interleave with programmatic animations
+    // and never drops a user swipe performed mid-animation.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage to pagerState.isScrollInProgress }
+            .collect { (page, scrolling) ->
+                // B3: skip transient empty-category settles (pageCount = 0 while loading) and
+                // redundant rewrites of the same page.
+                if (!scrolling && pagerState.pageCount > 0 && page != currentActiveCategoryIndex()) {
+                    currentOnCategorySettled(page)
+                }
+            }
+    }
+    // Sync model -> pager. An off-screen pager has no layout to animate, so it jumps.
+    val hasCategories = pageCount() > 0
+    LaunchedEffect(categoryIndex, hasCategories) {
+        if (!hasCategories || categoryIndex == pagerState.currentPage) return@LaunchedEffect
+        if (isCurrentSection) {
+            pagerState.animateScrollToPage(categoryIndex)
+        } else {
+            pagerState.requestScrollToPage(categoryIndex)
+        }
+    }
+    return pagerState
 }
 
 internal fun coerceAuroraLibraryCategoryIndex(requestedIndex: Int, categoryCount: Int): Int {

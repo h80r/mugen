@@ -26,44 +26,64 @@ class AuroraCategorySwipeTest {
         coerceAuroraLibraryCategoryIndex(requestedIndex = 1, categoryCount = 3) shouldBe 1
     }
 
+    private fun swipe(forward: Boolean, category: Int, categories: Int, section: Int = 1) =
+        resolveAuroraLibrarySwipeTarget(
+            forward = forward,
+            categoryIndex = category,
+            categoryCount = categories,
+            sectionIndex = section,
+            sectionCount = 3,
+        )
+
     @Test
-    fun `category swipe forward returns next index when within bounds`() {
-        val current = 0
-        val forward = true
-        val size = 3
-        val target = if (forward) (current + 1).coerceAtMost(size - 1) else (current - 1).coerceAtLeast(0)
-        target shouldBe 1
+    fun `middle category moves to the adjacent category`() {
+        swipe(forward = true, category = 1, categories = 3) shouldBe AuroraLibrarySwipeTarget.Category(2)
+        swipe(forward = false, category = 1, categories = 3) shouldBe AuroraLibrarySwipeTarget.Category(0)
     }
 
     @Test
-    fun `category swipe backward returns previous index when within bounds`() {
-        val current = 2
-        val forward = false
-        val size = 3
-        val target = if (forward) (current + 1).coerceAtMost(size - 1) else (current - 1).coerceAtLeast(0)
-        target shouldBe 1
+    fun `last category hands off forward only`() {
+        swipe(forward = true, category = 2, categories = 3) shouldBe AuroraLibrarySwipeTarget.Section(2)
+        swipe(forward = false, category = 2, categories = 3) shouldBe AuroraLibrarySwipeTarget.Category(1)
     }
 
     @Test
-    fun `category swipe forward at last index stays`() {
-        val current = 2
-        val forward = true
-        val size = 3
-        val target = if (forward) (current + 1).coerceAtMost(size - 1) else (current - 1).coerceAtLeast(0)
-        target shouldBe 2
+    fun `first category hands off backward only`() {
+        swipe(forward = false, category = 0, categories = 3) shouldBe AuroraLibrarySwipeTarget.Section(0)
+        swipe(forward = true, category = 0, categories = 3) shouldBe AuroraLibrarySwipeTarget.Category(1)
     }
 
     @Test
-    fun `category swipe backward at first index stays`() {
-        val current = 0
-        val forward = false
-        val size = 3
-        val target = if (forward) (current + 1).coerceAtMost(size - 1) else (current - 1).coerceAtLeast(0)
-        target shouldBe 0
+    fun `section with no or one category always hands off`() {
+        for (categories in 0..1) {
+            swipe(forward = true, category = 0, categories = categories) shouldBe AuroraLibrarySwipeTarget.Section(2)
+            swipe(forward = false, category = 0, categories = categories) shouldBe AuroraLibrarySwipeTarget.Section(0)
+        }
     }
 
     @Test
-    fun `category swipe with single category does nothing`() {
-        (1 > 1) shouldBe false
+    fun `outer edges of the first and last section lead nowhere`() {
+        swipe(forward = false, category = 0, categories = 3, section = 0) shouldBe AuroraLibrarySwipeTarget.None
+        swipe(forward = true, category = 2, categories = 3, section = 2) shouldBe AuroraLibrarySwipeTarget.None
+        swipe(forward = true, category = 0, categories = 0, section = 2) shouldBe AuroraLibrarySwipeTarget.None
+    }
+
+    @Test
+    fun `entering a section opens the category nearest to the previous one`() {
+        resolveAuroraLibraryEntryCategoryIndex(forward = true, categoryCount = 3) shouldBe 0
+        resolveAuroraLibraryEntryCategoryIndex(forward = false, categoryCount = 3) shouldBe 2
+        resolveAuroraLibraryEntryCategoryIndex(forward = false, categoryCount = 0) shouldBe 0
+    }
+
+    @Test
+    fun `flick settles in its direction and a slow release on the nearest section`() {
+        fun settle(position: Float, velocity: Float) =
+            resolveAuroraLibraryFlingSection(position, forwardVelocity = velocity, minFlingVelocity = 100f)
+
+        settle(1.2f, 500f) shouldBe 2
+        settle(0.8f, -500f) shouldBe 0
+        settle(1.2f, -500f) shouldBe 1
+        settle(1.2f, 0f) shouldBe 1
+        settle(1.7f, 0f) shouldBe 2
     }
 }
