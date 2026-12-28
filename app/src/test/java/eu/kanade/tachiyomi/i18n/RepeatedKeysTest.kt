@@ -16,8 +16,6 @@ class RepeatedKeysTest {
         val different = listOf(I18nResourceFiles.BASE_LOCALE, "pt-rBR").flatMap { locale ->
             val (first, second) = I18nResourceFiles.MODULES.map { I18nResourceFiles.load(it, locale) }
             first.keys.intersect(second.keys)
-                // To be removed by the change `remove-achievement-residue`
-                .filterNot { it.startsWith("string:achievement_") }
                 .filter { first.getValue(it).texts != second.getValue(it).texts }
                 .map { "$locale $it" }
         }

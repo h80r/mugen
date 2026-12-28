@@ -14,7 +14,6 @@ interface ActivityDataRepository {
     suspend fun recordWatching(id: Long, episodesCount: Int, durationMs: Long = 0)
     suspend fun recordAppSession(durationMs: Long)
     suspend fun recordAppOpen()
-    suspend fun recordAchievementUnlock()
     suspend fun decrementAchievementUnlock()
     suspend fun getLastTwelveMonthsStats(): List<Pair<java.time.YearMonth, MonthStats>>
 

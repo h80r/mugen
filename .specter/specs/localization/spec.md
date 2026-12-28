@@ -33,7 +33,7 @@ All user-facing text rendered in Compose UI SHALL be sourced from a moko-resourc
 - THEN it is added as a key in `base/strings.xml` (with a corresponding `pt-rBR` translation) and referenced via `stringResource`/`MR.strings`, not written as a literal
 
 ### Requirement: Repeated keys agree
-When a string key exists in both `i18n` and `i18n-aniyomi`, the system SHALL give it the same text in both, because Android always shows the `i18n` copy. The `achievement_*` keys are excluded until they are removed.
+When a string key exists in both `i18n` and `i18n-aniyomi`, the system SHALL give it the same text in both, because Android always shows the `i18n` copy.
 
 #### Scenario: Copies that differ
 - GIVEN a key in both modules with different texts, in English or Brazilian Portuguese

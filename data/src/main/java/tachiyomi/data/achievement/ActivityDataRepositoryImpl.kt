@@ -157,17 +157,8 @@ class ActivityDataRepositoryImpl(
         )
     }
 
-    override suspend fun recordAchievementUnlock() {
-        val today = todayProvider().format(dateFormatter)
-        database.activityLogQueries.incrementAchievements(
-            date = today,
-            last_updated = System.currentTimeMillis(),
-        )
-        logcat { "Recorded achievement unlock for $today" }
-    }
-
     /**
-     * Откат recordAchievementUnlock (Task 10, debug-reset): уменьшает счётчик
+     * Откат выдачи награды (Task 10, debug-reset): уменьшает счётчик
      * СЕГОДНЯШНЕГО дня с гардом MAX(0, x-1) в SQL. Аппроксимация: если награда
      * выдавалась в другой день, его строка не корректируется; level=4 не откатывается.
      */
