@@ -1,10 +1,10 @@
 # Copyright Policy / DMCA Notice
 
-_Last updated: 2026-06-25_
+_Last updated: 2026-12-28_
 
-The Tadami project respects intellectual property rights and **does not host or
+The mugen project respects intellectual property rights and **does not host or
 distribute copyrighted content**. This repository contains **software source code
-only**. Tadami does not ship sources, extensions, or repositories, and does not
+only**. mugen does not ship sources, extensions, or repositories, and does not
 host the third-party content delivered by user-added sources.
 
 ## Reporting material in this repository
@@ -23,16 +23,16 @@ please send a notice that includes all of the following:
    behalf.
 6. Your physical or electronic signature.
 
-**Where to send:** please send your notice by email to **[jannople7@gmail.com](mailto:jannople7@gmail.com)** (or open a confidential security/legal report on GitHub).
+**Where to send:** please send your notice by email to **[social@h80r.dev](mailto:social@h80r.dev)** (or open a confidential security/legal report on GitHub).
 
 We will review valid notices and act accordingly, which may include removing or
 disabling the identified material.
 
 ## Content delivered by user-added sources
 
-Tadami **does not host** the content delivered by third-party sources that a user
+mugen **does not host** the content delivered by third-party sources that a user
 chooses to add. If your notice concerns such content, it should be directed to
-the operators of those sources or to their hosting providers, not to the Tadami
+the operators of those sources or to their hosting providers, not to the mugen
 project, which has no control over them.
 
 ## Counter-notice

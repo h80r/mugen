@@ -204,7 +204,7 @@ class DiscoveryRestoreSettlementTest {
             extensionsRestorer = mockk(),
             translationConfigurationRestorer = translation,
             decodeBackup = { _, policy ->
-                DecodedBackup(payload, BackupOrigin.TADAMI, policy)
+                DecodedBackup(payload, BackupOrigin.MUGEN, policy)
             }, afterRestoreDiscovery = after,
         )
     }
@@ -267,7 +267,7 @@ class DiscoveryRestoreSettlementTest {
             extensionsRestorer = mockk(),
             translationConfigurationRestorer = translation,
             decodeBackup = { _, policy ->
-                DecodedBackup(payload, BackupOrigin.TADAMI, policy)
+                DecodedBackup(payload, BackupOrigin.MUGEN, policy)
             },
             afterRestoreDiscovery = { calls += it },
         )

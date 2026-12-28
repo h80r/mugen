@@ -9,11 +9,11 @@ package eu.kanade.tachiyomi.data.backup
  * every device.
  */
 enum class BackupOrigin {
-    /** Native Tadami backup: sections are already split (field 1 manga, 501 anime, 508 novel). */
-    TADAMI,
+    /** Native mugen backup: sections are already split (field 1 manga, 501 anime, 508 novel). */
+    MUGEN,
 
-    /** Tadami sister app compatible export: Mihon shaped, but carries a Tadami manifest. */
-    TADAMI_SISTER,
+    /** mugen sister app compatible export: Mihon shaped, but carries a mugen manifest. */
+    MUGEN_SISTER,
 
     /** Legacy Aniyomi/Tadami backup: anime at field 3, novel at field 5. */
     LEGACY_ANIYOMI,
@@ -31,9 +31,9 @@ enum class BackupOrigin {
     LNREADER,
     ;
 
-    /** Backups written by Tadami itself, where the declared sections are authoritative. */
+    /** Backups written by mugen itself, where the declared sections are authoritative. */
     val isNative: Boolean
-        get() = this == TADAMI || this == LEGACY_ANIYOMI
+        get() = this == MUGEN || this == LEGACY_ANIYOMI
 
     /** Mihon and its forks: one shared manga section, no reliable media type information. */
     val isMihonDerived: Boolean
@@ -43,14 +43,14 @@ enum class BackupOrigin {
 /**
  * Explicit, user chosen rules applied to a single restore.
  *
- * A markerless Tadami sister backup is byte for byte indistinguishable from a real Mihon backup, so
+ * A markerless mugen sister backup is byte for byte indistinguishable from a real Mihon backup, so
  * the novels inside it cannot be recovered without the user telling us that the file came from
- * Tadami. That decision travels with the restore as this policy instead of a global flag, so a
+ * mugen. That decision travels with the restore as this policy instead of a global flag, so a
  * background or auto restore can never silently reclassify a library.
  */
 data class BackupImportPolicy(
     /**
-     * When true, a markerless Mihon shaped payload is treated as an old Tadami sister export and a
+     * When true, a markerless Mihon shaped payload is treated as an old mugen sister export and a
      * conservative novel fallback is allowed: an entry moves to the novel section only when its
      * source is unambiguously known as a novel source and not as a manga or anime source.
      */

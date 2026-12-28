@@ -28,13 +28,13 @@ sheet after an update shows that release's changelog.
 
 ## Screenshots
 
-| Home | Library | Update | Browse |
+| Explore | Library | Novels | Sources |
 | --- | --- | --- | --- |
-| <img src="screenshots/1.jpg" alt="Home" width="240" /> | <img src="screenshots/2.jpg" alt="Library" width="240" /> | <img src="screenshots/3.jpg" alt="Update" width="240" /> | <img src="screenshots/4.jpg" alt="Browse" width="240" /> |
+| <img src="screenshots/1.jpg" alt="Explore" width="240" /> | <img src="screenshots/2.jpg" alt="Library" width="240" /> | <img src="screenshots/3.jpg" alt="Novels" width="240" /> | <img src="screenshots/4.jpg" alt="Sources" width="240" /> |
 
-| Title card | Title card 2 | More |
+| Title card | Title card 2 | Settings |
 | --- | --- | --- |
-| <img src="screenshots/5.jpg" alt="Title card" width="240" /> | <img src="screenshots/6.jpg" alt="Title card 2" width="240" /> | <img src="screenshots/7.jpg" alt="More" width="240" /> |
+| <img src="screenshots/5.jpg" alt="Title card" width="240" /> | <img src="screenshots/6.jpg" alt="Title card 2" width="240" /> | <img src="screenshots/7.jpg" alt="Settings" width="240" /> |
 
 ## What Is Different In This Fork
 

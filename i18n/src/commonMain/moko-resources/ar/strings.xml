@@ -203,7 +203,7 @@
     <string name="onboarding_sources_loading">جاري إضافة المستودعات، يرجى الانتظار...</string>
     <string name="onboarding_sources_tip">نصيحة: بعد الإعداد، ستتمكن من تثبيت إضافات لأنواع المحتوى المختارة من قسم \"تصفح\".</string>
     <string name="onboarding_storage_warning_title">تنبيه مهم حول التخزين</string>
-    <string name="onboarding_storage_warning_desc">لا تحدد الدليل الجذر (/storage/emulated/0) أو مجلد \"Android\" النظامي أو مجلد \"Downloads\". على Android 11+ هذه المواقع مقيدة بالتخزين المُنضبط وستؤدي إلى أخطاء في الصلاحيات والقراءة. يُرجى تحديد أو إنشاء مجلد فرعي مخصص بدلاً من ذلك (مثل \"Documents/Tadami\").</string>
+    <string name="onboarding_storage_warning_desc">لا تحدد الدليل الجذر (/storage/emulated/0) أو مجلد \"Android\" النظامي أو مجلد \"Downloads\". على Android 11+ هذه المواقع مقيدة بالتخزين المُنضبط وستؤدي إلى أخطاء في الصلاحيات والقراءة. يُرجى تحديد أو إنشاء مجلد فرعي مخصص بدلاً من ذلك (مثل \"Documents/mugen\").</string>
     <string name="onboarding_language_title">اللغة</string>
     <string name="onboarding_language_desc">اختر لغتك المفضلة. سيتابع الإعداد باللغة المختارة.</string>
     <string name="onboarding_theme_title">المظهر</string>
@@ -238,7 +238,7 @@
 للاستفسارات حول سياسة الخصوصية هذه، يُرجى استخدام صفحة مشكلات GitHub الخاصة بالمشروع أو جهة اتصال القائم على الصيانة المدرجة في المستودع.</string>
     <string name="pref_copyright_dmca_text"># سياسة حقوق النشر / إشعار DMCA\n\n_آخر تحديث: 2026-06-25_\n\nيحترم مشروع تادامي حقوق الملكية الفكرية **ولا يستضيف أو يوزع محتوى محمي بحقوق النشر**. يحتوي هذا المستودع على **كود المصدر فقط**. تادامي لا يوزع مصادر أو إضافات أو مستودعات، ولا يستضيف محتوى الأطراف الثالثة الذي تقدمه المصادر التي يضيفها المستخدم.\n\n## الإبلاغ عن مادة في هذا المستودع\n
 
-إذا كنت تعتقد أن مادة **في هذا المستودع** تنتهك حقوق النشر الخاصة بك، يُرجى إرسال إشعار يتضمن جميع ما يلي:\n\n1. تفاصيل الاتصال بك (الاسم، العنوان، البريد الإلكتروني).\n2. تحديد العمل المحمي بحقوق النشر الذي تدعي أنه تم انتهاكه.\n3. تحديد الملف (الملفات) أو عنوان (عناوين) URL المحددة في هذا المستودع التي تدعي أنها مخالفة.\n4. بيان بأن لديك اعتقاد حسن النية بأن الاستخدام غير مصرح به من قبل مالك حقوق النشر أو وكيله أو القانون.\n5. بيان، تحت طائلة الحنث باليمين، بأن المعلومات في إشعارك دقيقة وأنك مالك حقوق النشر أو مخول بالتصرف نيابة عنه.\n6. توقيعك الفعلي أو الإلكتروني.\n\n**أين ترسل:** يُرجى إرسال إشعارك عبر البريد الإلكتروني إلى **[jannople7@gmail.com](mailto:jannople7@gmail.com)** (أو فتح تقرير أمني سري على GitHub).\n\nسنراجع الإشعارات الصالحة ونتصرف وفقاً لذلك، مما قد يتضمن إزالة أو تعطيل المادة المحددة.\n\n## المحتوى المقدم من مصادر يضيفها المستخدم\n
+إذا كنت تعتقد أن مادة **في هذا المستودع** تنتهك حقوق النشر الخاصة بك، يُرجى إرسال إشعار يتضمن جميع ما يلي:\n\n1. تفاصيل الاتصال بك (الاسم، العنوان، البريد الإلكتروني).\n2. تحديد العمل المحمي بحقوق النشر الذي تدعي أنه تم انتهاكه.\n3. تحديد الملف (الملفات) أو عنوان (عناوين) URL المحددة في هذا المستودع التي تدعي أنها مخالفة.\n4. بيان بأن لديك اعتقاد حسن النية بأن الاستخدام غير مصرح به من قبل مالك حقوق النشر أو وكيله أو القانون.\n5. بيان، تحت طائلة الحنث باليمين، بأن المعلومات في إشعارك دقيقة وأنك مالك حقوق النشر أو مخول بالتصرف نيابة عنه.\n6. توقيعك الفعلي أو الإلكتروني.\n\n**أين ترسل:** يُرجى إرسال إشعارك عبر البريد الإلكتروني إلى **[social@h80r.dev](mailto:social@h80r.dev)** (أو فتح تقرير أمني سري على GitHub).\n\nسنراجع الإشعارات الصالحة ونتصرف وفقاً لذلك، مما قد يتضمن إزالة أو تعطيل المادة المحددة.\n\n## المحتوى المقدم من مصادر يضيفها المستخدم\n
 
 تادامي **لا يستضيف** المحتوى المقدم من مصادر خارجية يختار المستخدم إضافتها. إذا كان إشعارك يتعلق بمثل هذا المحتوى، فيجب توجيهه إلى مشغلي تلك المصادر أو إلى مقدمي الاستضافة الخاصين بهم، وليس إلى مشروع تادامي، الذي ليس له سيطرة عليهم.\n\n## إشعار مضاد\n
 
@@ -1318,22 +1318,8 @@
     <string name="pref_group_library_update_type_global">تحديث عام (افتراضي)</string>
     <string name="pref_group_library_update_type_all_but_ungrouped">جميع المجموعات باستثناء غير المجمعة</string>
     <string name="pref_group_library_update_type_all">جميع المجموعات الديناميكية</string>
-    <string name="support_project">دعم المشروع</string>
-    <string name="support_project_summary">تبرعات طوعية لدعم التطوير</string>
-    <string name="support_info">التبرعات طوعية تماماً ولا تفتح أي ميزات أو محتوى أو مزايا متميزة. يظل التطبيق مجانياً بالكامل ومتاحاً للجميع.</string>
-    <string name="support_legal_disclaimer">التبرعات تدعم تطوير هذا التطبيق فقط. ليست دفعة مقابل، ولا علاقة لها بأي محتوى أو مصادر أو إضافات أو مستودعات خارجية. هذا التطبيق لا يستضيف أو يوفر أي محتوى؛ تتم إضافة جميع المصادر واستخدامها من قبل المستخدمين وفقاً لتقديرهم الخاص.</string>
     <string name="copied_to_clipboard">نسخ إلى الحافظة:
 \n%1$s</string>
-    <string name="open_link">فتح الرابط</string>
-    <string name="copy_address">نسخ العنوان</string>
-    <string name="donation_option_cloudtips_title">دعم من RF / CIS</string>
-    <string name="donation_option_cloudtips_desc">CloudTips: تحويل عبر SBP أو T-Pay أو بطاقة مصرفية. تحويل طوعي سريع وبسيط.</string>
-    <string name="donation_option_boosty_title">Boosty</string>
-    <string name="donation_option_boosty_desc">منصة شائعة لدعم المبدعين. مناسبة للتبرعات لمرة واحدة من RF/CIS ودول أخرى.</string>
-    <string name="donation_option_crypto_usdt_tron_title">USDT Tron (TRC20)</string>
-    <string name="donation_option_crypto_usdt_tron_desc">تحويل مباشر لعملة USDT المستقرة على شبكة Tron (TRC20).</string>
-    <string name="donation_option_crypto_usdt_ton_title">USDT (TON)</string>
-    <string name="donation_option_crypto_usdt_ton_desc">تحويل مباشر لعملة USDT المستقرة على شبكة TON.</string>
     <string name="achievement_first_chapter_title">الخطوات الأولى</string>
     <string name="achievement_first_chapter_desc">اقرأ أول فصل مانجا لك</string>
     <string name="achievement_read_10_chapters_title">قارئ مبتدئ</string>

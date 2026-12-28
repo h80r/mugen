@@ -10,6 +10,7 @@ area_depth: 4
 checks:
   - ./gradlew spotlessCheck
   - ./gradlew assembleDebug   # AGENTS.md: bump versionCode antes de build debug
+  - ./gradlew :app:testDebugUnitTest --tests '*UpstreamNameTest*' --tests '*PortugueseTranslationCoverageTest*'
 last_sync:
   upstream_commit: b62d33a47f9a3865450bf44dc52c58aeeba78791   # etapa 3/3
   date: 2026-12-24
@@ -250,4 +251,40 @@ decisions:
       a dependência flexible-adapter-core (libs.versions.toml / app/build.gradle.kts).
     since: null
     decided: 2026-12-24
+    history: []
+
+  - id: mugen-identity
+    title: Nome do app nos textos (mugen, nunca Tadami)
+    paths:
+      - "i18n*/src/commonMain/moko-resources/*/strings.xml"
+      - "DISCLAIMER.md"
+      - "TERMS_OF_SERVICE.MD"
+      - "PRIVACY.MD"
+      - "DMCA.md"
+      - "CONTRIBUTING.md"
+      - "TRANSLATION.md"
+      - "screenshots/**"
+    policy: review
+    reason: O fork se chama mugen; textos do upstream que dizem Tadami são reescritos no sync.
+    notes: |
+      Trazer as strings novas do upstream trocando "Tadami" por "mugen" em todos os idiomas (UpstreamNameTest
+      confere). Vale também para textos fixos no código, nomes de arquivos de log, User-Agents e links de
+      ajuda. Ficam com o nome do upstream: o crédito no Sobre (about_footer_tadami_name), os identificadores
+      de criptografia das credenciais de tradução, a dependência tadami-mpv-lib, o alias de deep link
+      tadami:// e os redirects OAuth tadami://*-auth. O contato de DMCA é o do fork.
+    since: null
+    decided: 2026-12-28
+    history: []
+
+  - id: donations
+    title: Opções de doação do upstream (Boosty, CloudTips, carteiras USDT)
+    paths:
+      - "app/src/main/assets/donation_options.json"
+      - "app/src/main/java/eu/kanade/presentation/more/settings/screen/about/DonationOption.kt"
+      - "app/src/main/java/eu/kanade/presentation/more/settings/screen/about/SupportProjectScreen.kt"
+    policy: keep-removed
+    reason: As contas e carteiras são do upstream; o fork não oferece doações.
+    notes: Tirar à mão a entrada em AboutScreen e SettingsSearchScreen e as strings support_* e donation_*.
+    since: null
+    decided: 2026-12-28
     history: []

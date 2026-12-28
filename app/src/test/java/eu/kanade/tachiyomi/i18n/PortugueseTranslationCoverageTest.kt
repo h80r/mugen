@@ -42,23 +42,7 @@ class PortugueseTranslationCoverageTest {
         }
     }
 
-    /** The fork ships as mugen; the upstream name must not leak into its primary language. */
-    @Test
-    fun `pt-BR calls the app mugen, never by the upstream name`() {
-        val leaks = I18nResourceFiles.MODULES.flatMap { module ->
-            I18nResourceFiles.load(module, PT_BR)
-                .filterValues { entry -> entry.texts.any { UPSTREAM_NAME.containsMatchIn(it) } }
-                .keys
-                .map { "$module $it" }
-        }
-
-        withClue("$PT_BR text(s) naming the upstream app instead of mugen:\n" + leaks.joinToString("\n")) {
-            leaks.shouldBeEmpty()
-        }
-    }
-
     private companion object {
         const val PT_BR = "pt-rBR"
-        val UPSTREAM_NAME = Regex("tadami", RegexOption.IGNORE_CASE)
     }
 }

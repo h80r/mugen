@@ -15,7 +15,7 @@ data class RoutedBackup(
  * How a decoded payload is split into manga, anime and novel sections.
  *
  * There is deliberately no universal policy: the media type of an entry can only come from the
- * section it was declared in, or from an explicit Tadami manifest, or from an explicit user choice.
+ * section it was declared in, or from an explicit mugen manifest, or from an explicit user choice.
  * A source id is not a global media type identifier and is never used to infer one on its own.
  */
 sealed interface MediaRoutingPolicy {
@@ -23,7 +23,7 @@ sealed interface MediaRoutingPolicy {
     fun route(backup: Backup): RoutedBackup
 
     /**
-     * Native Tadami and legacy Aniyomi backups: the sections are already unambiguous, so nothing is
+     * Native mugen and legacy Aniyomi backups: the sections are already unambiguous, so nothing is
      * reclassified. Field 1 is manga, 3/501 is anime, 5/508 is novel.
      */
     data object PreserveDeclaredSections : MediaRoutingPolicy {
@@ -51,14 +51,14 @@ sealed interface MediaRoutingPolicy {
     }
 
     /**
-     * Tadami sister app compatible backups: the manifest is the only source of truth.
+     * mugen sister app compatible backups: the manifest is the only source of truth.
      *
      * Every flattened entry is restored as the type it was exported as, keyed by (sourceId, url), so
      * a LNReader novel comes back as a novel even when its source id collides with a manga source or
      * when no novel extension is installed at all.
      */
-    data class RestoreFromTadamiManifest(
-        private val hints: Map<Pair<Long, String>, TadamiMediaType>,
+    data class RestoreFromMugenManifest(
+        private val hints: Map<Pair<Long, String>, MugenMediaType>,
     ) : MediaRoutingPolicy {
         override fun route(backup: Backup): RoutedBackup {
             val mangas = mutableListOf<BackupManga>()
@@ -68,9 +68,9 @@ sealed interface MediaRoutingPolicy {
 
             backup.backupManga.forEach { entry ->
                 when (hints[entry.source to entry.url]) {
-                    TadamiMediaType.NOVEL -> novels += entry.toBackupNovel()
-                    TadamiMediaType.ANIME -> animes += entry.toBackupAnime()
-                    TadamiMediaType.MANGA -> mangas += entry
+                    MugenMediaType.NOVEL -> novels += entry.toBackupNovel()
+                    MugenMediaType.ANIME -> animes += entry.toBackupAnime()
+                    MugenMediaType.MANGA -> mangas += entry
                     // An entry the manifest does not mention was exported as manga by an older
                     // writer, or added by another app afterwards. Keep it where it was declared.
                     null -> {
@@ -90,7 +90,7 @@ sealed interface MediaRoutingPolicy {
     /**
      * Opt-in fallback for markerless old sister exports.
      *
-     * Only reachable when the user explicitly declared the file as an old Tadami backup. An entry
+     * Only reachable when the user explicitly declared the file as an old mugen backup. An entry
      * moves to the novel section only when its source is known as a novel source and not as a manga
      * or anime source; everything else stays manga and is counted as ambiguous.
      */

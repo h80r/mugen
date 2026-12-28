@@ -2126,7 +2126,7 @@
     <string name="backup_restore_legacy_sister_info">Ative isso apenas se você mesmo exportou o arquivo de uma versão mais antiga. As entradas serão classificadas como novels usando suas fontes instaladas; qualquer coisa não clara permanece em mangá.</string>
     <string name="backup_restore_legacy_sister_option">Este arquivo veio de uma versão antiga do mugen ou de um app compatível</string>
     <string name="backup_restore_origin_legacy">Backup legado do Aniyomi</string>
-    <string name="backup_restore_origin_tadami">Backup do mugen</string>
+    <string name="backup_restore_origin_mugen">Backup do mugen</string>
     <string name="cloud_sync">Sincronização na nuvem</string>
     <string name="cloud_sync_error">Erro de sincronização: %s</string>
     <string name="cloud_sync_successful">Sincronização concluída com sucesso</string>

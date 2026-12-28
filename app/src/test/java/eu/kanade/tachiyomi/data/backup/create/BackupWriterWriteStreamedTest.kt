@@ -44,7 +44,7 @@ class BackupWriterWriteStreamedTest {
                     mangaCount = 2,
                     categoriesCount = 1,
                 ),
-                expectedOrigin = BackupOrigin.TADAMI,
+                expectedOrigin = BackupOrigin.MUGEN,
                 emit = { out -> out.write(payload) },
             )
         }

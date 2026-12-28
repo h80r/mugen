@@ -237,7 +237,7 @@ class AniyomiBackupRestoreDiagnosisTest {
     }
 
     private fun decodeViaMihon(bytes: ByteArray): Backup {
-        return parser.decodeFromByteArray(MihonBackup.serializer(), bytes).toTadamiBackup()
+        return parser.decodeFromByteArray(MihonBackup.serializer(), bytes).toMugenBackup()
     }
 
     private fun sampleManga(title: String): BackupManga {

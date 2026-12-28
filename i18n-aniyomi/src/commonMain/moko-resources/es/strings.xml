@@ -843,10 +843,10 @@
     <string name="backup_not_included_info">No se incluyen los capítulos y episodios descargados, los archivos de las fuentes locales ni las portadas personalizadas.</string>
     <string name="achievements">Logros</string>
     <string name="backup_compat_drops_warning">El formato compatible conserva el manga y las novelas; las novelas se guardan como entradas de manga. En este modo no se exportan el anime, los logros, las estadísticas, el contenido de las fuentes ni los botones personalizados.</string>
-    <string name="backup_restore_origin_tadami">Respaldo de Tadami</string>
+    <string name="backup_restore_origin_mugen">Respaldo de mugen</string>
     <string name="backup_restore_origin_legacy">Respaldo de una versión anterior de Aniyomi</string>
     <string name="backup_restore_ambiguous_sources">%d entradas usan un identificador de fuente que corresponde a más de una biblioteca. Se restaurarán como manga para evitar asignarles un tipo por suposición.</string>
-    <string name="backup_restore_legacy_sister_option">Este archivo proviene de una app anterior compatible con Tadami</string>
+    <string name="backup_restore_legacy_sister_option">Este archivo proviene de una versión antigua de mugen o de una app compatible</string>
     <string name="backup_restore_legacy_sister_info">Activa esta opción solo si tú exportaste el archivo desde una versión anterior. Las entradas se clasificarán como novelas según las fuentes que tengas instaladas; las que no se puedan identificar permanecerán como manga.</string>
     <string name="aurora_nickname_apply">Aplicar</string>
     <string name="pref_clear_novel_database">Limpiar la base de datos de novelas</string>

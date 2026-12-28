@@ -26,9 +26,9 @@ import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import eu.kanade.tachiyomi.data.backup.models.BackupStats
 import eu.kanade.tachiyomi.data.backup.models.BackupTranslationConfiguration
 import eu.kanade.tachiyomi.data.backup.models.MihonBackupManga
-import eu.kanade.tachiyomi.data.backup.models.TadamiMediaType
-import eu.kanade.tachiyomi.data.backup.models.TadamiMediaTypeHint
-import eu.kanade.tachiyomi.data.backup.models.TadamiSisterManifest
+import eu.kanade.tachiyomi.data.backup.models.MugenMediaType
+import eu.kanade.tachiyomi.data.backup.models.MugenMediaTypeHint
+import eu.kanade.tachiyomi.data.backup.models.MugenSisterManifest
 import eu.kanade.tachiyomi.data.backup.models.toBackupManga
 import eu.kanade.tachiyomi.data.backup.models.toMihonBackupManga
 import kotlinx.serialization.KSerializer
@@ -98,9 +98,9 @@ internal object BackupPayloadEmitter {
 
     fun emitSister(backup: Backup, proto: ProtoBuf, out: OutputStream) {
         val hints = backup.backupManga.map {
-            TadamiMediaTypeHint(sourceId = it.source, url = it.url, mediaType = TadamiMediaType.MANGA)
+            MugenMediaTypeHint(sourceId = it.source, url = it.url, mediaType = MugenMediaType.MANGA)
         } + backup.backupNovel.map {
-            TadamiMediaTypeHint(sourceId = it.source, url = it.url, mediaType = TadamiMediaType.NOVEL)
+            MugenMediaTypeHint(sourceId = it.source, url = it.url, mediaType = MugenMediaType.NOVEL)
         }
         with(out) {
             // Mihon has a single library section: manga and flattened novels share field 1, in
@@ -123,10 +123,10 @@ internal object BackupPayloadEmitter {
             messageList(502, backup.backupAnimeCategories, BackupCategory.serializer(), proto)
             messageList(503, backup.backupAnimeSources, BackupAnimeSource.serializer(), proto)
             messageField(
-                TadamiSisterManifest.PROTO_FIELD,
+                MugenSisterManifest.PROTO_FIELD,
                 proto.encodeToByteArray(
-                    TadamiSisterManifest.serializer(),
-                    TadamiSisterManifest(entries = hints),
+                    MugenSisterManifest.serializer(),
+                    MugenSisterManifest(entries = hints),
                 ),
             )
         }

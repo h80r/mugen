@@ -7,7 +7,7 @@ import kotlinx.serialization.protobuf.ProtoNumber
  * Media type of a single flattened entry of a sister app compatible export.
  */
 @Serializable
-enum class TadamiMediaType {
+enum class MugenMediaType {
     MANGA,
     NOVEL,
     ANIME,
@@ -20,32 +20,35 @@ enum class TadamiMediaType {
  * share a source id, and only the url separates them.
  */
 @Serializable
-data class TadamiMediaTypeHint(
+data class MugenMediaTypeHint(
     @ProtoNumber(1) val sourceId: Long,
     @ProtoNumber(2) val url: String,
-    @ProtoNumber(3) val mediaType: TadamiMediaType,
+    @ProtoNumber(3) val mediaType: MugenMediaType,
 )
 
 /**
- * Vendor extension carried by a Tadami sister app compatible backup.
+ * Vendor extension carried by a mugen sister app compatible backup.
  *
  * It lives at top level field 20000 of MihonBackup. A strict Mihon decoder does not declare that
  * field, so it skips it and keeps reading field 1 as usual: the export stays wire compatible while
- * Tadami can still recover the original media type of every flattened entry without consulting the
+ * mugen can still recover the original media type of every flattened entry without consulting the
  * installed extensions.
  */
 @Serializable
-data class TadamiSisterManifest(
+data class MugenSisterManifest(
     @ProtoNumber(1) val signature: String = SIGNATURE,
     @ProtoNumber(2) val version: Int = VERSION,
-    @ProtoNumber(3) val entries: List<TadamiMediaTypeHint> = emptyList(),
+    @ProtoNumber(3) val entries: List<MugenMediaTypeHint> = emptyList(),
 ) {
     /**
      * A manifest is only trusted when it decodes with the expected signature and a version this
      * build understands. A bare field number is not proof of anything.
+     *
+     * ProtoBuf skips default values, so exports normally carry no signature at all and decode with
+     * [SIGNATURE]. [LEGACY_SIGNATURE] is accepted for files that do spell it out.
      */
     val isValid: Boolean
-        get() = signature == SIGNATURE && version in 1..VERSION
+        get() = signature in READABLE_SIGNATURES && version in 1..VERSION
 
     /**
      * Hints keyed by the pair (sourceId, url).
@@ -53,8 +56,8 @@ data class TadamiSisterManifest(
      * Returns null when the manifest is self-inconsistent: duplicated keys carrying different media
      * types, or blank urls. A corrupt manifest is a validation error, never a reason to guess.
      */
-    fun hintsByKey(): Map<Pair<Long, String>, TadamiMediaType>? {
-        val hints = mutableMapOf<Pair<Long, String>, TadamiMediaType>()
+    fun hintsByKey(): Map<Pair<Long, String>, MugenMediaType>? {
+        val hints = mutableMapOf<Pair<Long, String>, MugenMediaType>()
         entries.forEach { hint ->
             if (hint.url.isBlank()) return null
             val key = hint.sourceId to hint.url
@@ -67,6 +70,12 @@ data class TadamiSisterManifest(
 
     companion object {
         const val SIGNATURE = "MUGEN_SISTER"
+
+        /** Signature used by the Tadami app and by mugen before v0.72.81. Read, never written. */
+        const val LEGACY_SIGNATURE = "TADAMI_SISTER"
+
+        private val READABLE_SIGNATURES = setOf(SIGNATURE, LEGACY_SIGNATURE)
+
         const val VERSION = 1
 
         /** Top level protobuf field used to carry the manifest inside a Mihon shaped payload. */

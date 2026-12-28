@@ -16,10 +16,10 @@ class BackupInspectionTest {
 
     @Test
     fun `empty backup is reported as empty`() {
-        val inspection = BackupInspection.of(Backup(), BackupOrigin.TADAMI)
+        val inspection = BackupInspection.of(Backup(), BackupOrigin.MUGEN)
 
         assertTrue(inspection.isEmpty)
-        assertEquals(BackupOrigin.TADAMI, inspection.origin)
+        assertEquals(BackupOrigin.MUGEN, inspection.origin)
         assertEquals(0, inspection.mangaCount)
         assertEquals(0, inspection.animeCount)
         assertEquals(0, inspection.novelCount)

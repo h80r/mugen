@@ -112,7 +112,7 @@ class BackupRestorerOrderingAndCancellationTest {
             discoveryRestorer = mockk(),
             extensionsRestorer = mockk(),
             translationConfigurationRestorer = translationRestorer,
-            decodeBackup = { _, policy -> DecodedBackup(payload, BackupOrigin.TADAMI, policy) },
+            decodeBackup = { _, policy -> DecodedBackup(payload, BackupOrigin.MUGEN, policy) },
             afterRestoreDiscovery = {},
         )
 
@@ -183,7 +183,7 @@ class BackupRestorerOrderingAndCancellationTest {
             discoveryRestorer = mockk(),
             extensionsRestorer = mockk(),
             translationConfigurationRestorer = translationRestorer,
-            decodeBackup = { _, policy -> DecodedBackup(payload, BackupOrigin.TADAMI, policy) },
+            decodeBackup = { _, policy -> DecodedBackup(payload, BackupOrigin.MUGEN, policy) },
             afterRestoreDiscovery = {},
         )
 

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.data.backup
 
 import eu.kanade.tachiyomi.data.backup.lnreader.LNReaderBackup
-import eu.kanade.tachiyomi.data.backup.models.TadamiSisterManifest
+import eu.kanade.tachiyomi.data.backup.models.MugenSisterManifest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -50,7 +50,7 @@ object BackupDetector {
      *
      * Native Aniyomi/Tadami backups always carry at least one "native marker" field
      * at the top level: legacy backupAnime(3), backupAnimeCategories(4),
-     * legacy backupNovel(5), backupNovelCategories(6), or one of Tadami's
+     * legacy backupNovel(5), backupNovelCategories(6), or one of mugen's
      * unambiguous native fields. BackupCreator always writes isLegacy=false at
      * field 500. Forks such as SY and Komikku also use fields in the 600+ range,
      * so treating every field >= 500 as native would reject compatible backups.
@@ -75,7 +75,7 @@ object BackupDetector {
         val scan = try {
             scanBytes(bytes)
         } catch (_: Exception) {
-            return BackupOrigin.TADAMI
+            return BackupOrigin.MUGEN
         }
         return originFromScan(scan)
     }
@@ -97,7 +97,7 @@ object BackupDetector {
     private fun hasConfirmedSisterManifest(scan: PayloadScan): Boolean {
         val payload = scan.manifestPayload ?: return false
         return try {
-            ProtoBuf.decodeFromByteArray(TadamiSisterManifest.serializer(), payload).isValid
+            ProtoBuf.decodeFromByteArray(MugenSisterManifest.serializer(), payload).isValid
         } catch (_: Exception) {
             false
         }
@@ -109,12 +109,12 @@ object BackupDetector {
             // Our own sister-app export: Mihon shaped, but carrying a manifest we can verify.
             // Checked before the native markers because the export also carries the native anime
             // fields (501-503) for Aniyomi-shaped readers, which would otherwise read as native.
-            hasConfirmedSisterManifest(scan) -> BackupOrigin.TADAMI_SISTER
-            scan.fields.any { it in NATIVE_MARKER_FIELDS } -> BackupOrigin.TADAMI
+            hasConfirmedSisterManifest(scan) -> BackupOrigin.MUGEN_SISTER
+            scan.fields.any { it in NATIVE_MARKER_FIELDS } -> BackupOrigin.MUGEN
             KOMIKKU_FEED_FIELD in scan.fields -> BackupOrigin.KOMIKKU
             TACHIYOMI_SY_SAVED_SEARCH_FIELD in scan.fields -> BackupOrigin.TACHIYOMI_SY
             scan.fields.any { it in MIHON_CONTENT_FIELDS } -> BackupOrigin.MIHON
-            else -> BackupOrigin.TADAMI
+            else -> BackupOrigin.MUGEN
         }
     }
 
@@ -204,7 +204,7 @@ object BackupDetector {
             scan.record(number)
             when (number) {
                 IS_LEGACY_FIELD -> scan.isLegacyVarint = readVarint(bytes, start).first != 0L
-                TadamiSisterManifest.PROTO_FIELD ->
+                MugenSisterManifest.PROTO_FIELD ->
                     scan.manifestPayload = bytes.copyOfRange(start, start + length)
             }
         }
@@ -229,7 +229,7 @@ object BackupDetector {
                 1 -> skipFully(input, 8)
                 2 -> {
                     val length = (readVarint(input) ?: throw SerializationException("Truncated varint")).toInt()
-                    if (fieldNumber == TadamiSisterManifest.PROTO_FIELD) {
+                    if (fieldNumber == MugenSisterManifest.PROTO_FIELD) {
                         scan.manifestPayload = readFully(input, length)
                     } else {
                         skipFully(input, length.toLong())

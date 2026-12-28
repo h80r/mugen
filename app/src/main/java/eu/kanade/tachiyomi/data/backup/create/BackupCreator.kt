@@ -205,7 +205,7 @@ class BackupCreator(
                 feedBackupCreator()
             }
             // Discovery «Для тебя»: скрытые тайтлы + теговый блэклист + сигнал-лог
-            // вкусов (Tadami-only, не для sister-экспорта).
+            // вкусов (mugen-only, не для sister-экспорта).
             val backupDiscovery = BackupDiagnosticLog.measure(context, "collect_discovery") {
                 if (options.discoveryData && !options.sisterAppCompatible) {
                     discoveryBackupCreator()
@@ -300,9 +300,9 @@ class BackupCreator(
             val expectedSummary = backup.contentSummary()
 
             val expectedOrigin = if (options.sisterAppCompatible) {
-                BackupOrigin.TADAMI_SISTER
+                BackupOrigin.MUGEN_SISTER
             } else {
-                BackupOrigin.TADAMI
+                BackupOrigin.MUGEN
             }
             // Fields are encoded one entry at a time straight into the staged gzip stream: the
             // uncompressed payload never exists as a single array in RAM, which is what pushed

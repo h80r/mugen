@@ -1,5 +1,5 @@
 # ============================================================
-# GenreOntology generator (M1) - Tadami discovery
+# GenreOntology generator (M1) - mugen discovery
 # Sources: Wikidata (labels/aliases by Q-ID) + Shikimori API (RU<->EN)
 #          + curated manual aliases (manual-aliases.json)
 #          + legacy dictionary MultilingualQueryHelper.kt (RU pairs).
@@ -13,7 +13,7 @@ param([switch]$ReviewOnly)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$UA = @{ 'User-Agent' = 'TadamiGenreOntology/1.0 (generator)' }
+$UA = @{ 'User-Agent' = 'mugenGenreOntology/1.0 (generator)' }
 $root = Split-Path $PSScriptRoot -Parent | Split-Path -Parent
 $srcLegacy = Join-Path $root 'app\src\main\java\eu\kanade\tachiyomi\data\suggestions\MultilingualQueryHelper.kt'
 $outKotlin = Join-Path $root 'app\src\main\java\eu\kanade\tachiyomi\data\discovery\GenreOntology.kt'

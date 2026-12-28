@@ -968,19 +968,19 @@ class MainActivity : BaseActivity() {
                         navigator.push(AnimeExtensionStoreScreen(storeUrl))
                     }
                 } // Deep link to add extension repo (legacy)
-                else if (intent.scheme in setOf("tachiyomi", "tadami") && intent.data?.host == "add-repo") {
+                else if (intent.scheme in EXTENSION_STORE_SCHEMES && intent.data?.host == "add-repo") {
                     intent.data?.getQueryParameter("url")?.let { repoUrl ->
                         navigator.popUntilRoot()
                         navigator.push(MangaExtensionStoreScreen(repoUrl))
                     }
                 } // Deep link to add extension store (manga)
-                else if (intent.scheme in setOf("tachiyomi", "tadami") && intent.data?.host == "extension-store") {
+                else if (intent.scheme in EXTENSION_STORE_SCHEMES && intent.data?.host == "extension-store") {
                     intent.data?.getQueryParameter("url")?.let { storeUrl ->
                         navigator.popUntilRoot()
                         navigator.push(MangaExtensionStoreScreen(storeUrl))
                     }
                 } // Deep link to add novel extension store
-                else if (intent.scheme in setOf("tachiyomi", "tadami") &&
+                else if (intent.scheme in EXTENSION_STORE_SCHEMES &&
                     intent.data?.host == "novel-extension-store"
                 ) {
                     intent.data?.getQueryParameter("url")?.let { storeUrl ->
@@ -1123,6 +1123,10 @@ internal fun resolveMainActivityWindowBackgroundArgb(
 }
 
 // Splash screen
+
+/** Schemes of the manga and novel store links; `tachiyomi` and `tadami` are kept as aliases. */
+private val EXTENSION_STORE_SCHEMES = setOf("mugen", "tachiyomi", "tadami")
+
 private const val SPLASH_MAX_DURATION = 5000 // ms
 private const val SPLASH_EXIT_ANIM_DURATION = 400L // ms
 private const val MIGRATION_STARTUP_TIMEOUT = 15_000L // ms

@@ -6,7 +6,7 @@ This software is based in part on the work of the Independent JPEG Group.
 The ca.mpreg:imagedecoder:18 binary is not MIT-only: it includes the native components below.
 Corresponding decoder source/build scripts: https://github.com/mpreg-ca/imagedecoder/tree/3d6ed63415354a15a6f6d793e0d74028ec5f3664 (tag18).
 Third-party versions and source fetch locations are pinned in cmake/*.cmake in that tree.
-LGPL components may be modified/relinked in accordance with their licenses; no restriction on reverse engineering for debugging such modifications is imposed by Tadami.
+LGPL components may be modified/relinked in accordance with their licenses; no restriction on reverse engineering for debugging such modifications is imposed by mugen.
 
 
 ========== giflib 6.1.3 (MIT) ==========

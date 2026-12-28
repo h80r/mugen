@@ -630,7 +630,7 @@ internal object NovelWebViewFetchBridge {
         view.setDefaultSettings()
         // Allow network images - Cloudflare Turnstile / managed challenges require asset and canvas loading to succeed.
         view.settings.userAgentString = Injekt.get<NetworkHelper>().pluginUserAgentProvider()
-        view.addJavascriptInterface(BridgeInterface, "TadamiBridge")
+        view.addJavascriptInterface(BridgeInterface, "MugenBridge")
         view.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 activePageFinished = false
@@ -777,7 +777,7 @@ internal object NovelWebViewFetchBridge {
 
     private val FETCH_SCRIPT = """
         (function(cfg){
-          var B = window.TadamiBridge;
+          var B = window.MugenBridge;
           if (!B) { return; }
           var opts = { method: cfg.method, headers: cfg.headers, credentials: 'include', redirect: 'follow' };
           if (cfg.referrer) { opts.referrer = cfg.referrer; }
@@ -805,7 +805,7 @@ internal object NovelWebViewFetchBridge {
 
     private val EXTRACT_PAGE_SCRIPT = """
         (function(token){
-          var B = window.TadamiBridge;
+          var B = window.MugenBridge;
           if (!B) { return; }
           try {
             var html = document.documentElement ? document.documentElement.outerHTML : '';

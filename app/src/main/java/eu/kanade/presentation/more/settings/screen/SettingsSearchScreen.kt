@@ -77,7 +77,6 @@ import eu.kanade.presentation.more.settings.auroraCardStyle
 import eu.kanade.presentation.more.settings.canScroll
 import eu.kanade.presentation.more.settings.rememberResolvedSettingsUiStyle
 import eu.kanade.presentation.more.settings.screen.about.OpenSourceLicensesScreen
-import eu.kanade.presentation.more.settings.screen.about.SupportProjectScreen
 import eu.kanade.presentation.more.settings.screen.advanced.ClearAnimeDatabaseScreen
 import eu.kanade.presentation.more.settings.screen.advanced.ClearDatabaseScreen
 import eu.kanade.presentation.more.settings.screen.advanced.ClearNovelDatabaseScreen
@@ -643,12 +642,6 @@ private val subScreens = listOf(
         AYMR.strings.settings_card_app,
         MR.strings.pref_category_advanced,
         MR.strings.pref_debug_info,
-    ),
-    subScreen(
-        SupportProjectScreen(),
-        AYMR.strings.settings_card_app,
-        AYMR.strings.settings_about_and_help,
-        MR.strings.support_project,
     ),
     subScreen(
         OpenSourceLicensesScreen(),

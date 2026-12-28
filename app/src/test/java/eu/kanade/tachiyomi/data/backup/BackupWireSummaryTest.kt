@@ -46,7 +46,7 @@ class BackupWireSummaryTest {
     }
 
     @Test
-    fun `native payload carrying anime and novel is detected as tadami`() {
+    fun `native payload carrying anime and novel is detected as mugen`() {
         // Field 500 (isLegacy=false) is the native marker; anime/novel live at 501/508, NOT at the
         // legacy 3/5 — a native payload must never be mistaken for a legacy Aniyomi one.
         val backup = Backup(
@@ -57,7 +57,7 @@ class BackupWireSummaryTest {
         )
         val payload = ProtoBuf.encodeToByteArray(Backup.serializer(), backup)
 
-        BackupDetector.detectOrigin(payload) shouldBe BackupOrigin.TADAMI
+        BackupDetector.detectOrigin(payload) shouldBe BackupOrigin.MUGEN
     }
 
     @Test
@@ -70,7 +70,7 @@ class BackupWireSummaryTest {
         )
         val payload = ProtoBuf.encodeToByteArray(MihonBackup.serializer(), backup.toMihonBackup())
 
-        BackupDetector.detectOrigin(payload) shouldBe BackupOrigin.TADAMI_SISTER
+        BackupDetector.detectOrigin(payload) shouldBe BackupOrigin.MUGEN_SISTER
         // Sister exports carry novels inside field 1, so anime/novel read zero — exactly the
         // adjusted summary BackupCreator hands to the writer for that format.
         BackupDetector.contentSummary(payload) shouldBe BackupContentSummary(
@@ -93,7 +93,7 @@ class BackupWireSummaryTest {
         )
         val payload = ProtoBuf.encodeToByteArray(MihonBackup.serializer(), backup.toMihonBackup())
 
-        BackupDetector.detectOrigin(payload) shouldBe BackupOrigin.TADAMI_SISTER
+        BackupDetector.detectOrigin(payload) shouldBe BackupOrigin.MUGEN_SISTER
         BackupDetector.contentSummary(payload) shouldBe BackupContentSummary(
             mangaCount = 2,
             animeCount = 2,

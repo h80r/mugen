@@ -1,11 +1,11 @@
-# Contributing to Tadami
+# Contributing to mugen
 
-Thanks for your interest in improving Tadami. Please read the following before
+Thanks for your interest in improving mugen. Please read the following before
 opening an issue or pull request.
 
 ## Scope and legal policy
 
-Tadami is a **neutral media library manager and player**. To keep the project
+mugen is a **neutral media library manager and player**. To keep the project
 safe and lawful, the following are **strictly out of scope** and will be closed
 or rejected:
 
@@ -16,10 +16,10 @@ or rejected:
   requests.
 - Requests such as "add source X", "where do I get extensions", or "add a repo
   for site Y". These will be closed as out of scope.
-- Any change that promotes Tadami as a way to access content **for free** or
+- Any change that promotes mugen as a way to access content **for free** or
   unlawfully, or that uses third-party trademarks, logos, or titles.
 
-Tadami does not host, bundle, or endorse any content or sources. Please help us
+mugen does not host, bundle, or endorse any content or sources. Please help us
 keep it that way.
 
 ## Pull requests

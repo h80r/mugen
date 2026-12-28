@@ -29,7 +29,7 @@ import java.io.IOException
  * 1. **Which schema parses the bytes** - decided purely from wire level markers by
  *    [BackupDetector]. Installed extensions are never consulted for this.
  * 2. **Which media section each entry belongs to** - decided by a [MediaRoutingPolicy]. Native and
- *    legacy files already declare their sections, a Tadami sister export carries an explicit
+ *    legacy files already declare their sections, a mugen sister export carries an explicit
  *    manifest, and an external Mihon style file is treated as what it is: a manga library.
  *
  * Guessing a media type from a source id is deliberately not possible here. Source ids are hashes
@@ -92,7 +92,7 @@ class BackupDecoder(
             // routed.
             try {
                 val decoded = parser.decodeFromByteArray(MihonBackup.serializer(), payload)
-                val routed = routeExternal(decoded.toTadamiBackup(), policy)
+                val routed = routeExternal(decoded.toMugenBackup(), policy)
                 DecodedBackup(routed.backup, origin, policy, routed.ambiguousEntries)
             } catch (_: Exception) {
                 if (LNReaderBackup.isLNReaderContainer(payload)) {
@@ -121,18 +121,18 @@ class BackupDecoder(
             DecodedBackup(routed.backup, origin, policy, routed.ambiguousEntries)
         }
 
-        BackupOrigin.TADAMI -> {
+        BackupOrigin.MUGEN -> {
             val routed = MediaRoutingPolicy.PreserveDeclaredSections.route(decodeNativeBackup(payload))
             DecodedBackup(routed.backup, origin, policy, routed.ambiguousEntries)
         }
 
-        BackupOrigin.TADAMI_SISTER -> {
+        BackupOrigin.MUGEN_SISTER -> {
             // Our own compatible export: the manifest states the original type of every flattened
             // entry, so novels come back as novels even when no novel extension is installed.
             val decoded = parser.decodeFromByteArray(MihonBackup.serializer(), payload)
             val routed = MediaRoutingPolicy
-                .RestoreFromTadamiManifest(decoded.validManifestHints().orEmpty())
-                .route(decoded.toTadamiBackup())
+                .RestoreFromMugenManifest(decoded.validManifestHints().orEmpty())
+                .route(decoded.toMugenBackup())
             DecodedBackup(routed.backup, origin, policy, routed.ambiguousEntries)
         }
 
@@ -141,9 +141,9 @@ class BackupDecoder(
         BackupOrigin.KOMIKKU,
         -> {
             // Decoded with the dedicated Mihon schema so its diverging manga fields (notes at 110)
-            // survive instead of being misread by the Tadami schema.
+            // survive instead of being misread by the mugen schema.
             val decoded = parser.decodeFromByteArray(MihonBackup.serializer(), payload)
-            val routed = routeExternal(decoded.toTadamiBackup(), policy)
+            val routed = routeExternal(decoded.toMugenBackup(), policy)
             DecodedBackup(routed.backup, origin, policy, routed.ambiguousEntries)
         }
     }
@@ -151,7 +151,7 @@ class BackupDecoder(
     /**
      * Routing for a markerless, Mihon shaped payload.
      *
-     * By default nothing moves. Only when the user explicitly stated that the file is an old Tadami
+     * By default nothing moves. Only when the user explicitly stated that the file is an old mugen
      * sister export do installed sources get consulted, and even then only to move entries whose
      * source is unambiguously a novel source.
      */

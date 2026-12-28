@@ -79,10 +79,10 @@ class RestoreBackupScreen(
                         BackupSection(MR.strings.backup_restore_preview_title) {
                             BackupOriginChip(
                                 text = when (inspection.origin) {
-                                    BackupOrigin.TADAMI,
-                                    BackupOrigin.TADAMI_SISTER,
+                                    BackupOrigin.MUGEN,
+                                    BackupOrigin.MUGEN_SISTER,
                                     ->
-                                        stringResource(AYMR.strings.backup_restore_origin_tadami)
+                                        stringResource(AYMR.strings.backup_restore_origin_mugen)
                                     BackupOrigin.LNREADER -> "LNReader"
                                     BackupOrigin.MIHON ->
                                         stringResource(MR.strings.backup_restore_origin_mihon)

@@ -42,7 +42,7 @@ class AppInjektBootstrapTest {
         // Override the folder provider inside the fresh scope: the real one needs localized
         // string resources unavailable on the JVM. PreferenceModule binds StoragePreferences
         // against the concrete class, so the mock must target AndroidStorageFolderProvider.
-        val tempFolder = File(System.getProperty("java.io.tmpdir"), "tadami-bootstrap-test")
+        val tempFolder = File(System.getProperty("java.io.tmpdir"), "mugen-bootstrap-test")
         val isMainProcess = app.bootstrapInjektModules {
             Injekt.addSingleton(
                 mockk<tachiyomi.core.common.storage.AndroidStorageFolderProvider> {

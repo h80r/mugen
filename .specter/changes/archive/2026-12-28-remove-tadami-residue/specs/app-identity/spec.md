@@ -3,11 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: Deep link scheme reflects mugen identity
-The system SHALL register its custom deep link scheme under the new mugen scheme for the extension/repo intent filters (`add-repo`, `extension-store`, `novel-extension-store`), and SHALL keep accepting `tadami://` as a compat alias (unless task 1.2 decides a cutover) alongside the legacy `tachiyomi`/`aniyomi` aliases.
+The system SHALL register its custom deep link scheme as `mugen://` for the extension/repo intent filters (`add-repo`, `extension-store`, `novel-extension-store`), and SHALL keep accepting `tadami://` as a compat alias alongside the legacy `tachiyomi`/`aniyomi` aliases.
 Source: `app/src/main/AndroidManifest.xml`, `app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt`.
 
 #### Scenario: Extension deep links resolve under the new scheme
-- GIVEN a deep link using the new mugen scheme with host `add-repo`, `extension-store`, or `novel-extension-store`
+- GIVEN a deep link using `mugen://` with host `add-repo`, `extension-store`, or `novel-extension-store`
 - WHEN the app receives the intent
 - THEN it routes to the same handler as the equivalent `tadami://` link
 
@@ -16,8 +16,8 @@ Source: `app/src/main/AndroidManifest.xml`, `app/src/main/java/eu/kanade/tachiyo
 - WHEN the app receives the intent
 - THEN it continues to route correctly
 
-### Requirement: Tracker OAuth redirects use the new scheme
-The system SHALL use the new mugen scheme as the OAuth redirect URI for each redirect-based tracker (Trakt, Simkl, Bangumi, Shikimori, TMDB, MyAnimeList, MangaBaka) whose external OAuth app has the new URI registered; a tracker without that registration keeps its current `tadami://<tracker>-auth` redirect.
+### Requirement: Tracker OAuth redirects keep their registered URI
+The system SHALL keep each redirect-based tracker (Trakt, Simkl, Bangumi, Shikimori, TMDB, MangaBaka) on the `tadami://<tracker>-auth` redirect URI registered with its external OAuth app, since a different URI would be rejected at login.
 Source: `Tmdb.kt`, `SimklApi.kt`, `BangumiApi.kt`, `Trakt.kt`, `ShikimoriApi.kt`, `MangaBakaApi.kt`, `AndroidManifest.xml` (`*-auth` intent filter).
 
 #### Scenario: OAuth login completes for a redirect-based tracker
@@ -39,8 +39,8 @@ Source: `i18n*/src/commonMain/moko-resources/*/strings.xml`, `FinaleStamp.kt`, `
 - WHEN the shared image or file is produced
 - THEN its watermark or file name says mugen, not Tadami
 
-### Requirement: Support and donation links point to mugen
-The system SHALL point every support, help and donation link to mugen's own destinations, never to upstream support channels or upstream donation accounts.
+### Requirement: Support links point to mugen and no upstream donations are offered
+The system SHALL point every support and help link to mugen's own destinations, and SHALL NOT offer upstream donation accounts or a donation entry point.
 Source: `*LibraryUpdateJob.kt` (`ERROR_LOG_HELP_URL`), `app/src/main/assets/donation_options.json`, `AboutScreen.kt`.
 
 #### Scenario: Error log help opens mugen support
@@ -48,10 +48,16 @@ Source: `*LibraryUpdateJob.kt` (`ERROR_LOG_HELP_URL`), `app/src/main/assets/dona
 - WHEN the user opens the help link from the error notification
 - THEN it opens a mugen destination, not `t.me/TadamiSupport`
 
+#### Scenario: No donation entry point
+- GIVEN a user opens the About screen
+- WHEN its actions are shown
+- THEN there is no donation option
+
 ## MODIFIED Requirements
 
 ### Requirement: Backup wire signature reflects mugen identity
-The system SHALL write `"MUGEN_SISTER"` as the sister-app manifest signature (protobuf field 20000) and SHALL recognize both `"MUGEN_SISTER"` and the legacy `"TADAMI_SISTER"` when reading, so sister backups from mugen before v0.72.81 and from the Tadami app restore with their anime/novel routing. (Previously: wrote and recognized only `"MUGEN_SISTER"`, replacing `"TADAMI_SISTER"`.)
+The system SHALL use `"MUGEN_SISTER"` as the default sister-app manifest signature (protobuf field 20000), leaving it off the wire as ProtoBuf does with default values, and SHALL recognize a missing signature and both `"MUGEN_SISTER"` and the legacy `"TADAMI_SISTER"` when reading, so sister backups from mugen before v0.72.81 and from the Tadami app restore with their anime/novel routing. (Previously: wrote and recognized only `"MUGEN_SISTER"`, replacing `"TADAMI_SISTER"`.)
+Source: `app/src/main/java/eu/kanade/tachiyomi/data/backup/models/MugenSisterManifest.kt`.
 
 #### Scenario: A legacy sister backup restores with its manifest
 - GIVEN a sister-compatible backup whose manifest signature is `"TADAMI_SISTER"`

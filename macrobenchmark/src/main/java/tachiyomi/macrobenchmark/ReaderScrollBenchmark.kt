@@ -12,7 +12,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val TARGET_PACKAGE = "com.tadami.aurora.benchmark"
+private const val TARGET_PACKAGE = "dev.h80r.mugen.benchmark"
 private const val READER_ACTIVITY = "eu.kanade.tachiyomi.ui.reader.ReaderActivity"
 
 /**

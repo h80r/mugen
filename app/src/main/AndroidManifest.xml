@@ -94,7 +94,18 @@
                 <data android:host="add-repo" />
             </intent-filter>
 
-            <!-- Deep link to add manga repos (legacy) -->
+            <!-- Deep link to add manga repos -->
+            <intent-filter android:label="@string/action_add_repo">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="mugen" />
+                <data android:host="add-repo" />
+            </intent-filter>
+
+            <!-- Deep link to add manga repos (upstream alias) -->
             <intent-filter android:label="@string/action_add_repo">
                 <action android:name="android.intent.action.VIEW" />
 
@@ -123,6 +134,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
+                <data android:scheme="mugen" />
+                <data android:host="extension-store" />
+            </intent-filter>
+
+            <!-- Deep link to add extension store (manga) (upstream alias) -->
+            <intent-filter android:label="@string/action_add_store">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
                 <data android:scheme="tadami" />
                 <data android:host="extension-store" />
             </intent-filter>
@@ -138,7 +160,18 @@
                 <data android:host="novel-extension-store" />
             </intent-filter>
 
-            <!-- Deep link to add novel extension store (tadami) -->
+            <!-- Deep link to add novel extension store -->
+            <intent-filter android:label="@string/action_add_store">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="mugen" />
+                <data android:host="novel-extension-store" />
+            </intent-filter>
+
+            <!-- Deep link to add novel extension store (upstream alias) -->
             <intent-filter android:label="@string/action_add_store">
                 <action android:name="android.intent.action.VIEW" />
 

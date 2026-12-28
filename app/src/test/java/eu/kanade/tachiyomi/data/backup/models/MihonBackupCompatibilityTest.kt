@@ -1,7 +1,10 @@
 package eu.kanade.tachiyomi.data.backup.models
 
+import android.content.Context
+import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupDetector
 import eu.kanade.tachiyomi.data.backup.BackupOrigin
+import io.mockk.mockk
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -15,19 +18,19 @@ import kotlin.test.assertTrue
 class MihonBackupCompatibilityTest {
 
     @Test
-    fun `sister app export omits Tadami-only root fields and decodes with strict Mihon schema`() {
-        val tadamiBackup = sampleTadamiBackup().copy(
+    fun `sister app export omits mugen-only root fields and decodes with strict Mihon schema`() {
+        val mugenBackup = sampleMugenBackup().copy(
             isLegacy = false,
             backupNovel = listOf(sampleNovel()),
         )
 
-        val nativeBytes = ProtoBuf.encodeToByteArray(Backup.serializer(), tadamiBackup)
+        val nativeBytes = ProtoBuf.encodeToByteArray(Backup.serializer(), mugenBackup)
         val nativeDecoded = ProtoBuf.decodeFromByteArray(StrictMihonBackup.serializer(), nativeBytes)
         assertEquals(listOf("Manga title"), nativeDecoded.backupManga.map { it.title })
 
         val compatibleBytes = ProtoBuf.encodeToByteArray(
             MihonBackup.serializer(),
-            tadamiBackup.toMihonBackup(),
+            mugenBackup.toMihonBackup(),
         )
         val decoded = ProtoBuf.decodeFromByteArray(StrictMihonBackup.serializer(), compatibleBytes)
 
@@ -52,7 +55,7 @@ class MihonBackupCompatibilityTest {
             ),
         )
 
-        val decodedAsTadami = ProtoBuf.decodeFromByteArray(
+        val decodedAsMugen = ProtoBuf.decodeFromByteArray(
             Backup.serializer(),
             ProtoBuf.encodeToByteArray(MihonBackup.serializer(), mihonBackup),
         )
@@ -60,7 +63,7 @@ class MihonBackupCompatibilityTest {
             mangaSourceClassifier = { it == 1L },
             novelSourceClassifier = { it == 2L },
             animeSourceClassifier = { it == 3L },
-        ).route(decodedAsTadami)
+        ).route(decodedAsMugen)
 
         // Only the novel-only source moves. The anime-only source stays manga: a Mihon-shaped file
         // never declares anime, so moving it there would be a guess.
@@ -77,21 +80,21 @@ class MihonBackupCompatibilityTest {
 
     @Test
     fun `sister manifest routes flattened entries back without looking at installed sources`() {
-        val tadamiBackup = sampleTadamiBackup().copy(
+        val mugenBackup = sampleMugenBackup().copy(
             isLegacy = false,
             backupNovel = listOf(sampleNovel()),
         )
 
         val bytes = ProtoBuf.encodeToByteArray(
             MihonBackup.serializer(),
-            tadamiBackup.toMihonBackup(),
+            mugenBackup.toMihonBackup(),
         )
         val decodedMihon = ProtoBuf.decodeFromByteArray(MihonBackup.serializer(), bytes)
         val hints = decodedMihon.validManifestHints()
         assertTrue(hints != null && hints.isNotEmpty())
 
-        val routed = MediaRoutingPolicy.RestoreFromTadamiManifest(hints!!)
-            .route(decodedMihon.toTadamiBackup())
+        val routed = MediaRoutingPolicy.RestoreFromMugenManifest(hints!!)
+            .route(decodedMihon.toMugenBackup())
 
         assertEquals(listOf("Manga title"), routed.backup.backupManga.map { it.title })
         assertEquals(listOf("Novel title"), routed.backup.backupNovel.map { it.title })
@@ -103,7 +106,7 @@ class MihonBackupCompatibilityTest {
         // Regression: the compatible export flattened novels into manga but dropped anime
         // entirely, so importing the file into Aniyomi/Animetail restored the manga list and
         // showed an empty anime library.
-        val tadamiBackup = sampleTadamiBackup().copy(
+        val mugenBackup = sampleMugenBackup().copy(
             isLegacy = false,
             backupAnime = listOf(sampleAnime()),
             backupAnimeCategories = listOf(BackupCategory(name = "Anime cat", order = 1)),
@@ -112,7 +115,7 @@ class MihonBackupCompatibilityTest {
 
         val bytes = ProtoBuf.encodeToByteArray(
             MihonBackup.serializer(),
-            tadamiBackup.toMihonBackup(),
+            mugenBackup.toMihonBackup(),
         )
 
         // Aniyomi-shaped readers decode anime from fields 501/502/503.
@@ -125,12 +128,48 @@ class MihonBackupCompatibilityTest {
         val viaStrictMihon = ProtoBuf.decodeFromByteArray(StrictMihonBackup.serializer(), bytes)
         assertEquals(listOf("Manga title"), viaStrictMihon.backupManga.map { it.title })
 
-        // And the file still identifies as our sister export, not as native Tadami.
-        assertEquals(BackupOrigin.TADAMI_SISTER, BackupDetector.detectOrigin(bytes))
+        // And the file still identifies as our sister export, not as native mugen.
+        assertEquals(BackupOrigin.MUGEN_SISTER, BackupDetector.detectOrigin(bytes))
     }
 
     @Test
-    fun `Mihon backup extension repos use proto field 106 and restore into Tadami manga repos`() {
+    fun `legacy TADAMI_SISTER backup restores novels and anime by its manifest`() {
+        val bytes = sisterBytesSignedAs("TADAMI_SISTER")
+
+        assertEquals(BackupOrigin.MUGEN_SISTER, BackupDetector.detectOrigin(bytes))
+
+        val decoded = BackupDecoder(
+            context = mockk<Context>(),
+            parser = ProtoBuf,
+            mangaSourceManager = mockk(),
+            novelSourceManager = mockk(),
+            animeSourceManager = mockk(),
+        ).decodeBytes(bytes)
+        assertEquals(BackupOrigin.MUGEN_SISTER, decoded.origin)
+        assertEquals(listOf("Manga title"), decoded.backup.backupManga.map { it.title })
+        assertEquals(listOf("Novel title"), decoded.backup.backupNovel.map { it.title })
+        assertEquals(listOf("Anime title"), decoded.backup.backupAnime.map { it.title })
+    }
+
+    @Test
+    fun `default signature is left off the wire and still reads as a sister backup`() {
+        // ProtoBuf skips default values, so real exports carry no signature bytes at all. Writing
+        // it explicitly would make the Tadami app reject our sister exports.
+        val bytes = sisterBytesSignedAs(MugenSisterManifest.SIGNATURE)
+
+        assertFalse(bytes.decodeToString().contains("_SISTER"))
+        assertEquals(BackupOrigin.MUGEN_SISTER, BackupDetector.detectOrigin(bytes))
+    }
+
+    @Test
+    fun `manifest signed by an unknown app is not a sister backup`() {
+        val bytes = sisterBytesSignedAs("OTHER_SISTER")
+
+        assertFalse(BackupDetector.detectOrigin(bytes) == BackupOrigin.MUGEN_SISTER)
+    }
+
+    @Test
+    fun `Mihon backup extension repos use proto field 106 and restore into mugen manga repos`() {
         val mihonBackup = MihonBackup(
             backupManga = listOf(sampleManga().toMihonBackupManga()),
             backupExtensionRepo = listOf(sampleRepo()),
@@ -138,10 +177,10 @@ class MihonBackupCompatibilityTest {
 
         val bytes = ProtoBuf.encodeToByteArray(MihonBackup.serializer(), mihonBackup)
         val decoded = ProtoBuf.decodeFromByteArray(MihonBackup.serializer(), bytes)
-        val tadamiBackup = decoded.toTadamiBackup()
+        val mugenBackup = decoded.toMugenBackup()
 
-        assertEquals(1, tadamiBackup.backupMangaExtensionRepo.size)
-        assertEquals("Repo", tadamiBackup.backupMangaExtensionRepo.first().name)
+        assertEquals(1, mugenBackup.backupMangaExtensionRepo.size)
+        assertEquals("Repo", mugenBackup.backupMangaExtensionRepo.first().name)
     }
 
     @Test
@@ -197,7 +236,7 @@ class MihonBackupCompatibilityTest {
     }
 
     @Test
-    fun `origin detector gives native Tadami marker precedence over fork fields`() {
+    fun `origin detector gives native mugen marker precedence over fork fields`() {
         val bytes = ProtoBuf.encodeToByteArray(
             Backup.serializer(),
             Backup(
@@ -206,7 +245,7 @@ class MihonBackupCompatibilityTest {
             ),
         )
 
-        assertEquals(BackupOrigin.TADAMI, BackupDetector.detectOrigin(bytes))
+        assertEquals(BackupOrigin.MUGEN, BackupDetector.detectOrigin(bytes))
     }
 
     @Test
@@ -235,17 +274,17 @@ class MihonBackupCompatibilityTest {
         // The dedicated Mihon schema preserves the diverging fields and skips the
         // Mihon-only ones (initialized/memo) without crashing.
         val viaMihon = ProtoBuf.decodeFromByteArray(MihonBackup.serializer(), realMihonBytes)
-            .toTadamiBackup()
+            .toMugenBackup()
         val manga = viaMihon.backupManga.single()
         assertEquals("Manga title", manga.title)
         assertEquals(7L, manga.version)
         assertEquals("My note", manga.notes)
         assertEquals(listOf("BadGroup"), manga.excludedScanlators)
         assertEquals("Chapter 1", manga.chapters.single().name)
-        // Mihon's chapter memo (field 13) must NOT leak into Tadami's dateUploadRaw.
+        // Mihon's chapter memo (field 13) must NOT leak into mugen's dateUploadRaw.
         assertEquals(null, manga.chapters.single().dateUploadRaw)
 
-        // Decoding the same bytes with the Tadami schema fails on the wire-type
+        // Decoding the same bytes with the mugen schema fails on the wire-type
         // mismatch at field 110 (rating Float vs notes String) / 111 (notes String
         // vs initialized Boolean) - exactly why BackupDecoder falls back to Mihon.
         assertFailsWith<SerializationException> {
@@ -280,7 +319,7 @@ class MihonBackupCompatibilityTest {
     }
 
     @Test
-    fun `isMihonBackup rejects a native Tadami backup (isLegacy field 500 present)`() {
+    fun `isMihonBackup rejects a native mugen backup (isLegacy field 500 present)`() {
         // BackupCreator always writes isLegacy=false, which is a non-default value
         // and therefore serialized at field 500 - the native marker.
         val bytes = ProtoBuf.encodeToByteArray(
@@ -291,7 +330,7 @@ class MihonBackupCompatibilityTest {
     }
 
     @Test
-    fun `isMihonBackup rejects a Tadami backup containing novel entries (field 5)`() {
+    fun `isMihonBackup rejects a mugen backup containing novel entries (field 5)`() {
         val bytes = ProtoBuf.encodeToByteArray(
             Backup.serializer(),
             Backup(
@@ -303,7 +342,17 @@ class MihonBackupCompatibilityTest {
         assertFalse(BackupDetector.isMihonBackup(bytes))
     }
 
-    private fun sampleTadamiBackup(): Backup {
+    private fun sisterBytesSignedAs(signature: String): ByteArray {
+        val sister = sampleMugenBackup().copy(
+            isLegacy = false,
+            backupNovel = listOf(sampleNovel()),
+            backupAnime = listOf(sampleAnime()),
+        ).toMihonBackup()
+        val signed = sister.copy(mugenManifest = sister.mugenManifest!!.copy(signature = signature))
+        return ProtoBuf.encodeToByteArray(MihonBackup.serializer(), signed)
+    }
+
+    private fun sampleMugenBackup(): Backup {
         return Backup(
             backupManga = listOf(sampleManga()),
             backupCategories = listOf(BackupCategory(name = "Default", order = 0)),
@@ -379,7 +428,7 @@ class MihonBackupCompatibilityTest {
     )
 
     // Mirrors the REAL Mihon / Tachiyomi(-derived) manga + chapter numbering, which
-    // diverges from Tadami on manga fields 110/111/112 and chapter field 13.
+    // diverges from mugen on manga fields 110/111/112 and chapter field 13.
     @Serializable
     private data class RealMihonBackup(
         @ProtoNumber(1) val backupManga: List<RealMihonManga> = emptyList(),
