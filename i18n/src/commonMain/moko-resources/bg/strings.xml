@@ -51,11 +51,9 @@
     <string name="action_undo">Върни</string>
     <string name="loading">Зареждане…</string>
     <string name="pref_category_general">Основни настройки</string>
-    <string name="pref_category_reader">Четец</string>
     <string name="pref_category_downloads">Изтегляния</string>
     <string name="pref_category_tracking">Следене</string>
     <string name="pref_category_advanced">Разширени настройки</string>
-    <string name="pref_category_about">За приложението</string>
     <string name="pref_library_columns">Манга на ред</string>
     <string name="portrait">Портретно</string>
     <string name="landscape">Пейзажно</string>
@@ -373,7 +371,6 @@
     <string name="page_list_empty_error">Няма намерени страници</string>
     <string name="sort_by_upload_date">По дата на качване</string>
     <string name="tabs_header">Раздели</string>
-    <string name="label_data">Данни</string>
     <string name="requires_app_restart">Изисква рестартиране, за да влезе в сила</string>
     <string name="label_network">Мрежа</string>
     <string name="backup_restore_missing_sources">Липсващи източници:</string>
@@ -419,7 +416,6 @@
     <string name="action_order_by_chapter_number">По брой на главите</string>
     <string name="action_order_by_upload_date">По дата на качване</string>
     <string name="action_display_show_number_of_items">Покажи номера на предметите</string>
-    <string name="action_search_settings">Настройки за търсене</string>
     <string name="action_filter_tracked">Следени</string>
     <string name="edge_nav">Край</string>
     <string name="date">Дата</string>
@@ -626,13 +622,10 @@
     <string name="remove_manga">Искате да премахнете \"%s\" от библиотеката си</string>
     <string name="action_close">Затвори</string>
     <string name="pref_reset_viewer_flags_success">Всички настройки на четеца нулирани</string>
-    <string name="pref_appearance_summary">Тема, формат на датата и времето</string>
-    <string name="pref_library_summary">Категории, глобални обновления</string>
     <string name="pref_reader_summary">Режим на четене, показване, навигация</string>
     <string name="pref_downloads_summary">Автоматични изтегляния, предстоящи изтегляния</string>
     <string name="pref_tracking_summary">Еднопосочна синхронизация, подобрена синхронизация</string>
     <string name="pref_browse_summary">Източници, разширения, глобално търсене</string>
-    <string name="pref_backup_summary">Ръчно и автоматично създаване на бекъп</string>
     <string name="pref_security_summary">Заключване на приложението, екран за сигурност</string>
     <string name="pref_advanced_summary">Покажи записи от крашове, оптимизации за батерията</string>
     <string name="multi_lang">Мулти</string>

@@ -102,11 +102,9 @@
     <string name="theme_dark">Madilim</string>
     <string name="theme_light">Maliwanag</string>
     <string name="theme_system">Sistema</string>
-    <string name="pref_category_about">Patungkol</string>
     <string name="pref_category_advanced">Karagdagan</string>
     <string name="pref_category_tracking">Pagta-track</string>
     <string name="pref_category_downloads">Pag-download</string>
-    <string name="pref_category_reader">Pagbasa</string>
     <string name="pref_category_library">Aklatan</string>
     <string name="pref_category_general">Pangkalahatan</string>
     <string name="loading">Naglo-load…</string>
@@ -386,7 +384,6 @@
     <string name="cache_deleted">Nalinisan na ang cache, natanggal ang %1$d na file</string>
     <string name="used_cache">Nagamit: %1$s</string>
     <string name="pref_clear_chapter_cache">Linisin ang cache ng kabanata</string>
-    <string name="label_data">Data</string>
     <string name="cookies_cleared">Nalinis na ang mga cookie</string>
     <string name="requires_app_restart">Nangangailangang buksan muli ang app para gumana</string>
     <string name="pref_clear_cookies">Linisin ang mga cookie</string>
@@ -420,7 +417,6 @@
     <string name="chapter_settings">Pagsasaayos ng Kabanata</string>
     <string name="downloaded_chapters">Bilang ng na-download</string>
     <string name="manga_from_library">Mula sa Aklatan</string>
-    <string name="action_search_settings">Maghanap ng setting</string>
     <string name="pref_incognito_mode_summary">Pinahihinto ang kasaysayan ng pagbabasa</string>
     <string name="pref_incognito_mode">Patagong mode</string>
     <string name="pref_clear_history">Linisin ang kasaysayan</string>
@@ -628,11 +624,8 @@
     <string name="pref_reader_summary">Paraan ng pagbasa, pagpapakita, nabigasyon</string>
     <string name="pref_downloads_summary">Awtomatikong pag-download, i-download nang maaga</string>
     <string name="pref_tracking_summary">Isahang pag-sync sa progress, pinahusay na pag-sync</string>
-    <string name="pref_appearance_summary">Tema, ayos ng petsa &amp; oras</string>
-    <string name="pref_backup_summary">Mano-mano at awtomatikong pag-backup, espasyo sa storage</string>
     <string name="pref_security_summary">Pag-lock sa app, bantayan ang screen</string>
     <string name="pref_advanced_summary">Itambak ang mga crash log, pag-o-optimisa sa baterya</string>
-    <string name="pref_library_summary">Mga kategorya, panlahatang update, pag-swipe ng kabanata</string>
     <string name="pref_browse_summary">Mga source, extension, panlahatang paghanap</string>
     <string name="crash_screen_description">Nagkaroon ng hindi inaasahang error ang %s. Iminumungkahi naming ibahagi mo ang mga crash log sa aming support channel sa Discord.</string>
     <string name="crash_screen_title">Ay Naku!</string>
@@ -725,7 +718,6 @@
     <string name="source_settings">Mga setting ng source</string>
     <string name="app_settings">Mga setting ng app</string>
     <string name="file_null_uri_error">Walang napiling file</string>
-    <string name="label_data_storage">Datos at storage</string>
     <string name="pref_flash_page_summ">Binabawasan ang ghosting sa mga e-ink na display</string>
     <string name="pref_flash_page">Mag-flash kada pumalit ng pahina</string>
     <string name="relative_time_span_never">Hindi kailanman</string>

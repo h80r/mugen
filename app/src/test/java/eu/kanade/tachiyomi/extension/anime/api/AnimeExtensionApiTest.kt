@@ -98,7 +98,7 @@ class AnimeExtensionApiTest {
     }
 
     @Test
-    fun `supported library versions accept the full 12-28 range including minor versions`() {
+    fun `supported library versions accept the full 12-31 range including minor versions`() {
         (12.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
         (14.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
         (14.4 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
@@ -114,7 +114,8 @@ class AnimeExtensionApiTest {
         // the v23 addendum (paginated album search) to 23.0,
         // the v26 addendum (account identity for durable history) to 26.0,
         // the v27 addendum (session continuity/replay) to 27.0,
-        // the v28 addendum (round-robin scanning) to 28.0.
+        // the v28 addendum (round-robin scanning) to 28.0,
+        // the v31 addendum (feed lifecycle) to 31.0.
         (20.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
         (21.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
         (21.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
@@ -131,7 +132,8 @@ class AnimeExtensionApiTest {
         (27.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
         (28.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
         (11.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe false
-        (28.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe false
+        (31.0 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe true
+        (31.1 in AnimeExtensionLoader.SUPPORTED_LIB_VERSIONS) shouldBe false
     }
 
     @Test

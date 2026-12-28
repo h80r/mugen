@@ -104,6 +104,9 @@ class UpdatesDateFilterIndexTest {
         try {
             val schema = NovelDatabase.Schema
             schema.create(driver)
+            // Unlike the other two, the current novel schema already has the index: remove it to
+            // start from a database older than the migration.
+            driver.execute(null, "DROP INDEX novel_chapters_novel_id_date_fetch_index", 0)
             val query = "SELECT * FROM novelupdatesView WHERE datefetch > 0 LIMIT 25"
 
             // Before the migration the date filter has no usable index.

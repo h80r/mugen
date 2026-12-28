@@ -102,7 +102,8 @@ class NovelReaderPreferencesTest {
         prefs.novelDictionaryEnabled().set(false)
         prefs.selectedTextTranslationEnabled().get() shouldBe false
         prefs.novelDictionaryEnabled().get() shouldBe false
-        prefs.selectedTextTranslationTargetLanguage().get() shouldBe "ru"
+        // Seeded from the app language, or English when it is not set
+        prefs.selectedTextTranslationTargetLanguage().get() shouldBe "en"
         prefs.translationProvider().get() shouldBe NovelTranslationProvider.GEMINI
         prefs.openRouterBaseUrl().get() shouldBe "https://openrouter.ai/api/v1"
         prefs.openRouterApiKey().get() shouldBe ""

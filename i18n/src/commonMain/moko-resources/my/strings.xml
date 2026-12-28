@@ -18,7 +18,6 @@
     <string name="label_recent_updates">အပ်ဒိတ်များ</string>
     <string name="label_recent_manga">မှတ်တမ်းများ</string>
     <string name="label_sources">ရင်းမြစ်များ</string>
-    <string name="label_data_storage">ဒေတာနှင့် သိမ်းဆည်းမှု</string>
     <string name="label_stats">စာရင်းအင်းများ</string>
     <string name="label_migration">ပေါင်းစပ်မှု</string>
     <string name="label_extension_info">ချိတ်ဆက်မှု အချက်အလက်</string>
@@ -57,13 +56,9 @@
     <string name="pref_category_general">ယေဘူယျ</string>
     <string name="pref_category_appearance">ပုံစံ</string>
     <string name="pref_category_library">စာကြည့်တိုက်</string>
-    <string name="pref_category_reader">စာဖတ်သူ</string>
     <string name="pref_category_downloads">ဒေါင်းလုဒ်များ</string>
     <string name="pref_category_tracking">လမ်းညွှန်စက်များ</string>
     <string name="pref_category_advanced">မြင့်မားသော</string>
-    <string name="pref_category_about">အကြောင်း</string>
-    <string name="pref_appearance_summary">ပုံစံအနှစ်ချုပ်</string>
-    <string name="pref_library_summary">စာကြည့်တိုက်အနှစ်ချုပ်</string>
     <string name="pref_tracking_summary">လမ်းညွှန်စက်များအနှစ်ချုပ်</string>
     <string name="theme_dark">အမှောင်</string>
     <string name="action_filter_empty">အလွတ် စစ်ထုတ်မှု</string>
@@ -82,7 +77,6 @@
     <string name="action_sort_random">ကျပန်းစီမှု</string>
     <string name="action_search">ရှာဖွေပါ</string>
     <string name="action_search_hint">ရှာဖွေလိုသည်ကို ထည့်ပါ</string>
-    <string name="action_search_settings">ရှာဖွေမှု ဆက်တင်များ</string>
     <string name="action_select_all">အားလုံးကို ရွေးချယ်ပါ</string>
     <string name="action_select_inverse">ရွေးချယ်မှု ပြောင်းပြန်ပါ</string>
     <string name="action_mark_as_read">ဖတ်ပြီးဟု မှတ်သားပါ</string>
@@ -189,7 +183,6 @@
     <string name="pref_reader_summary">စာဖတ်သူအနှစ်ချုပ်</string>
     <string name="pref_downloads_summary">ဒေါင်းလုဒ်များအနှစ်ချုပ်</string>
     <string name="pref_browse_summary">လမ်းညွှန်ရှာဖွေရေးအနှစ်ချုပ်</string>
-    <string name="pref_backup_summary">အပေါ်မှာလမ်းညွှန်မှတ်သား</string>
     <string name="pref_security_summary">လုံခြုံရေးအနှစ်ချုပ်</string>
     <string name="pref_advanced_summary">မြင့်မားသောအနှစ်ချုပ်</string>
     <string name="pref_category_theme">ပုံစံအဆင့်</string>

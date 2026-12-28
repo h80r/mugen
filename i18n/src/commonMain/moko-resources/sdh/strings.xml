@@ -56,11 +56,9 @@
     <string name="label_extension_info">زانیاری زیادکراو</string>
     <string name="label_help">یارمەتی</string>
     <string name="information_empty_library">تۆماری ڕابردووەکەت بەتاڵە</string>
-    <string name="action_search_settings">گەڕان لە ناو سازکارییەکان</string>
     <string name="action_mark_as_unread">وەک نەخوێندراوێک ئاماژەی پێبکە</string>
     <string name="action_remove_bookmark">نیشان نەکردنی چاپتەر</string>
     <string name="action_edit">دەستکاری کردن</string>
-    <string name="pref_category_about">دەربارە</string>
     <string name="action_pause">ڕاگرتنی کاتی</string>
     <string name="action_remove">لابردن</string>
     <string name="action_start">دەست پێکردن</string>
@@ -114,7 +112,6 @@
     <string name="pref_category_general">گشتی</string>
     <string name="pref_category_appearance">شێوە</string>
     <string name="pref_category_library">کۆکراوەکان</string>
-    <string name="pref_category_reader">خوێنەرەوە</string>
     <string name="pref_category_downloads">داونلۆدەکان</string>
     <string name="pref_category_tracking">بەدواداچوون</string>
     <string name="pref_category_advanced">سازکارییە ئاڵۆزەکان</string>

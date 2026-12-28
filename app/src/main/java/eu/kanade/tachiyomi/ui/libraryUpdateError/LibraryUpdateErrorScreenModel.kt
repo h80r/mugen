@@ -26,7 +26,12 @@ class LibraryUpdateErrorScreenModel(
     private val getAnime: GetAnime = Injekt.get(),
     private val getNovel: GetNovel = Injekt.get(),
 ) : StateScreenModel<LibraryUpdateErrorScreenState>(
-    LibraryUpdateErrorScreenState(selectedMedia = LibraryUpdateErrorStore.getLastSelectedTab()),
+    LibraryUpdateErrorScreenState(
+        selectedMedia = initialLibraryUpdateErrorTab(
+            lastSelected = LibraryUpdateErrorStore.getLastSelectedTab(),
+            withErrors = LibraryUpdateErrorStore.errors.value.map { it.media }.toSet(),
+        ),
+    ),
 ) {
 
     private val selectedErrorIds: HashSet<Long> = HashSet()
@@ -293,4 +298,13 @@ data class LibraryUpdateErrorItem(
 sealed class LibraryUpdateErrorUiModel {
     data class Header(val errorMessage: String, val count: Int) : LibraryUpdateErrorUiModel()
     data class Item(val item: LibraryUpdateErrorItem) : LibraryUpdateErrorUiModel()
+}
+
+/** The tab used last, unless it is empty and another one has errors to show. */
+internal fun initialLibraryUpdateErrorTab(
+    lastSelected: LibraryUpdateErrorMedia,
+    withErrors: Set<LibraryUpdateErrorMedia>,
+): LibraryUpdateErrorMedia = when {
+    lastSelected in withErrors -> lastSelected
+    else -> LibraryUpdateErrorMedia.entries.firstOrNull { it in withErrors } ?: lastSelected
 }

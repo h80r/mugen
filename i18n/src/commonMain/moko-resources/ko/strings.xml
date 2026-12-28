@@ -59,11 +59,9 @@
     <string name="loading">불러오는 중…</string>
     <string name="app_not_available">앱 이용 불가</string>
     <string name="pref_category_general">일반</string>
-    <string name="pref_category_reader">뷰어</string>
     <string name="pref_category_downloads">다운로드</string>
     <string name="pref_category_tracking">동기화</string>
     <string name="pref_category_advanced">고급</string>
-    <string name="pref_category_about">정보</string>
     <string name="pref_library_columns">격자 크기</string>
     <string name="label_migration">데이터 이전</string>
     <string name="label_extensions">확장 앱</string>
@@ -308,7 +306,6 @@
     <string name="restore_in_progress">복원이 이미 진행중 입니다</string>
     <string name="requires_app_restart">앱을 재시작한 후에 적용됩니다</string>
     <string name="pref_dns_over_https">DNS over HTTPS (DoH)</string>
-    <string name="label_data">데이터</string>
     <string name="backup_in_progress">백업이 이미 진행중입니다</string>
     <string name="restoring_backup_error">백업 복원 실패</string>
     <string name="label_network">네트워크</string>
@@ -343,7 +340,6 @@
     <string name="confirm_lock_change">변경 확인을 위해 인증이 필요합니다</string>
     <string name="label_default">기본값</string>
     <string name="action_select_inverse">선택 반전</string>
-    <string name="action_search_settings">검색 설정</string>
     <string name="action_sort_date_added">서재에 추가한 날짜순</string>
     <string name="action_sort_latest_chapter">최신 화가 올라온 날짜순</string>
     <string name="l_nav">L자 모양</string>
@@ -625,14 +621,11 @@
     <string name="are_you_sure">정말로 실행합니까?</string>
     <string name="skipped_reason_not_always_update">만화에 업데이트가 필요하지 않음으로 건너뜀</string>
     <string name="action_search_hint">검색…</string>
-    <string name="pref_library_summary">카테고리, 전역 업데이트, 회차 스와이프</string>
     <string name="pref_reader_summary">읽기 모드, 디스플레이, 탐색</string>
     <string name="pref_tracking_summary">단방향 진행 동기화, 향상된 동기화</string>
     <string name="pref_browse_summary">소스, 확장 기능, 전체 검색</string>
-    <string name="pref_backup_summary">수동 및 자동 백업</string>
     <string name="pref_security_summary">앱 잠금, 화면 보안</string>
     <string name="pref_advanced_summary">오류 로그 덤프, 배터리 최적화</string>
-    <string name="pref_appearance_summary">테마, 날짜 및 시간 형식</string>
     <string name="pref_downloads_summary">자동 다운로드, 미리 다운로드</string>
     <string name="crash_screen_title">앗!</string>
     <string name="crash_screen_restart_application">애플리케이션 재시작</string>
@@ -782,7 +775,6 @@
     <string name="no_location_set">저장공간 위치를 설정하지 않았습니다</string>
     <string name="pref_relative_format">상대적인 타임스탬프</string>
     <string name="pref_relative_format_summary">\"%2$s\" 대신 \"%1$s\"를 사용</string>
-    <string name="label_data_storage">데이터와 저장공간</string>
     <string name="pref_flash_page">페이지 전환시 플래시 켜기</string>
     <string name="pref_flash_page_summ">E잉크 디스플레이의 잔상 감소</string>
     <string name="last_auto_backup_info">마지막 자동 백업: %s</string>

@@ -47,6 +47,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -94,9 +96,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
@@ -848,15 +852,13 @@ object HomeScreen : Screen() {
                     }
                 }
 
-                Text(
+                FittingTabLabel(
                     text = tab.options.title,
                     color = labelColor,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontSize = MaterialTheme.typography.labelLarge.fontSize * 0.82f,
                     ),
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1091,7 +1093,7 @@ object HomeScreen : Screen() {
                     }
                 }
 
-                Text(
+                FittingTabLabel(
                     text = tab.options.title,
                     color = labelColor,
                     style = MaterialTheme.typography.labelLarge.copy(
@@ -1099,8 +1101,6 @@ object HomeScreen : Screen() {
                         lineHeight = MaterialTheme.typography.labelLarge.lineHeight * if (compact) 0.7f else 1f,
                     ),
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1146,6 +1146,18 @@ object HomeScreen : Screen() {
             },
             alwaysShowLabel = true,
             colors = colors,
+        )
+    }
+
+    /** Shrinks the label before cutting it: six tabs leave little room for each. */
+    @Composable
+    private fun FittingTabLabel(text: String, color: Color, style: TextStyle, fontWeight: FontWeight) {
+        BasicText(
+            text = text,
+            style = style.copy(color = color, fontWeight = fontWeight),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
         )
     }
 

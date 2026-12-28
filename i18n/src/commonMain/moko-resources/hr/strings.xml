@@ -48,11 +48,9 @@
     <string name="theme_system">Sustav</string>
     <string name="theme_dark">Tamna</string>
     <string name="theme_light">Svijetla</string>
-    <string name="pref_category_about">Informacije</string>
     <string name="pref_category_advanced">Napredno</string>
     <string name="pref_category_tracking">Praćenje</string>
     <string name="pref_category_downloads">Preuzimanja</string>
-    <string name="pref_category_reader">Čitač</string>
     <string name="pref_category_library">Biblioteka</string>
     <string name="pref_category_general">Opće</string>
     <string name="app_not_available">Aplikacija nije dostupna</string>
@@ -366,7 +364,6 @@
     <string name="information_webview_outdated">Za bolju kompatibilnost, aktualiziraj WebView</string>
     <string name="pref_refresh_library_covers">Aktualiziraj naslovnice biblioteke</string>
     <string name="sort_by_upload_date">Po datumu prijenosa</string>
-    <string name="label_data">Podaci</string>
     <string name="backup_restore_missing_sources">Nedostaju izvori:</string>
     <string name="invalid_backup_file_missing_manga">Sigurnosna kopija ne sadrži unose u biblioteci.</string>
     <string name="invalid_backup_file">Neispravna datoteka sigurnosne kopije:</string>
@@ -418,7 +415,6 @@
     <string name="also_set_chapter_settings_for_library">Također primijeni na sve unose u mojoj biblioteci</string>
     <string name="confirm_set_chapter_settings">Stvarno želiš spremiti ove postavke kao standardne?</string>
     <string name="chapter_settings">Postavke poglavlja</string>
-    <string name="action_search_settings">Postavke pretrage</string>
     <string name="manga_from_library">Iz biblioteke</string>
     <string name="downloaded_chapters">Preuzeta poglavlja</string>
     <string name="pref_incognito_mode">Anonimni modus</string>
@@ -605,12 +601,9 @@
     <string name="label_started">Započeto</string>
     <string name="label_local">Lokalno</string>
     <string name="action_search_hint">Traži …</string>
-    <string name="pref_library_summary">Kategorije, globalno aktualiziranje, prelistavanje poglavlja</string>
-    <string name="pref_backup_summary">Ručne i automatske sigurnosne kopije, količina spremišta</string>
     <string name="label_stats">Statistike</string>
     <string name="label_downloaded">Preuzeto</string>
     <string name="action_display_show_continue_reading_button">Gumb za nastavljanje čitanja</string>
-    <string name="pref_appearance_summary">Tema, format datuma i vremena</string>
     <string name="pref_browse_summary">Izvori, ekstenzije, globalno pretraživanje</string>
     <string name="pref_reader_summary">Modus čitanja, prikaz, navigacija</string>
     <string name="pref_downloads_summary">Automatsko preuzimanje, preuzimanje unaprijed</string>
@@ -725,7 +718,6 @@
     <string name="file_null_uri_error">Nije odabrana nijedna datoteka</string>
     <string name="source_settings">Postavke izvora</string>
     <string name="app_settings">Postavke aplikacije</string>
-    <string name="label_data_storage">Podaci i spremište</string>
     <string name="relative_time_span_never">Nikada</string>
     <string name="pref_flash_page_summ">Smanjuje artefakte na ekranima s e-tintom</string>
     <string name="last_auto_backup_info">Zadnja automatska sigurnosna kopija: %s</string>

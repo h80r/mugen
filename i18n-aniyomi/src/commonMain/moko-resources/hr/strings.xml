@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">Vrijeme emitiranja</string>
     <string name="action_reorganize_by">Promjieni redoslijed</string>
     <string name="relative_time_now">Sada</string>
-    <string name="pref_library_summary">Kategorije, globalno ažuriranje, prelistavanje poglavlja</string>
     <string name="pref_library_update_show_tab_badge">Prikaži broj nepročitanih na ikoni „Aktualiziranja”</string>
-    <string name="label_player_settings">Postavke playera</string>
-    <string name="action_search_player_settings">Pretraži postavke playera</string>
-    <string name="pref_player_internal">Interni player</string>
-    <string name="pref_player_internal_summary">Napredak, kontrole, položaj</string>
     <string name="pref_progress_mark_as_seen">U kojem trenutku označiti epizodu kao pogledanu</string>
     <string name="pref_preserve_watching_position">Zadrži poziciju gledanja za pogledane epizode</string>
     <string name="pref_category_player_orientation">Položaj</string>
@@ -53,7 +48,6 @@
     <string name="pref_always_use_external_player">Uvijek koristi eksterni player</string>
     <string name="pref_external_player_preference">Postavke eksternog playera</string>
     <string name="pref_player_gestures">Geste</string>
-    <string name="pref_player_gestures_summary">Prematanje, dvostruki dodir, medijske kontrole</string>
     <string name="pref_category_player_sliders">Klizači</string>
     <string name="enable_volume_brightness_gestures">Aktiviraj geste za glasnoću i svjetlinu</string>
     <string name="pref_controls_swap_vol_brightness">Zamijeni klizač za glasnoću i svjetlinu</string>
@@ -81,8 +75,6 @@
     <string name="pref_media_playpause">Pokreni/Pauza</string>
     <string name="pref_media_next">Sljedeći</string>
     <string name="pref_media_info">Kada je kontrola medija postavljena na „Prilagođeno”, može se vezati putem input.conf. Kodovi tipki su 0x10004 za prethodno, 0x10005 za pokreni/pauza i 0x10006 za sljedeće.</string>
-    <string name="pref_player_decoder">Dekoder</string>
-    <string name="pref_player_decoder_summary">Hardversko dekodiranje, format piksela, uklanjanje artefakata</string>
     <string name="pref_try_hw">Pokušaj hardversko dekodiranje</string>
     <string name="pref_gpu_next_title">Aktiviraj gpu-next</string>
     <string name="pref_gpu_next_subtitle">Nov pozadinski sustav za iscrtavanje videa</string>
@@ -94,7 +86,6 @@
     <string name="pref_use_yuv420p_title">Koristi YUV420P format piksela</string>
     <string name="pref_use_yuv420p_subtitle">Može popraviti crne ekrane na nekim video kodecima, također može poboljšati performanse nauštrb kvalitete</string>
     <string name="pref_player_subtitle">Titlovi</string>
-    <string name="pref_player_subtitle_summary">Preferirani jezici, bijela lista, crna lista</string>
     <string name="pref_player_subtitle_lang">Preferirani jezici</string>
     <string name="pref_player_subtitle_lang_info">Jezici titlova koji se standardno biraju za video s više titlova. Dvo- ili troslovni kodovi jezika funkcioniraju. Višestruke vrijednosti se mogu odvojiti zarezima.</string>
     <string name="pref_player_subtitle_whitelist">Bijela lista</string>
@@ -102,7 +93,6 @@
     <string name="pref_player_subtitle_blacklist">Crna lista</string>
     <string name="pref_player_subtitle_blacklist_info">Crna lista za titlove. Ako je crna lista definirana, svi titlovi koji sadrže riječ u crnoj liste će se izdvojiti. Višestruke vrijednosti se mogu odvojiti zarezima.</string>
     <string name="pref_player_audio">Audio</string>
-    <string name="pref_player_audio_summary">Preferirani jezici, korekcija visine tona, audio kanali</string>
     <string name="pref_player_audio_lang">Preferirani jezici</string>
     <string name="pref_player_audio_lang_info">Audio jezici koji se standardno biraju za video s višestrukim audio streamovima. Dvo- ili troslovni kodovi jezika funkcioniraju. Višestruke vrijednosti se mogu odvojiti zarezima.</string>
     <string name="pref_player_audio_pitch_correction">Aktiviraj ispravljanje visine tona</string>
@@ -131,7 +121,6 @@
     <string name="pref_player_custom_button_startup">Prilikom pokretanja</string>
     <string name="pref_player_custom_button_id">(ID: %d)</string>
     <string name="pref_player_advanced">Napredno</string>
-    <string name="pref_player_advanced_summary">Korisničke datoteke, mpv.conf, input.conf</string>
     <string name="pref_mpv_conf">Uredi MPV konfiguracijsku datoteku za daljnje postavke playera</string>
     <string name="pref_reset_mpv_conf">Obnovi MPV konfiguracijsku datoteku</string>
     <string name="pref_mpv_input">Uredi MPV ulaznu datoteku za konfiguraciju mapiranja tipkovnice</string>
@@ -272,8 +261,6 @@
     <string name="action_download_unseen">Preuzmi nepogledane epizode</string>
     <string name="action_bookmark_episode">Zabilježi epizodu</string>
     <string name="action_remove_bookmark_episode">Izbriši zabilješku epizode</string>
-    <string name="action_edit_anime_categories">Uredi anime kategorije</string>
-    <string name="action_edit_manga_categories">Uredi manga kategorije</string>
     <string name="action_view_episodes">Pogledaj epizode</string>
     <string name="action_previous_episode">Prethodna epizoda</string>
     <string name="action_play">Reproduciraj</string>
@@ -411,7 +398,6 @@
     <string name="onboarding_storage_action_create_folder">Stvori standardnu mapu za Aniyomi</string>
     <string name="download_speed_limit">Ograničenje brzine preuzimanja</string>
     <string name="download_speed_limit_hint">Postavi na 0 za deaktiviranje ograničenja brzine.</string>
-    <string name="pref_behavior_episode">Ponašanje epizoda</string>
     <string name="pref_mark_duplicate_seen_episode_seen">Označi duplikat gledane epizode kao gledanu</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">Nakon gledanja epizode</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">Nakon dohvaćanja nove epizode</string>
@@ -435,7 +421,6 @@
     <string name="action_display_unseen_badge">Negledane epizode</string>
     <string name="action_stop">Zaustavi</string>
     <string name="action_continue">Nastavi</string>
-    <string name="pref_behavior">Ponašanje poglavlja</string>
     <string name="pref_incognito_mode_summary">Pauzira tvoju povijesti</string>
     <string name="manga_from_library">Manga iz biblioteke</string>
     <string name="also_set_chapter_settings_for_library">Također primijeni na sve mange u mojoj biblioteci</string>
@@ -443,7 +428,6 @@
     <string name="download_insufficient_space">Neuspjelo preuzimanje zbog nedovoljne memorije</string>
     <string name="download_queue_size_warning">Upozorenje: velika skupna preuzimanja mogu dovesti do usporavanja izvora i/ili blokiranja Aniyomia. Dodirni za daljnje informacije.</string>
     <string name="pref_invalidate_download_cache_summary">Prisili aplikaciju da ponovo provjeri preuzeta poglavlja i epizode</string>
-    <string name="label_player">Player</string>
     <string name="pref_player_settings_summary">Interni player, geste, dekoderi, titlovi</string>
     <string name="pref_hosters">Pružatelji hosting usluge</string>
     <string name="pref_hosters_show_failure">Prikaži neuspjele hosting usluge</string>

@@ -15,7 +15,6 @@
     <string name="label_migration">Миграција</string>
     <string name="label_extensions">Додаци</string>
     <string name="label_extension_info">Информације о додатку</string>
-    <string name="label_data_storage">Складиштење и подаци</string>
     <string name="action_settings">Подешавања</string>
     <string name="action_filter">Филтер</string>
     <string name="action_filter_bookmarked">Забележено</string>
@@ -66,11 +65,9 @@
     <string name="loading">Учитавање…</string>
     <string name="app_not_available">Апликација није доступна</string>
     <string name="pref_category_general">Опште</string>
-    <string name="pref_category_reader">Читач</string>
     <string name="pref_category_downloads">Преузимања</string>
     <string name="pref_category_tracking">Праћење</string>
     <string name="pref_category_advanced">Напредно</string>
-    <string name="pref_category_about">O апликацији</string>
     <string name="pref_library_columns">Величина мреже</string>
     <string name="portrait">Усправно</string>
     <string name="landscape">Хоризонтално</string>
@@ -358,7 +355,6 @@
     <string name="action_start">Почни</string>
     <string name="action_disable_all">Онемогући све</string>
     <string name="action_enable_all">Омогући све</string>
-    <string name="action_search_settings">Подешавања претраге</string>
     <string name="action_sort_date_added">Датум додавања</string>
     <string name="pref_show_reading_mode">Прикажи начин читања</string>
     <string name="ext_nsfw_warning">Може садржати садржај за одрасле (18+)</string>
@@ -535,7 +531,6 @@
     <string name="pref_remove_exclude_categories">Искључене категорије</string>
     <string name="pref_download_new_categories_details">Наслови у искљученим категоријама неће се преузимати иако су такође у укљученим категоријама.</string>
     <string name="tracking_info">Једносмерна синхронизација за ажурирање броја прочитаних поглавља у пратиоцима. За појединачно праћење наслова додирни дугме за њихово праћење.</string>
-    <string name="label_data">Подаци</string>
     <string name="pref_incognito_mode">Инкогнито мод</string>
     <string name="cover_updated">Омот је ажуриран</string>
     <string name="share_page_info">%1$s: %2$s, страница %3$d</string>
@@ -581,12 +576,10 @@
     <string name="action_close">Затвори</string>
     <string name="pref_clear_webview_data">Обриши податке WebView-a</string>
     <string name="webview_data_deleted">Подаци WebView-a су обрисани</string>
-    <string name="pref_library_summary">Категорије, глобално ажурирање, листање поглавља</string>
     <string name="pref_reader_summary">Режим читања, дисплеј, навигација</string>
     <string name="pref_downloads_summary">Аутоматско преузимање, преузимање унапред</string>
     <string name="pref_tracking_summary">Једносмерна синхронизација напретка, побољшана синхронизација</string>
     <string name="pref_browse_summary">Извори, додаци, глобална претрага</string>
-    <string name="pref_backup_summary">Ручне и аутоматске резервне копије</string>
     <string name="auto_download_while_reading">Преузми аутоматски током читања</string>
     <string name="copied_to_clipboard_plain">Копирано</string>
     <string name="pref_reset_viewer_flags_success">Сва подешавања читача су ресетована</string>
@@ -668,7 +661,6 @@
     <string name="download_notifier_split_page_not_found">Страница %d није пронађена током раздвајања</string>
     <string name="download_notifier_cache_renewal">Провера преузимања</string>
     <string name="action_not_now">Не сада</string>
-    <string name="pref_appearance_summary">Формат теме, датума и времена</string>
     <string name="pref_security_summary">Закључавање апликације, сигуран екран</string>
     <string name="pref_advanced_summary">Записници гашења апликације, оптимизације батерије</string>
     <string name="action_open_random_manga">Отвори насумични наслов</string>

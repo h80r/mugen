@@ -4,7 +4,6 @@
     <string name="action_filter_started">시작됨</string>
     <string name="action_sort_airing_time">방영시간</string>
     <string name="action_reorganize_by">재정렬</string>
-    <string name="pref_library_summary">카테고리, 전역 업데이트, 회차 스와이프</string>
     <string name="pref_library_update_show_tab_badge">업데이트 아이콘에 읽지 않은 횟수 표시</string>
     <string name="pref_progress_mark_as_seen">에피소드를 본 것으로 표시할 시점</string>
     <string name="pref_preserve_watching_position">시청한 에피소드의 마지막 위치 기억</string>
@@ -120,8 +119,6 @@
     <string name="action_download_unseen">보지 않은 에피소드 다운로드</string>
     <string name="action_bookmark_episode">에피소드 북마크</string>
     <string name="action_remove_bookmark_episode">에피소드 북마크 해제</string>
-    <string name="action_edit_anime_categories">애니메이션 카테고리 수정</string>
-    <string name="action_edit_manga_categories">만화 카테고리 수정</string>
     <string name="action_view_episodes">에피소드 보기</string>
     <string name="action_previous_episode">이전 에피소드</string>
     <string name="action_play">재생</string>

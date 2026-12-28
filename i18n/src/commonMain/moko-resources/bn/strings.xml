@@ -62,11 +62,9 @@
     <string name="loading">লোড হচ্ছে…</string>
     <string name="app_not_available">অ্যাপটি অনুপলব্ধ</string>
     <string name="pref_category_general">সাধারণ</string>
-    <string name="pref_category_reader">পাঠক</string>
     <string name="pref_category_downloads">ডাউনলোডগুলো</string>
     <string name="pref_category_tracking">অনুসরিত</string>
     <string name="pref_category_advanced">অগ্রবর্তী</string>
-    <string name="pref_category_about">সম্বন্ধে</string>
     <string name="pref_library_columns">প্রতি সারিতে আইটেম</string>
     <string name="portrait">প্রতিকৃতি</string>
     <string name="landscape">ভূদৃশ্য</string>
@@ -333,12 +331,10 @@
     <string name="pref_library_update_refresh_metadata">মেটাডাটা সয়ংক্রিয়ভাবে হালনাগাদ করুন</string>
     <string name="pref_category_library_update">ব্যাপক আপডেট</string>
     <string name="secure_screen_summary">অ্যাপ পাল্টানোর সময় অ্যাপের কন্টেন্ট লুকান ও স্ক্রিনসট ব্লক করুন</string>
-    <string name="action_search_settings">সেটিংসে খুঁজুন</string>
     <string name="lock_when_idle">কর্মহীন হলে লক করুন</string>
     <string name="chapter_settings_updated">হালনাগাদকৃত প্রকৃত শ্রেণির সেটিংস</string>
     <string name="set_chapter_settings_as_default">প্রকৃত হিসেবে সংরক্ষণ করুন</string>
     <string name="confirm_set_chapter_settings">আপনি কি নিশ্চিত সেটিংসগুলো প্রকৃত হিসেবে সংরক্ষণ করবেন?</string>
-    <string name="label_data">তথ্য</string>
     <string name="requires_app_restart">কার্যকর করতে অ্যাপ পুনরারম্ভ করা লাগে</string>
     <string name="label_network">নেটওয়ার্ক</string>
     <string name="restoring_backup_canceled">পুনরুদ্ধার বাতিল করা হয়েছে</string>
@@ -583,11 +579,8 @@
     <string name="split_tall_images_summary">পঠন কর্মক্ষমতা উন্নত করে</string>
     <string name="pref_clear_webview_data">ওয়েবভিইউ ডাটা মুছুন</string>
     <string name="multi_lang">বহু</string>
-    <string name="pref_library_summary">বিভাগসমূহ, সার্বজনীন হালনাগাদ</string>
     <string name="pref_app_language">অ্যাপ ভাষা</string>
-    <string name="pref_appearance_summary">থিম,সময় ও তারিখের ধরন</string>
     <string name="pref_reader_summary">পঠনের ধরন, ডিসপ্লে,নেভিগেশন</string>
-    <string name="pref_backup_summary">ম্যানুয়াল ও সয়ংক্রিয় ব্যাকআপ</string>
     <string name="pref_security_summary">অ্যাপ লক,নিরাপদ পর্দা</string>
     <string name="skipped_reason_not_caught_up">অপঠিত অধ্যায় থাকায় এড়িয়ে যাওয়া হয়েছে</string>
     <string name="label_local">স্থানীয়</string>
@@ -614,7 +607,6 @@
     <string name="not_selected">নট সিলেক্টেড</string>
     <string name="scanlator">স্ক্যানলেটর</string>
     <string name="action_bar_up_description">নেভিগেট আপ</string>
-    <string name="label_data_storage">ডাটা অন স্টোরেজ</string>
     <string name="action_filter_interval_custom">কাস্টমাইজড আনার ব্যবধান</string>
     <string name="onboarding_storage_action_select">ফোল্ডার নির্বাচন করুন</string>
     <string name="pref_onboarding_guide">অনবর্ডিং গাইড</string>

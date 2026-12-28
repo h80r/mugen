@@ -395,6 +395,8 @@ class NovelSelectedTextTranslationScreenModelTest {
             val screenModel = trackedNovelReaderScreenModel(
                 selectedTextTranslationProvider = provider,
                 selectedTextTranslationEnabled = false,
+                // The dictionary, highlights aside, also needs the selection
+                novelDictionaryEnabled = false,
             )
 
             awaitLoaded(screenModel)
@@ -671,6 +673,7 @@ class NovelSelectedTextTranslationScreenModelTest {
     private fun trackedNovelReaderScreenModel(
         selectedTextTranslationProvider: NovelSelectedTextTranslationProvider,
         selectedTextTranslationEnabled: Boolean = true,
+        novelDictionaryEnabled: Boolean = true,
     ): NovelReaderScreenModel {
         val novel = Novel.create().copy(
             id = 1L,
@@ -701,6 +704,7 @@ class NovelSelectedTextTranslationScreenModelTest {
             historyRepository = null,
             novelReaderPreferences = createNovelReaderPreferences(
                 selectedTextTranslationEnabled = selectedTextTranslationEnabled,
+                novelDictionaryEnabled = novelDictionaryEnabled,
             ),
             isSystemDark = { false },
             geminiTranslationService = geminiTranslationService,
@@ -717,6 +721,7 @@ class NovelSelectedTextTranslationScreenModelTest {
 
     private fun createNovelReaderPreferences(
         selectedTextTranslationEnabled: Boolean = true,
+        novelDictionaryEnabled: Boolean = true,
     ): NovelReaderPreferences {
         return NovelReaderPreferences(
             preferenceStore = ReactivePreferenceStore(),
@@ -725,6 +730,7 @@ class NovelSelectedTextTranslationScreenModelTest {
             prefs.cacheReadChapters().set(false)
             prefs.cacheReadChaptersUnlimited().set(false)
             prefs.selectedTextTranslationEnabled().set(selectedTextTranslationEnabled)
+            prefs.novelDictionaryEnabled().set(novelDictionaryEnabled)
         }
     }
 

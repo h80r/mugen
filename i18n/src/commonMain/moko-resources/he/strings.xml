@@ -141,7 +141,6 @@
     <string name="pref_date_format">תבנית תאריך</string>
     <string name="theme_dark">פעיל</string>
     <string name="theme_light">כבוי</string>
-    <string name="pref_category_about">אודות</string>
     <string name="pref_category_advanced">מתקדם</string>
     <string name="pref_category_downloads">הורדות</string>
     <string name="pref_category_library">ספרייה</string>
@@ -319,7 +318,6 @@
     <string name="theme_system">עקוב אחר המערכת</string>
     <string name="pref_library_update_refresh_metadata_summary">בדוק אם יש כריכה ופרטים חדשים בעת עדכון הספרייה</string>
     <string name="action_sort_count">סה\"כ פריטים</string>
-    <string name="action_search_settings">הגדרות חיפוש</string>
     <string name="action_select_inverse">בחר את ההפך</string>
     <string name="action_display_language_badge">שפה</string>
     <string name="action_display_show_tabs">הצג קטגורית כרטיסיות</string>
@@ -333,7 +331,6 @@
     <string name="action_desc">יורד</string>
     <string name="label_warning">אזהרה</string>
     <string name="confirm_lock_change">אימות לאישור השינוי</string>
-    <string name="pref_category_reader">מצב קריאה</string>
     <string name="pref_category_tracking">מעקב</string>
     <string name="pref_category_theme">נושא</string>
     <string name="pref_category_nsfw_content">מקורות NSFW (18+)</string>
@@ -487,7 +484,6 @@
     <string name="pref_incognito_mode">מצב פרטי</string>
     <string name="downloaded_only_summary">סינון כל הפריטים בספרייה שלך</string>
     <string name="website">אתר</string>
-    <string name="label_data">מידע</string>
     <string name="error_saving_picture">שגיאה בשמירת התמונה</string>
     <string name="share_page_info">%1$s: %2$s עמוד %3$d</string>
     <string name="pref_incognito_mode_summary">עוצר את קריאת ההיסטוריה</string>
@@ -601,10 +597,7 @@
 \n
 \nלהמשיך בכל זאת?</string>
     <string name="pref_downloads_summary">הורדה אוטומטית, הורד את הבאים</string>
-    <string name="pref_appearance_summary">נושא, פורמט תאריך וזמן</string>
-    <string name="pref_library_summary">קטגוריות, עדכון כללי, החלקת פרק</string>
     <string name="pref_tracking_summary">סנכרון חד צדדי, סנכרון משופר</string>
-    <string name="pref_backup_summary">מדריך וגיבויים אוטומטיים</string>
     <string name="information_no_entries_found">לא נמצאו פריטים בקטגוריה זו</string>
     <string name="action_ok">בסדר</string>
     <string name="updates_last_update_info">ספריה עודכנה לאחרונה ב: %s</string>

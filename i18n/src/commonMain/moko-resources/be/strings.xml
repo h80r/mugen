@@ -54,7 +54,6 @@
     <string name="action_select_inverse">Выбраць наадварот</string>
     <string name="action_select_all">Выбраць усе</string>
     <string name="action_global_search">Глабальны пошук</string>
-    <string name="action_search_settings">Пошук налад</string>
     <string name="action_search">Пошук</string>
     <string name="action_sort_date_added">Дата дадання</string>
     <string name="action_sort_chapter_fetch_date">Дата атрымання</string>
@@ -150,11 +149,9 @@
     <string name="theme_light">Выключаны</string>
     <string name="theme_system">У адпаведнасці з сістэмнай тэмай</string>
     <string name="pref_category_theme">Тэма</string>
-    <string name="pref_category_about">Інфармацыя</string>
     <string name="pref_category_advanced">Дадаткова</string>
     <string name="pref_category_tracking">Адсочванне</string>
     <string name="pref_category_downloads">Загрузкi</string>
-    <string name="pref_category_reader">Чыталка</string>
     <string name="pref_category_library">Бібліятэка</string>
     <string name="pref_category_general">Агульныя</string>
     <string name="app_not_available">Дадатак недаступны</string>
@@ -344,7 +341,6 @@
     <string name="selected">Выбрана</string>
     <string name="action_menu_overflow_description">Другія опцыі</string>
     <string name="delete_downloaded">Выдаліць загружанае</string>
-    <string name="label_data_storage">Даныя і хаванне</string>
     <string name="label_stats">Статыстыка</string>
     <string name="label_local">На ўстройстве</string>
     <string name="action_set_interval">Задаць інтэрвал</string>

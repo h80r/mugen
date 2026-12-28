@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">Sendezeit</string>
     <string name="action_reorganize_by">Sortieren nach</string>
     <string name="relative_time_now">Jetzt</string>
-    <string name="pref_library_summary">Kategorien, globale Aktualisierungen, Kapitelaktionen</string>
     <string name="pref_library_update_show_tab_badge">Anzahl von Ungelesenem auf dem „Neues“-Symbol anzeigen</string>
-    <string name="label_player_settings">Videoplayer Einstellungen</string>
-    <string name="action_search_player_settings">Videoplayer Einstellungen durchsuchen</string>
-    <string name="pref_player_internal">Interner Videoplayer</string>
-    <string name="pref_player_internal_summary">Videofortschritt, Steuerung, Geräteausrichtung</string>
     <string name="pref_progress_mark_as_seen">Ab welchem Zeitpunkt die Folge als gesehen markieren</string>
     <string name="pref_preserve_watching_position">Wiedergabeposition bei gesehenen Folgen erhalten</string>
     <string name="pref_category_player_orientation">Orientierung</string>
@@ -41,7 +36,6 @@
     <string name="pref_always_use_external_player">Immer externen Player benutzen</string>
     <string name="pref_external_player_preference">Bevorzugter externer Player</string>
     <string name="pref_player_gestures">Gesten</string>
-    <string name="pref_player_gestures_summary">Vorspulen, Doppeltippen, Media Steuerung</string>
     <string name="enable_volume_brightness_gestures">Lautstärke- und Helligkeitsgesten aktivieren</string>
     <string name="pref_category_player_seeking">Suchen</string>
     <string name="enable_horizontal_seek_gesture">Horizontale Spul-Geste aktivieren</string>
@@ -66,8 +60,6 @@
     <string name="pref_media_playpause">Wiedergabe/Pause</string>
     <string name="pref_media_next">Nächste</string>
     <string name="pref_media_info">Wenn eine Media Steuerung auf individuell eingestellt ist, kann man sie in input.conf bearbeiten. Die Schlüsselcodes sind 0x10004 für \"vorherige\", 0x10005 für Abspielen/Pausieren und 0x10006 für \"nächste\".</string>
-    <string name="pref_player_decoder">Decodierer</string>
-    <string name="pref_player_decoder_summary">Hardwaredekodierung, Pixelformat, debanding</string>
     <string name="pref_try_hw">Hardwaredekodierung versuchen</string>
     <string name="pref_gpu_next_title">GPU-Next aktivieren</string>
     <string name="pref_gpu_next_subtitle">Ein neues Video-Rendering-Backend</string>
@@ -79,7 +71,6 @@
     <string name="pref_use_yuv420p_title">YUV420P-Pixelformat verwenden</string>
     <string name="pref_use_yuv420p_subtitle">Kann ein schwarzes Bild bei manchen Codierungen beheben, kann außerdem Leistung erhöhen, jedoch wird die Qualität verschlechtert</string>
     <string name="pref_player_subtitle">Untertitel</string>
-    <string name="pref_player_subtitle_summary">Bevorzugte Sprachen, Whitelist, Blacklist</string>
     <string name="pref_player_subtitle_lang">Bevorzugte Sprachen</string>
     <string name="pref_player_subtitle_lang_info">Untertitel Sprache(n), die standardmäßig bei einem Video mit mehreren Untertitelsprachen ausgewählt werden. Sprachen mit zwei oder drei Buchstabencodes sind möglich. Mehrere Werte müssen mit einem Komma getrennt sein.</string>
     <string name="pref_player_subtitle_whitelist">Whitelist</string>
@@ -87,7 +78,6 @@
     <string name="pref_player_subtitle_blacklist">Blacklist</string>
     <string name="pref_player_subtitle_blacklist_info">Blacklist für Untertitel. Wenn eine Blacklist existiert, werden alle Untertitel, die ein Wort aus der Blacklist enthalten, ausgeblendet. Mehrere Angaben müssen mit einem Komma getrennt sein.</string>
     <string name="pref_player_audio">Audio</string>
-    <string name="pref_player_audio_summary">Bevorzugte Sprachen, Tonhöhenanpassung, Audiokanäle</string>
     <string name="pref_player_audio_lang">Bevorzugte Sprachen</string>
     <string name="pref_player_audio_lang_info">Audiosprache(n), die standardmäßig bei einem Video mit mehreren Audiospracheb ausgewählt werden. Sprachen mit Zwei- oder Drei-Buchstabencodes sind möglich. Mehrere Angaben müssen mit einem Komma getrennt sein.</string>
     <string name="pref_player_audio_pitch_correction">Tonhöhenanpassung aktivieren</string>
@@ -99,7 +89,6 @@
     <string name="pref_player_audio_channels_reverse_stereo">Stereo (Umgekehrt)</string>
     <string name="pref_player_audio_boost_cap">Lautstärkenboostlimit</string>
     <string name="pref_player_advanced">Erweiterte Einstellungen</string>
-    <string name="pref_player_advanced_summary">Skripte, mpv.conf, input.conf</string>
     <string name="pref_mpv_conf">MPV-Konfigurationsdatei für weitere Player-Einstellungen bearbeiten</string>
     <string name="pref_reset_mpv_conf">MPV-Konfigurationsdatei zurücksetzen</string>
     <string name="pref_mpv_input">MPV-Eingabedatei für Tastaturbelegung bearbeiten</string>
@@ -170,8 +159,6 @@
     <string name="action_download_unseen">Ungesehene Folgen herunterladen</string>
     <string name="action_bookmark_episode">Lesezeichen setzen</string>
     <string name="action_remove_bookmark_episode">Lesezeichen entfernen</string>
-    <string name="action_edit_anime_categories">Anime-Kategorien bearbeiten</string>
-    <string name="action_edit_manga_categories">Manga-Kategorien bearbeiten</string>
     <string name="action_view_episodes">Folgen anzeigen</string>
     <string name="action_previous_episode">Vorherige Folge</string>
     <string name="action_play">Abspielen</string>
@@ -311,7 +298,6 @@
     <string name="download_speed_limit_hint">Auf 0 setzen, um Geschwindigkeitsbegrenzung zu deaktivieren.</string>
     <string name="action_display_unseen_badge">Ungesehene Folgen</string>
     <string name="manga">Manga</string>
-    <string name="pref_behavior">Kapitelverhalten</string>
     <string name="action_add_repo_message">Füge zusätzliche Repositorys zu %s hinzu. Deren URLs sollten mit „index.min.json“ enden.</string>
     <string name="download_ahead_info">Funktioniert nur, wenn das/die aktuelle Kapitel/Folge sowie das/die darauf folgende bereits heruntergeladen sind.</string>
     <string name="non_library_settings">Alle gelesenen/gesehenen Einträge</string>
@@ -352,7 +338,6 @@
     <string name="pref_category_intro_skip">Intros überspringen</string>
     <string name="pref_enable_intro_skip">Intros überspringen aktivieren</string>
     <string name="pref_disable_aniskip_chapter">AniSkip deaktivieren, falls das Video schon Kapitel enthält</string>
-    <string name="pref_behavior_episode">Episoden-Verhalten</string>
     <string name="pref_mark_duplicate_seen_episode_seen">Doppelt gesehene Episode als gesehen markieren</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">Nach dem schauen einer Episode</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">Nach dem Abrufen einer neuen Episode</string>

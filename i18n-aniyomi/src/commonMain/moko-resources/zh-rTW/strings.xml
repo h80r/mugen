@@ -5,7 +5,6 @@
     <string name="action_sort_airing_time">播放時間</string>
     <string name="action_reorganize_by">重新排序</string>
     <string name="relative_time_now">現在</string>
-    <string name="pref_library_summary">類別、全域更新、章節/劇集滑動</string>
     <string name="pref_library_update_show_tab_badge">在「新刊」導覽圖示上標記未看/未讀章數</string>
     <string name="pref_progress_mark_as_seen">要在何時標記該集為已看</string>
     <string name="pref_preserve_watching_position">保留已看集數的進度</string>
@@ -124,8 +123,6 @@
     <string name="action_download_unseen">下載未看的集數</string>
     <string name="action_bookmark_episode">收藏此集</string>
     <string name="action_remove_bookmark_episode">取消收藏此集</string>
-    <string name="action_edit_anime_categories">編輯動漫類別</string>
-    <string name="action_edit_manga_categories">編輯漫畫類別</string>
     <string name="action_view_episodes">查看集數</string>
     <string name="action_previous_episode">上一集</string>
     <string name="action_play">播放</string>

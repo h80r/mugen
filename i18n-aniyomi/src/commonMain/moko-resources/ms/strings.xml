@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="action_reorganize_by">Susun semula</string>
-    <string name="pref_library_summary">Kategori, Kemas kini keseluruhan, leret bab</string>
     <string name="pref_library_update_show_tab_badge">Tunjuk bilangan belum dibaca pada ikon Kemas kini</string>
     <string name="pref_general_summary">Bahasa apl, pemberitahuan</string>
     <string name="theme_cloudflare">Cloudflare</string>

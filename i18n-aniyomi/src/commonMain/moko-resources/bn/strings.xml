@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="confirm_exit">ব্যাক এ আবার চাপ দিন বেরোবার জন্য</string>
-    <string name="pref_library_summary">বিভাগসমূহ, সার্বজনীন হালনাগাদ</string>
     <string name="pref_library_update_show_tab_badge">অপঠিত গণনা আপডেট আইকন এ দেখাও</string>
     <string name="manga_categories">বিভাগসমূহ</string>
     <string name="general_categories">ক্যাটাগরি</string>

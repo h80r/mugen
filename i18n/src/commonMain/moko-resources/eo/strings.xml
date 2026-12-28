@@ -35,7 +35,6 @@
     <string name="action_mark_as_unread">Marki kiel nelegita</string>
     <string name="action_mark_as_read">Marki kiel legita</string>
     <string name="action_select_all">Elekti ĉiujn</string>
-    <string name="action_search_settings">Serĉi agordojn</string>
     <string name="action_search">Serĉi</string>
     <string name="action_sort_date_added">Aldona dato</string>
     <string name="action_sort_last_read">Laste legitaj</string>
@@ -63,9 +62,7 @@
     <string name="theme_light">Hela</string>
     <string name="theme_system">Operaciume</string>
     <string name="pref_category_theme">Etoso</string>
-    <string name="pref_category_about">Pri</string>
     <string name="pref_category_downloads">Elŝutoj</string>
-    <string name="pref_category_reader">Legilo</string>
     <string name="pref_category_library">Biblioteko</string>
     <string name="action_undo">Malfari</string>
     <string name="action_save">Konservi</string>
@@ -309,7 +306,6 @@
     <string name="cache_deleted">Kaŝmemoro viŝita, %1$d dosieroj forigitaj</string>
     <string name="used_cache">Uzata: %1$s</string>
     <string name="pref_clear_chapter_cache">Viŝi ĉapitran kaŝmemoron</string>
-    <string name="label_data">Datumoj</string>
     <string name="cookies_cleared">Kuketoj viŝitaj</string>
     <string name="pref_clear_cookies">Viŝi kuketojn</string>
     <string name="label_network">Reto</string>
@@ -478,11 +474,9 @@
     <string name="not_selected">Ne elektitaj</string>
     <string name="action_menu_overflow_description">Pliaj opcioj</string>
     <string name="delete_downloaded">Forigi elŝutitajn</string>
-    <string name="label_data_storage">Datumoj kaj konservejo</string>
     <string name="action_update_category">Ĝisdatigi kategorion</string>
     <string name="onboarding_action_next">Sekva</string>
     <string name="onboarding_storage_selection_required">Dosierujo devas esti elektita</string>
-    <string name="pref_appearance_summary">Eloso, dato &amp; tempoformo</string>
     <string name="pref_security_summary">Apa ŝloso, sekura ekrano</string>
     <string name="unlock_app_title">Malŝlosi %s</string>
     <string name="disabled_nav">Malŝaltita</string>
@@ -528,7 +522,6 @@
     <string name="onboarding_permission_analytics_description">Sendi anonimigaj uzadaj datumoj por plibonigi funkciojn de apo.</string>
     <string name="onboarding_permission_action_grant">Permesi</string>
     <string name="onboarding_guides_new_user">Ĉu vi estas en %s unua foje? Ni rekomendas kontroli komencantan gvidilon.</string>
-    <string name="pref_backup_summary">Permanaj &amp; aŭtomataj savkopioj, konserveja spaco</string>
     <string name="theme_lavender">Lavendo</string>
     <string name="pref_relative_format">Relativaj tempindikoj</string>
     <string name="scanlator">Skantradukisto</string>
@@ -539,7 +532,6 @@
     <string name="onboarding_description">Komence ni agordu kelkajn aferojn. Vi ĉiam povas ŝanĝi ilin en la agordoj poste.</string>
     <string name="label_upcoming">Baldaŭa</string>
     <string name="onboarding_permission_install_apps_description">Por instali fontajn etendaĵojn.</string>
-    <string name="pref_library_summary">Kategorioj, ĉiea ĝisdatigo, ĉapitra ŝovumo</string>
     <string name="pref_onboarding_guide">Komencanta gvidilo</string>
     <string name="action_display_show_continue_reading_button">Butono por daŭrigi legadon</string>
     <string name="action_sort_unread_count">Nombro de nelegitaj</string>

@@ -49,11 +49,9 @@
     <string name="theme_greenapple">Жасыл Алма</string>
     <string name="theme_midnightdusk">Ымырт</string>
     <string name="pref_category_tracking">Аңду</string>
-    <string name="pref_category_about">Ақпарат</string>
     <string name="action_close">Жабу</string>
     <string name="pref_category_appearance">Кейіп</string>
     <string name="pref_category_library">Кітапхана</string>
-    <string name="pref_category_reader">Оқыма</string>
     <string name="pref_category_downloads">Жүктеулер</string>
     <string name="pref_category_advanced">Толығырақ</string>
     <string name="pref_category_theme">Кейіп</string>
@@ -96,7 +94,6 @@
     <string name="action_sort_chapter_fetch_date">Тарау шыққаны бойынша</string>
     <string name="action_sort_date_added">Қосылған күні</string>
     <string name="action_search">Іздеу</string>
-    <string name="action_search_settings">Баптау іздеу</string>
     <string name="action_global_search">Ауқымды іздеу</string>
     <string name="action_select_all">Түгелін таңдау</string>
     <string name="action_download">Жүктеп алу</string>
@@ -290,7 +287,6 @@
     <string name="pref_remove_bookmarked_chapters">Бетбелгіленген тарауларды жоюға рұқсат беру</string>
     <string name="backup_restore_missing_sources">Жоқ дереккөздер:</string>
     <string name="save_chapter_as_cbz">CBZ архивы ретінде сақтау</string>
-    <string name="label_data">Дерек</string>
     <string name="pref_clear_chapter_cache">Тарау кешің тазалау</string>
     <string name="disabled_nav">Өшірулі</string>
     <string name="label_network">Желі</string>
@@ -543,10 +539,7 @@
     <string name="not_installed">Орнатылмады</string>
     <string name="notification_chapters_multiple">%1$s Тарау</string>
     <string name="library_errors_help">Кітапхананы жаңарту қателіктерін жөндеу үшін %1$s</string>
-    <string name="pref_appearance_summary">Кейіп, күні мен уақыт пішімі</string>
-    <string name="pref_library_summary">Санаттар, ауқымды жаңарту</string>
     <string name="pref_tracking_summary">Прогрессті біржақты синхрондау, кеңейтілген синхрондау</string>
-    <string name="pref_backup_summary">Қолмен және автоматты сақтық көшірмелері</string>
     <string name="pref_advanced_summary">Қателер тіркеуін түсіру, батареяны оңтайландыру</string>
     <string name="manga_removed_library">Кітапханадан жойылды</string>
     <string name="chapter_downloading_progress">(%1$d/%2$d) жүктелуде</string>
@@ -695,7 +688,6 @@
     <string name="pref_page_rotate">Кең беттерді сыйғызу үшін бұрыңыз</string>
     <string name="pref_page_rotate_invert">Бұрылған кең беттерді аудару бағдары</string>
     <string name="pref_debug_info">Дебаг туралы ақпарат</string>
-    <string name="label_data_storage">Дерек пен жад</string>
     <string name="selected">Таңдалған</string>
     <string name="not_selected">Таңдалмаған</string>
     <string name="action_bar_up_description">Жоғары өту</string>

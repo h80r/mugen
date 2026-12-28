@@ -200,7 +200,13 @@ class MangaLibraryUpdateNotifier(
             }
             setSmallIcon(R.drawable.ic_ani)
 
-            setContentIntent(NotificationReceiver.openErrorLogPendingActivity(context, uri))
+            setContentIntent(NotificationHandler.openUpdateErrorsPendingActivity(context))
+            clearActions()
+            addAction(
+                R.drawable.ic_folder_24dp,
+                context.stringResource(MR.strings.action_open_log),
+                NotificationReceiver.openErrorLogPendingActivity(context, uri),
+            )
         }
     }
 

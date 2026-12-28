@@ -65,11 +65,9 @@
     <string name="loading">Завантаження…</string>
     <string name="app_not_available">Застосунок не відповідає</string>
     <string name="pref_category_general">Головні</string>
-    <string name="pref_category_reader">Читалка</string>
     <string name="pref_category_downloads">Завантаження</string>
     <string name="pref_category_tracking">Відстеження</string>
     <string name="pref_category_advanced">Додатково</string>
-    <string name="pref_category_about">Інформація</string>
     <string name="pref_library_columns">Розмір сітки</string>
     <string name="portrait">Портретна</string>
     <string name="landscape">Альбомна</string>
@@ -361,7 +359,6 @@
     <string name="check_for_updates">Перевірити оновлення</string>
     <string name="battery_optimization_setting_activity_not_found">Не вдалось відкрити налаштування пристрою</string>
     <string name="pref_refresh_library_covers">Оновити обкладинки в бібліотеці</string>
-    <string name="label_data">Дані</string>
     <string name="restoring_backup_canceled">Відновлення відмінено</string>
     <string name="restoring_backup_error">Відновлення бекапу не вдалось</string>
     <string name="restore_in_progress">Відновлення вже відбувається</string>
@@ -420,7 +417,6 @@
     <string name="chapter_settings">Налаштування розділу</string>
     <string name="downloaded_chapters">Завантажені розділи</string>
     <string name="manga_from_library">З бібліотеки</string>
-    <string name="action_search_settings">Налаштування пошуку</string>
     <string name="pref_incognito_mode_summary">Призупиняє історію читання</string>
     <string name="pref_incognito_mode">Режим інкогніто</string>
     <string name="pref_clear_history">Очистити історію</string>
@@ -624,13 +620,10 @@
     <string name="popular">Популярне</string>
     <string name="auto_download_while_reading">Автоматичне завантаження під час читання</string>
     <string name="crash_screen_description">%s зіткнулися з неочікуваною помилкою. Ми пропонуємо вам поділитися журналами збоїв у нашому каналі підтримки на Discord.</string>
-    <string name="pref_appearance_summary">Тема, формат дати та часу</string>
-    <string name="pref_library_summary">Категорії, глобальне оновлення, гортання розділів</string>
     <string name="pref_reader_summary">Режим читання, відображення, навігація</string>
     <string name="pref_downloads_summary">Автоматичне завантаження, завантаження наперед</string>
     <string name="pref_tracking_summary">Одностороння синхронізація прогресу, розширена синхронізація</string>
     <string name="pref_browse_summary">Джерела, розширення, глобальний пошук</string>
-    <string name="pref_backup_summary">Ручне та автоматичне резервування, сховище</string>
     <string name="pref_security_summary">Блокування застосунку, захист екрану</string>
     <string name="pref_advanced_summary">Вивантаження журнала з помилками, оптимізація батареї</string>
     <string name="crash_screen_title">Ой!</string>
@@ -727,7 +720,6 @@
     <string name="action_revert_to_default">Повернути за замовчуванням</string>
     <string name="scanlator">Сканлейтор</string>
     <string name="action_sort_tracker_score">Оцінка трекера</string>
-    <string name="label_data_storage">Дані та сховище</string>
     <string name="action_create">Створити</string>
     <string name="relative_time_span_never">Ніколи</string>
     <string name="pref_flash_page_summ">Зменшує гостинг на e-ink екранах</string>

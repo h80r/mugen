@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -36,7 +37,7 @@ class SettingsScreen(
     @Composable
     override fun Content() {
         val parentNavigator = LocalNavigator.currentOrThrow
-        if (!isTabletUi()) {
+        if (!useTwoSettingsPanes(isTabletUi(), LocalConfiguration.current.screenWidthDp)) {
             Navigator(
                 screen = when (destination) {
                     Destination.About.id -> AboutScreen
@@ -106,3 +107,9 @@ class SettingsScreen(
         data object Tracking : Destination(2)
     }
 }
+
+private const val TWO_PANES_MIN_WIDTH_DP = 600
+
+/** The tablet interface can be forced on a phone, where two panes would leave no room for the text. */
+internal fun useTwoSettingsPanes(isTabletUi: Boolean, windowWidthDp: Int): Boolean =
+    isTabletUi && windowWidthDp >= TWO_PANES_MIN_WIDTH_DP

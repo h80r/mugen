@@ -17,7 +17,6 @@
     <string name="pref_category_appearance">দেখাত</string>
     <string name="pref_category_tracking">ট্ৰেকিং</string>
     <string name="pref_category_advanced">উন্নত</string>
-    <string name="pref_category_about">বিষয়ে</string>
     <string name="lock_with_biometrics">আনলকৰ প্ৰয়োজন</string>
     <string name="lock_when_idle">নিশ্ক্ৰিয় হৈ থাকিলে লক কৰক</string>
     <string name="portrait">উল্লম্ব</string>
@@ -87,7 +86,6 @@
     <string name="label_recent_manga">ইতিহাস</string>
     <string name="label_sources">উৎসসমূহ</string>
     <string name="label_backup">ব্যাকআপ আৰু পুনৰুদ্ধাৰ</string>
-    <string name="label_data_storage">ডাটা আৰু সংৰক্ষণ</string>
     <string name="label_stats">পৰিসংখ্যা</string>
     <string name="label_migration">স্থানান্তৰ</string>
     <string name="label_extensions">এক্সটেনশ্বনসমূহ</string>
@@ -118,7 +116,6 @@
     <string name="action_search">সন্ধান কৰক</string>
     <string name="action_sort_tracker_score">ট্ৰেকাৰ স্ক\'ৰ</string>
     <string name="action_search_hint">সন্ধান কৰক…</string>
-    <string name="action_search_settings">সন্ধান সেটিংচ</string>
     <string name="action_global_search">সৰ্বভৌম সন্ধান</string>
     <string name="action_select_all">সকলো বাছক</string>
     <string name="action_select_inverse">বিপৰীত বাছক</string>
@@ -229,17 +226,13 @@
     <string name="onboarding_permission_action_grant">অনুমতি দিয়ক</string>
     <string name="onboarding_guides_new_user">%s-ৰ নতুন ব্যৱহাৰকাৰী নেকি? আৰম্ভণি গাইড চাবলৈ আমাক সুপারিশ কৰা হৈছে।</string>
     <string name="onboarding_guides_returning_user">%s পুনৰ ইনষ্টল কৰি আছেনে?</string>
-    <string name="pref_category_reader">পাঠক</string>
     <string name="pref_category_downloads">ডাউনলোড</string>
-    <string name="pref_appearance_summary">থীম, তাৰিখ আৰু সময়ৰ ফৰ্মেট</string>
     <string name="pref_category_library">লাইব্ৰেৰী</string>
-    <string name="pref_library_summary">শ্ৰেণীবিভাজন, গ্ল\'বেল আপডেট, অধ্যায়ৰ সোয়াইপ</string>
     <string name="pref_reader_summary">পঢ়া ম\'ড, প্ৰদৰ্শন, নেভিগেচন</string>
     <string name="pref_tracking_summary">একে-পথৰ প্ৰগতি ছিঙ্ক, উন্নত ছিঙ্ক</string>
     <string name="pref_downloads_summary">স্বয়ংক্ৰিয় ডাউনলোড, আগতীয়া ডাউনলোড</string>
     <string name="pref_browse_summary">উৎসসমূহ, এক্সটেনচন, গ্ল\'বেল অনুসন্ধান</string>
     <string name="pref_advanced_summary">ক্ৰেশ লগসমূহ ডাম্প কৰক, বেটাৰী অপ্টিমাইজেশ্বন</string>
-    <string name="pref_backup_summary">ম্যানুৱেল আৰু স্বয়ংক্ৰিয় বেকআপ, সঞ্চয় স্থান</string>
     <string name="pref_security_summary">এপ লক, সুৰক্ষিত পৰ্দা</string>
     <string name="pref_category_theme">থীম</string>
     <string name="pref_app_theme">এপ থীম</string>
@@ -498,7 +491,6 @@
     <string name="restoring_backup_canceled">পুনৰুদ্ধাৰ বাতিল</string>
     <string name="last_auto_backup_info">শেষ স্বয়ংক্ৰিয় বেকআপ: %s</string>
     <string name="backup_info">আপোনাৰ বেকআপৰ কপি অন্য ঠাইত ৰাখিব লাগে। বেকআপসমূহত সংবেদনশীল তথ্য অন্তৰ্ভুক্ত থাকিব পাৰে, যাৰ ভিতৰত কোনো সংৰক্ষিত পাসৱৰ্ড; ভাগ দিবৰ ক্ষেত্ৰত সাৱধান হ\'ব।</string>
-    <string name="label_data">ডাটা</string>
     <string name="available_disk_space_info">উপলব্ধ: %1$s / মুঠ: %2$s</string>
     <string name="pref_clear_chapter_cache">অধ্যায় কেছ ক্লিয়াৰ কৰক</string>
     <string name="pref_storage_usage">সংৰক্ষণ ব্যৱহাৰ</string>

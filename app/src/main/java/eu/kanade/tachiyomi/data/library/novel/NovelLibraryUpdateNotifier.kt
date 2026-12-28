@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.library.LibraryUpdateFailure
 import eu.kanade.tachiyomi.data.library.LibraryUpdateFailureNotificationFormatter
 import eu.kanade.tachiyomi.data.library.ProgressPostThrottle
+import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -175,7 +176,13 @@ class NovelLibraryUpdateNotifier(
                 setStyle(NotificationCompat.BigTextStyle().bigText(it))
             }
             setSmallIcon(R.drawable.ic_ani)
-            setContentIntent(NotificationReceiver.openErrorLogPendingActivity(context, uri))
+            setContentIntent(NotificationHandler.openUpdateErrorsPendingActivity(context))
+            clearActions()
+            addAction(
+                R.drawable.ic_folder_24dp,
+                context.stringResource(MR.strings.action_open_log),
+                NotificationReceiver.openErrorLogPendingActivity(context, uri),
+            )
         }
     }
 

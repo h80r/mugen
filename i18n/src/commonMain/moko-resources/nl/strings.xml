@@ -56,7 +56,6 @@
     <string name="action_restore">Herstellen</string>
     <string name="loading">Laden…</string>
     <string name="pref_category_general">Algemeen</string>
-    <string name="pref_category_reader">Lezer</string>
     <string name="pref_category_downloads">Downloads</string>
     <string name="pref_category_tracking">Tracking</string>
     <string name="pref_category_advanced">Geavanceerd</string>
@@ -177,7 +176,6 @@
     <string name="label_recent_updates">Updates</string>
     <string name="action_sort_total">Aantal hoofdstukken</string>
     <string name="app_not_available">App niet beschikbaar</string>
-    <string name="pref_category_about">Over</string>
     <string name="portrait">Staand</string>
     <string name="landscape">Liggend</string>
     <string name="charging">Aan het opladen</string>
@@ -369,7 +367,6 @@
     <string name="page_list_empty_error">Geen pagina\'s gevonden</string>
     <string name="sort_by_upload_date">Op uploaddatum</string>
     <string name="tabs_header">Tabbladen</string>
-    <string name="label_data">Data</string>
     <string name="backup_restore_missing_sources">Missende bronnen:</string>
     <string name="invalid_backup_file_missing_manga">Back-up bevat geen items.</string>
     <string name="invalid_backup_file">Ongeldig back-upbestand:</string>
@@ -416,7 +413,6 @@
     <string name="confirm_set_chapter_settings">Weet je zeker dat je deze instellingen als standaardinstellingen wilt opslaan?</string>
     <string name="chapter_settings">Hoofdstukinstellingen</string>
     <string name="share_page_info">%1$s: %2$s, pagina %3$d</string>
-    <string name="action_search_settings">Zoekinstellingen</string>
     <string name="downloaded_chapters">Gedownloade hoofdstukken</string>
     <string name="manga_from_library">Uit de bibliotheek</string>
     <string name="pref_incognito_mode_summary">Pauzeert leesgeschiedenis</string>
@@ -603,12 +599,9 @@
     <string name="label_downloaded">Gedownload</string>
     <string name="action_not_now">Niet nu</string>
     <string name="action_open_random_manga">Willekeurige openen</string>
-    <string name="pref_appearance_summary">Thema, datum- en tijdnotatie</string>
-    <string name="pref_library_summary">Categorieën, globaal bijwerken</string>
     <string name="pref_reader_summary">Leesmodus, weergave, navigatie</string>
     <string name="pref_downloads_summary">Automatische downloads, vooraf downloaden</string>
     <string name="pref_browse_summary">Bronnen, extensies, globaal zoeken</string>
-    <string name="pref_backup_summary">Handmatige &amp; automatische back-ups, opslagruimte</string>
     <string name="pref_security_summary">App-vergrendeling, schermbeveiliging</string>
     <string name="pref_reset_viewer_flags_success">Alle leesinstellingen teruggezet naar de standaardwaarden</string>
     <string name="pref_reset_viewer_flags_error">Kon leesinstellingen niet terugzetten naar standaardwaarden</string>
@@ -723,7 +716,6 @@
     <string name="pref_flash_page">Scherm wit flitsen bij het wisselen van pagina\'s</string>
     <string name="pref_storage_usage">Opslaggebruik</string>
     <string name="notification_updating_progress">Bibliotheek bijwerken... (%s)</string>
-    <string name="label_data_storage">Data en opslag</string>
     <string name="file_null_uri_error">Bestandskiezer gaf geen bestand terug aan de app</string>
     <string name="source_settings">Bron-instellingen</string>
     <string name="app_settings">App-instellingen</string>

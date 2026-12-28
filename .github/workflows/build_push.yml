@@ -33,7 +33,7 @@ jobs:
         uses: gradle/actions/setup-gradle@94baf225fe0a508e581a564467443d0e2379123b # v4.3.0
 
       - name: Check code format
-        run: ./gradlew spotlessCheck
+        run: tools/ci/gradle-retry-downloads.sh "$RUNNER_TEMP/spotless.log" spotlessCheck
 
       - name: Build app (quick)
-        run: ./gradlew assembleDebug --console=plain
+        run: tools/ci/gradle-retry-downloads.sh "$RUNNER_TEMP/build.log" assembleDebug --console=plain

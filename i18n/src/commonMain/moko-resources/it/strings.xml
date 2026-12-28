@@ -48,10 +48,8 @@
     <string name="action_save">Salva</string>
     <string name="loading">Caricamento…</string>
     <string name="pref_category_general">Generale</string>
-    <string name="pref_category_reader">Lettore</string>
     <string name="pref_category_downloads">Download</string>
     <string name="pref_category_advanced">Avanzate</string>
-    <string name="pref_category_about">Info</string>
     <string name="pref_library_columns">Dimensione della griglia</string>
     <string name="portrait">Verticale</string>
     <string name="landscape">Orizzontale</string>
@@ -369,7 +367,6 @@
     <string name="page_list_empty_error">Nessuna pagina trovata</string>
     <string name="sort_by_upload_date">Per data di aggiunta</string>
     <string name="tabs_header">Schede</string>
-    <string name="label_data">Dati</string>
     <string name="backup_restore_missing_sources">Fonti mancanti:</string>
     <string name="invalid_backup_file_missing_manga">Il backup non contiene alcuna voce di libreria.</string>
     <string name="invalid_backup_file">File di backup invalido:</string>
@@ -418,7 +415,6 @@
     <string name="also_set_chapter_settings_for_library">Applica anche a tutte le voci nella mia libreria</string>
     <string name="confirm_set_chapter_settings">Sei sicuro di voler salvare queste impostazioni come predefinite?</string>
     <string name="chapter_settings">Impostazioni del capitolo</string>
-    <string name="action_search_settings">Ricerca impostazioni</string>
     <string name="downloaded_chapters">Capitoli scaricati</string>
     <string name="manga_from_library">Dalla libreria</string>
     <string name="pref_incognito_mode_summary">Sospendi cronologia di lettura</string>
@@ -625,14 +621,11 @@
     <string name="missing_storage_permission">Autorizzazioni per l\'archiviazione non concesse</string>
     <string name="skipped_reason_not_always_update">Saltato perché la serie non richiede aggiornamenti</string>
     <string name="action_search_hint">Ricerca…</string>
-    <string name="pref_appearance_summary">Tema, formato data e ora</string>
     <string name="crash_screen_description">%s ha riscontrato un errore imprevisto. Ti suggeriamo di condividere il registro degli arresti anomali nel nostro canale di supporto su Discord.</string>
-    <string name="pref_library_summary">Categorie, aggiornamenti globali, azioni di scorrimento capitoli</string>
     <string name="pref_downloads_summary">Download automatico, download anticipato</string>
     <string name="pref_browse_summary">Fonti, estensioni, ricerca globale</string>
     <string name="pref_reader_summary">Modalità di lettura, aspetto, navigazione</string>
     <string name="pref_tracking_summary">Sincronizzazione unidirezionale avanzamenti, sincronizzazione migliorata</string>
-    <string name="pref_backup_summary">Backup manuali e automatici, spazio di archiviazione</string>
     <string name="pref_security_summary">Blocco app, schermo protetto</string>
     <string name="pref_advanced_summary">Registro arresti anomali, ottimizzazioni batteria</string>
     <string name="crash_screen_title">Ops!</string>
@@ -725,7 +718,6 @@
     <string name="source_settings">Impostazioni delle fonti</string>
     <string name="notification_updating_progress">Aggiornando libreria... (%s)</string>
     <string name="file_null_uri_error">Il selettore di file ha restituito file all\'app</string>
-    <string name="label_data_storage">Dati e archiviazione</string>
     <string name="onboarding_storage_action_select">Scegli una cartella</string>
     <string name="onboarding_action_finish">Iniziamo</string>
     <string name="action_apply">Applica</string>

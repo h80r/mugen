@@ -3,11 +3,9 @@
     <string name="theme_dark">अन</string>
     <string name="theme_light">अफ</string>
     <string name="pref_category_theme">थीम</string>
-    <string name="pref_category_about">बारेमा</string>
     <string name="pref_category_advanced">उन्नत सेटिंग्स</string>
     <string name="pref_category_tracking">ट्र्याकिङ</string>
     <string name="pref_category_downloads">डाउनलोड्स</string>
-    <string name="pref_category_reader">रिडर</string>
     <string name="pref_category_library">पुस्तकालय</string>
     <string name="pref_category_general">सामान्य</string>
     <string name="app_not_available">एप उपलब्ध छैन</string>
@@ -71,7 +69,6 @@
     <string name="action_mark_as_read">पढिसकेको चिन्ह लगाउनुहोस्</string>
     <string name="action_select_all">सबै चयन गर्नुहोस्</string>
     <string name="action_global_search">ग्लोबल खोज</string>
-    <string name="action_search_settings">सेटिंग्समा खोज्नुहोस्</string>
     <string name="action_search">खोज्नुहोस्</string>
     <string name="action_sort_last_read">अन्तिम पढिएको</string>
     <string name="action_sort_total">कुल अध्यायहरू</string>
@@ -361,7 +358,6 @@
     <string name="pref_create_backup">ब्याकअप सिर्जना गर्नुहोस्</string>
     <string name="pref_create_backup_summ">हालको पुस्तकालय रिस्टोर गर्न प्रयोग गर्न सकिन्छ</string>
     <string name="cookies_cleared">कुकीहरू खाली गरियो</string>
-    <string name="label_data">डेटा</string>
     <string name="cache_delete_error">खाली गर्दा त्रुटि भयो</string>
     <string name="status">स्थिति</string>
     <string name="update_check_notification_download_in_progress">डाउनलोड गर्दै…</string>
@@ -576,7 +572,6 @@
     <string name="library_errors_help">पुस्तकालय अपडेट त्रुटिहरू कसरी समाधान गर्ने भन्ने बारे मद्दतको लागि, %1$s हेर्नुहोस्</string>
     <string name="action_sort_unread_count">नपढिएको संख्या</string>
     <string name="action_close">बन्द गर्नुहोस्</string>
-    <string name="pref_library_summary">वर्गहरू, ग्लोबल अपडेट, अध्याय स्वाइप</string>
     <string name="action_sort_last_manga_update">पछिल्लो अपडेट जाँच</string>
     <string name="delete_category_confirmation">के तपाई \"%s\" वर्ग हटाउन चाहनु हुन्छ?</string>
     <string name="delete_category">वर्ग हटाउनुहोस्</string>
@@ -588,7 +583,6 @@
     <string name="theme_lavender">ल्याभेन्डर</string>
     <string name="pref_app_language">एप को भाषा</string>
     <string name="auto_download_while_reading">पढ्दा स्वत: डाउनलोड गर्नुहोस्</string>
-    <string name="pref_backup_summary">म्यानुअल र स्वचालित ब्याकअप, भण्डारण स्पेस</string>
     <string name="pref_security_summary">एप लक, सुरक्षित स्क्रिन</string>
     <string name="multi_lang">थुप्रै</string>
     <string name="pref_library_update_show_tab_badge">अपडेट्स आइकनमा नपढिएको गणना देखाउनुहोस्</string>
@@ -600,7 +594,6 @@
     <string name="label_downloaded">डाउनलोड गरिएको</string>
     <string name="network_not_metered">मापन नगरिएको नेटवर्कमा मात्र</string>
     <string name="download_ahead">अगाडि डाउनलोड गर्नुहोस्</string>
-    <string name="pref_appearance_summary">थीम, मिति र समय ढाँचा</string>
     <string name="download_ahead_info">हालको अध्याय + अर्को पहिले नै डाउनलोड गरिएमा मात्र काम गर्दछ।</string>
     <string name="theme_tidalwave">समुन्द्री लहर</string>
     <string name="ext_info_version">संस्करण</string>
@@ -732,7 +725,6 @@
     <string name="pref_flash_page_summ">ई-इंक स्क्रिनहरूमा गोस्टिङ घटाउँछ</string>
     <string name="last_auto_backup_info">पछिल्लो पटक स्वचालित ब्याकअप गरिएको: %s</string>
     <string name="pref_flash_page">पृष्ठ बदलिँदा स्क्रिनमा सेतो फ्ल्यास हुन्छ</string>
-    <string name="label_data_storage">डेटा र भण्डारण</string>
     <string name="file_null_uri_error">फाइल पिकर एपमा फाइल फर्काउन असफल भयो</string>
     <string name="selected">चयन गरिएको</string>
     <string name="not_selected">चयन नगरिएको</string>

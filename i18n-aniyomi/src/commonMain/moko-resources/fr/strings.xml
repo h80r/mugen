@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">Période de diffusion</string>
     <string name="action_reorganize_by">Réorganiser</string>
     <string name="relative_time_now">Maintenant</string>
-    <string name="pref_library_summary">Catégories, mise à jour globale, faire glisser le chapitre</string>
     <string name="pref_library_update_show_tab_badge">Afficher le nombre de messages non lus sur l\'icône des mises à jour</string>
-    <string name="label_player_settings">Paramètres du Player</string>
-    <string name="action_search_player_settings">Rechercher des paramètres du Player</string>
-    <string name="pref_player_internal">Player Interne</string>
-    <string name="pref_player_internal_summary">Progrès, controles, orientation</string>
     <string name="pref_progress_mark_as_seen">À quel moment marquer l\'épisode comme vu</string>
     <string name="pref_preserve_watching_position">Conserver la position de veille sur les épisodes vus</string>
     <string name="pref_category_player_orientation">Orientation</string>
@@ -41,7 +36,6 @@
     <string name="pref_always_use_external_player">Utiliser toujours un lecteur externe</string>
     <string name="pref_external_player_preference">Préférence pour les lecteurs externes</string>
     <string name="pref_player_gestures">Gestes</string>
-    <string name="pref_player_gestures_summary">Chercher, double tap, controles</string>
     <string name="enable_volume_brightness_gestures">Gestes de basculement du volume et de la luminosité</string>
     <string name="pref_category_player_seeking">Recherche en cours</string>
     <string name="enable_horizontal_seek_gesture">Activer le geste de recherche horizontale</string>
@@ -144,8 +138,6 @@
     <string name="action_download_unseen">Télécharger les épisodes inédits</string>
     <string name="action_bookmark_episode">Marquer L\'épisode</string>
     <string name="action_remove_bookmark_episode">Enlever le marque-page</string>
-    <string name="action_edit_anime_categories">Modifier les catégories d\'animé</string>
-    <string name="action_edit_manga_categories">Modifier les catégories de mangas</string>
     <string name="action_view_episodes">Voir les épisodes</string>
     <string name="action_previous_episode">Épisode précédent</string>
     <string name="action_play">Lire</string>
@@ -284,7 +276,6 @@
     <string name="download_speed_limit_hint">Mettre à 0 pour désactiver la limite.</string>
     <string name="action_display_unseen_badge">Épisodes non vus</string>
     <string name="manga">Manga</string>
-    <string name="pref_behavior">Comportement du chapitre</string>
     <string name="action_add_repo_message">Ajouter un répertoire additionnel à %s. L\'URL devrait se terminer par « index.min.json ».</string>
     <string name="download_ahead_info">Fonctionne seulement si le chapitre actuel et le suivant sont déjà téléchargés.</string>
     <string name="non_library_settings">Toutes les entrées lues/regardées</string>
@@ -308,7 +299,6 @@
     <string name="download_insufficient_space">Impossible de télécharger les chapitres, l\'espace de stockage est insuffisant</string>
     <string name="download_queue_size_warning">Attention : les téléchargements massifs peuvent entraîner un ralentissement des sources ou le blocage de Aniyomi. Appuyez pour en savoir plus.</string>
     <string name="pref_invalidate_download_cache_summary">Forcer l\'application à revérifier les chapitres et épisodes téléchargés</string>
-    <string name="label_player">Lecteur</string>
     <string name="pref_player_settings_summary">Lecteur interne, gestes, décodeurs, sous-titres</string>
     <string name="rotation_video">Vidéo</string>
     <string name="pref_category_controls">Contrôles</string>
@@ -332,14 +322,11 @@
     <string name="pref_controls_swap_vol_brightness">Échanger les curseurs de volume et de luminosité</string>
     <string name="pref_show_seekbar">Afficher la barre de recherche lors de la recherche</string>
     <string name="pref_media_info">Lorsqu’un contrôle de média est réglé sur personnalisé, il peut être associé à une touche dans input.conf. Les codes des touches sont 0x10004 pour précédant, 0x10005 pour lecture/pause et 0x10006 pour suivant.</string>
-    <string name="pref_player_decoder">Décodeur</string>
-    <string name="pref_player_decoder_summary">Décodage matériel, format de pixel, désentrelacement</string>
     <string name="pref_try_hw">Essayer le décodage matériel</string>
     <string name="pref_debanding_none">Aucun</string>
     <string name="pref_use_yuv420p_title">Utiliser le format de pixel YUV420P</string>
     <string name="pref_use_yuv420p_subtitle">Peut résoudre les problèmes d’écran noir pour certains codecs vidéo, peut aussi améliorer les performances au détriment de la qualité</string>
     <string name="pref_player_subtitle">Sous-titres</string>
-    <string name="pref_player_subtitle_summary">Langages préférés, liste blanche, liste noire</string>
     <string name="pref_player_subtitle_lang">Langages préférés</string>
     <string name="pref_player_subtitle_lang_info">Langage(s) de sous-titre à sélectionner par défaut sur une vidéo ayant plusieurs pistes de sous-titre, les codes de langages à deux ou trois lettres fonctionnent. Plusieurs valeurs peuvent être séparées par une virgule.</string>
     <string name="pref_player_subtitle_invalid_lang">Code invalide : \"%s\"</string>
@@ -348,7 +335,6 @@
     <string name="pref_player_subtitle_blacklist">Liste noire</string>
     <string name="pref_player_subtitle_blacklist_info">Liste noire pour les sous-titres. Si définie, toutes les pistes de sous-titre contenant un mot sur liste noire seront exclues. Plusieurs valeurs peuvent être séparées par une virgule.</string>
     <string name="pref_player_audio">Audio</string>
-    <string name="pref_player_audio_summary">Langues préférées, correction de la hauteur, canaux audio</string>
     <string name="pref_player_audio_lang">Langues préférées</string>
     <string name="pref_player_audio_lang_info">Langue audio à sélectionner par défaut sur une vidéo ayant plusieurs pistes audio, les codes de langues à deux ou trois chiffres fonctionnent. Plusieurs valeurs peuvent être séparées par une virgule.</string>
     <string name="pref_player_audio_pitch_correction">Activer la correction de la hauteur de l’audio</string>
@@ -391,7 +377,6 @@
     <string name="editor_delete_file">Supprimer le fichier</string>
     <string name="editor_delete_file_confirmation">Voulez-vous supprimer le fichier « %s » ?</string>
     <string name="pref_player_advanced">Avancé</string>
-    <string name="pref_player_advanced_summary">Fichiers utilisateur, mpv.conf, input.conf</string>
     <string name="pref_mpv_user_files">Utiliser les fichiers MPV de l\'utilisateur</string>
     <string name="pref_mpv_user_files_summary">Utiliser les fichiers dans le dossier mpv-config</string>
     <string name="player_skip_action">Passer %1$s</string>
@@ -485,7 +470,6 @@
     <string name="trackers_updated_summary_manga">Traqueurs mis à jour au chapitre %d</string>
     <string name="trackers_updated_summary_anime">Traqueurs mis à jour à l\'épisode %d</string>
     <string name="pref_download_new_unseen_episodes_only">Passer le téléchargement des épisodes en double déjà vus</string>
-    <string name="pref_behavior_episode">Comportement de l\'épisode</string>
     <string name="pref_mark_duplicate_seen_episode_seen">Marquer les épisode en double déjà vus comme vus</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">Après avoir vu un épisode</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">Après avoir récupéré un nouvel épisode</string>

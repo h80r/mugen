@@ -2272,8 +2272,8 @@ internal object NovelJsPayloadParser {
         for (key in keys) {
             val value = this[key] ?: continue
             val primitive = value as? JsonPrimitive ?: continue
-            val content = primitive.content.trim()
-            if (content.isNotBlank()) return content
+            val content = primitive.contentOrNull?.trim()
+            if (!content.isNullOrBlank()) return content
         }
         return null
     }

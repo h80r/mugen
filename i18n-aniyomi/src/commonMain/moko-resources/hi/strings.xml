@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="confirm_exit">बाहर निकलने के लिए फिर से दबाएं</string>
-    <string name="pref_library_summary">श्रेणियाँ, सब कुछ अपडेट करें, अध्याय स्वाइप</string>
     <string name="pref_library_update_show_tab_badge">अपडेट आइकन पर अपठित संख्या दिखाएं</string>
     <string name="action_hide">छुपाएँ</string>
     <string name="label_all">सभी</string>

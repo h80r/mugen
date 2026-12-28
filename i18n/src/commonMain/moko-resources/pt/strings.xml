@@ -38,10 +38,8 @@
     <string name="action_install">Instalar</string>
     <string name="loading">A carregar…</string>
     <string name="pref_category_general">Geral</string>
-    <string name="pref_category_reader">Leitor</string>
     <string name="pref_category_downloads">Transferências</string>
     <string name="pref_category_advanced">Avançado</string>
-    <string name="pref_category_about">Sobre</string>
     <string name="pref_library_columns">Tamanho da grade</string>
     <string name="portrait">Vertical</string>
     <string name="landscape">Horizontal</string>
@@ -372,7 +370,6 @@
     <string name="page_list_empty_error">Nenhuma página encontrada</string>
     <string name="sort_by_upload_date">Por data de envio</string>
     <string name="tabs_header">Abas</string>
-    <string name="label_data">Dados</string>
     <string name="backup_restore_missing_sources">Fontes em falta:</string>
     <string name="invalid_backup_file_missing_manga">O backup não possui nenhum item da biblioteca.</string>
     <string name="invalid_backup_file">Ficheiro de cópia de segurança invalido</string>
@@ -420,7 +417,6 @@
     <string name="share_page_info">%1$s: %2$s, página %3$d</string>
     <string name="set_chapter_settings_as_default">Definir como padrão</string>
     <string name="also_set_chapter_settings_for_library">Também aplicar a todos os itens na minha biblioteca</string>
-    <string name="action_search_settings">Definições de pesquisa</string>
     <string name="downloaded_chapters">Capítulos descarregados</string>
     <string name="manga_from_library">Da biblioteca</string>
     <string name="pref_incognito_mode_summary">Pausa histórico de leitura</string>
@@ -630,8 +626,6 @@
     <string name="action_search_hint">Pesquisar…</string>
     <string name="missing_storage_permission">Permissões de armazenamento não concedidas</string>
     <string name="action_display_show_continue_reading_button">Botão de continuar lendo</string>
-    <string name="pref_appearance_summary">Tema, data e formato de hora</string>
-    <string name="pref_library_summary">Categorias, atualização global, trocar de capítulo</string>
     <string name="pref_reader_summary">Modo leitura, exibir, navegação</string>
     <string name="action_open_random_manga">Abrir mangá aleatório</string>
     <string name="label_stats">Estatisticas</string>
@@ -651,7 +645,6 @@
     <string name="pref_downloads_summary">Descarga automática, descarga a frente</string>
     <string name="pref_tracking_summary">Sincronização de progresso unidirecional, sincronização aprimorada</string>
     <string name="pref_browse_summary">Fontes, extensões, pesquisa global</string>
-    <string name="pref_backup_summary">Backups manuais e automáticos</string>
     <string name="information_no_manga_category">A categoria está vazia</string>
     <string name="track_remove_start_date_conf_text">Isto irá remover a sua data de início selecionada anteriormente no %s</string>
     <string name="hour_short">%dh</string>
@@ -712,7 +705,6 @@
     <string name="action_menu_overflow_description">Mais opções</string>
     <string name="action_bar_up_description">Navegar para cima</string>
     <string name="unlock_app_title">Desbloquear %s</string>
-    <string name="label_data_storage">Dados e armazenamento</string>
     <string name="pref_storage_usage">Uso de armazenamento</string>
     <string name="available_disk_space_info">Disponível: %1$s / Total: %2$s</string>
     <string name="download_cache_invalidated">Índice de descargas invalidado</string>

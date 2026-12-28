@@ -100,6 +100,8 @@ import tachiyomi.domain.library.novel.LibraryNovel
 import tachiyomi.domain.series.novel.interactor.GetNovelSeriesWithEntries
 import tachiyomi.domain.source.novel.model.StubNovelSource
 import tachiyomi.domain.source.novel.service.NovelSourceManager
+import tachiyomi.domain.translation.model.TranslationRun
+import tachiyomi.domain.translation.model.TranslationRunStatus
 import tachiyomi.domain.translation.profile.ConnectionProfile
 import tachiyomi.domain.translation.profile.ModelSelection
 import tachiyomi.domain.translation.profile.ProfileAuth
@@ -461,12 +463,34 @@ class NovelReaderScreenModelTest {
         }
     }
 
+    /** The reader follows the queued run; without one it treats the translation as over. */
+    private fun stubQueuedRun(chapterId: Long, novelId: Long) {
+        val run = TranslationRun(
+            id = 1L,
+            chapterId = chapterId,
+            novelId = novelId,
+            batchToken = "test",
+            batchOrder = 0,
+            profileSnapshotJson = null,
+            status = TranslationRunStatus.RUNNING,
+            progress = 0,
+            errorMessage = null,
+            createdAt = 0L,
+            updatedAt = 0L,
+            retryCount = 0,
+        )
+        coEvery { translationQueueManager.repository.getByChapterId(chapterId) } returns run
+        every { translationQueueManager.repository.observeRuns(any()) } returns MutableStateFlow(listOf(run))
+    }
+
     @Test
     fun `starting gemini translation queues background work`() {
         runBlocking {
             mockkObject(TranslationJob.Companion)
             every { TranslationJob.isRunning(any()) } returns false
             justRun { TranslationJob.runImmediately(any()) }
+
+            stubQueuedRun(chapterId = 5L, novelId = 1L)
 
             val novel = Novel.create().copy(id = 1L, source = 10L, title = "Novel")
             val chapter = NovelChapter.create().copy(
@@ -576,6 +600,8 @@ class NovelReaderScreenModelTest {
             every { TranslationJob.isRunning(any()) } returns false
             justRun { TranslationJob.runImmediately(any()) }
             justRun { TranslationJob.stop(any()) }
+
+            stubQueuedRun(chapterId = 5L, novelId = 1L)
 
             val novel = Novel.create().copy(id = 1L, source = 10L, title = "Novel")
             val chapter = NovelChapter.create().copy(

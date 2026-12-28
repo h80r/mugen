@@ -51,7 +51,6 @@
     <string name="action_menu">Menu</string>
     <string name="action_sort_date_added">Dato tilføjet</string>
     <string name="action_select_all">Vælg alt</string>
-    <string name="action_search_settings">Søgeindstillinger</string>
     <string name="action_update_library">Opdater bibliotek</string>
     <string name="action_add_category">Tilføj kategori</string>
     <string name="action_next_chapter">Næste kapitel</string>
@@ -119,11 +118,9 @@
     <string name="pref_category_downloads">Downloads</string>
     <string name="pref_category_tracking">Sporing</string>
     <string name="action_close">Luk</string>
-    <string name="pref_category_reader">Læser</string>
     <string name="action_webview_forward">Frem</string>
     <string name="pref_category_library">Bibliotek</string>
     <string name="pref_category_advanced">Avanceret</string>
-    <string name="pref_category_about">Om</string>
     <string name="pref_category_theme">Tema</string>
     <string name="theme_system">Følg system</string>
     <string name="theme_light">Fra</string>
@@ -232,13 +229,11 @@
     <string name="ext_update_all">Opdater alle</string>
     <string name="ext_updates_pending">Opdateringer venter</string>
     <string name="off">Fra</string>
-    <string name="pref_backup_summary">Manuel og automatisk sikkerhedskopiering, lagerplads</string>
     <string name="action_move_to_bottom_all_for_series">Flyt serie til bunden</string>
     <string name="scanlator">Scanlator</string>
     <string name="ext_update">Opdater</string>
     <string name="tapping_inverted_both">Begge</string>
     <string name="tapping_inverted_horizontal">Vandret</string>
-    <string name="label_data_storage">Data og lagring</string>
     <string name="pref_reader_summary">Læsetilstand, skærmvisning, navigation</string>
     <string name="nav_zone_right">Højre</string>
     <string name="nav_zone_prev">Forrige</string>
@@ -257,7 +252,6 @@
     <string name="scale_type_stretch">Stræk</string>
     <string name="black_background">Sort</string>
     <string name="automatic_background">Automatisk</string>
-    <string name="pref_appearance_summary">Tema, dato- og tidsformat</string>
     <string name="pref_relative_format">Relative tidsstempler</string>
     <string name="ext_obsolete">Forældet</string>
     <string name="gray_background">Grå</string>
@@ -287,7 +281,6 @@
     <string name="channel_app_updates">Appopdateringer</string>
     <string name="spen_next_page">Næste side</string>
     <string name="exception_offline">Ingen internetforbindelse</string>
-    <string name="label_data">Data</string>
     <string name="pref_category_reading_mode">Læsetilstand</string>
     <string name="remove_manga">Du er ved at fjerne \"%s\" fra dit bibliotek</string>
     <string name="pref_highest">Højeste</string>

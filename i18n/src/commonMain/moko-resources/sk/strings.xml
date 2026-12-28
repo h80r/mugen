@@ -67,11 +67,9 @@
     <string name="loading">Načítava sa…</string>
     <string name="app_not_available">Aplikácia nedostupná</string>
     <string name="pref_category_general">Všeobecné</string>
-    <string name="pref_category_reader">Prehliadač</string>
     <string name="pref_category_downloads">Sťahovanie</string>
     <string name="pref_category_tracking">Sledovanie</string>
     <string name="pref_category_advanced">Rozšírené</string>
-    <string name="pref_category_about">O Aplikácii</string>
     <string name="pref_library_columns">Položky na riadok</string>
     <string name="portrait">Na výšku</string>
     <string name="landscape">Na šírku</string>
@@ -305,7 +303,6 @@
     <string name="action_disable_all">Zakázať všetko</string>
     <string name="action_enable_all">Povoliť všetko</string>
     <string name="action_select_inverse">Vyberte inverzne</string>
-    <string name="action_search_settings">Hľadať v nastaveniach</string>
     <string name="action_sort_date_added">Dátum pridaný</string>
     <string name="action_sort_chapter_fetch_date">Dátum načítania kapitoly</string>
     <string name="confirm_lock_change">Prihlásiť sa pre potvrdenie zmien</string>
@@ -377,7 +374,6 @@
     <string name="update_already_running">Aktualizácia už prebieha</string>
     <string name="empty_backup_error">Žiadne záznami v knižnici k zálohovaniu</string>
     <string name="requires_app_restart">Vyžaduje reštart aplikácie, aby sa zmeny prejavili</string>
-    <string name="label_data">Dáta</string>
     <string name="logout">Odhlásiť sa</string>
     <string name="sort_by_upload_date">Podľa dátumu nahratia</string>
     <string name="spen_previous_page">Predchádzajúca strana</string>
@@ -656,7 +652,6 @@
     <string name="action_menu_overflow_description">Viac možností</string>
     <string name="delete_downloaded">Vymazať stiahnuté</string>
     <string name="scanlator">Prekladateľ</string>
-    <string name="label_data_storage">Dáta a úložisko</string>
     <string name="unlock_app_title">Odomknúť %s</string>
     <string name="action_set_interval">Nastaviť interval</string>
     <string name="action_sort_next_updated">Ďalšia očakávaná aktualizácia</string>

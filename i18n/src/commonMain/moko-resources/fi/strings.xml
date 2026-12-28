@@ -110,10 +110,8 @@
     <string name="loading">Ladataan…</string>
     <string name="app_not_available">Sovellus ei ole saatavilla</string>
     <string name="pref_category_general">Yleiset</string>
-    <string name="pref_category_reader">Lukija</string>
     <string name="pref_category_downloads">Lataukset</string>
     <string name="pref_category_advanced">Kehittyneet</string>
-    <string name="pref_category_about">Tietoja</string>
     <string name="pref_library_columns">Kohteita per rivi</string>
     <string name="portrait">Pystysuunta</string>
     <string name="landscape">Vaakataso</string>
@@ -367,7 +365,6 @@
     <string name="tracking_info">Yksisuuntainen synkronointi lukujen seurantapalveluiden päivittämiseksi. Määritä yksittäisten mangamerkintöjen seuranta seurantapainikkeesta.</string>
     <string name="pref_refresh_library_covers">Päivitä kirjaston manga-kannet</string>
     <string name="sort_by_upload_date">Latauspäivämäärän mukaan</string>
-    <string name="label_data">Tiedot</string>
     <string name="backup_restore_missing_sources">Puuttuvat lähteet:</string>
     <string name="invalid_backup_file_missing_manga">Varmuuskopio ei sisällä mangaa.</string>
     <string name="invalid_backup_file">Virheellinen varmuuskopio:</string>
@@ -418,7 +415,6 @@
     <string name="confirm_set_chapter_settings">Haluatko varmasti tallentaa nämä asetukset oletuksena?</string>
     <string name="chapter_settings">Luvun asetukset</string>
     <string name="share_page_info">%1$s: %2$s, sivu %3$d</string>
-    <string name="action_search_settings">Hakuasetukset</string>
     <string name="downloaded_chapters">Ladatut luvut</string>
     <string name="manga_from_library">Manga kirjastosta</string>
     <string name="pref_incognito_mode_summary">Keskeyttää lukuhistorian</string>
@@ -611,7 +607,6 @@
     <string name="cant_open_last_read_chapter">Viimeksi luettua lukua ei voitu avata</string>
     <string name="selected">Valitut</string>
     <string name="scanlator">Skanlaattori</string>
-    <string name="label_data_storage">Data ja tallennustila</string>
     <string name="label_stats">Tilastotiedot</string>
     <string name="label_downloaded">Ladattu</string>
     <string name="action_sort_next_updated">Seuraava odotettu päivitys</string>
@@ -643,7 +638,6 @@
     <string name="onboarding_permission_ignore_battery_opts">Akun käyttö taustalla</string>
     <string name="pref_reader_summary">Lukutila, näyttö, navigointi</string>
     <string name="pref_browse_summary">Lähteet, laajennokset, globaali haku</string>
-    <string name="pref_backup_summary">Manuaaliset ja automaattiset varmuuskopiot, tallennustila</string>
     <string name="pref_security_summary">Applikaation lukko, turvallinen ruutu</string>
     <string name="pref_advanced_summary">Kaatumislokien vedos, akun optimoinnit</string>
     <string name="theme_nord">Pohjoismainen</string>
@@ -668,8 +662,6 @@
     <string name="pref_flash_page">Väläytä näyttöä sivunvaihdon yhteydessä</string>
     <string name="pref_storage_location_info">Käytetään automaattisille varmuuskopioille, lukujen latauksille ja paikallisille lähteille.</string>
     <string name="onboarding_permission_ignore_battery_opts_description">Vältä keskeytyksiä pitkään jatkuvissa toimenpiteissä, kuten kirjaston päivitys, lataukset, ja varmuuskopion palautukset.</string>
-    <string name="pref_appearance_summary">Teema, ajan ja päivämäärän formaatti</string>
     <string name="pref_downloads_summary">Automaattinen lataus, ennakkolataus</string>
     <string name="pref_tracking_summary">Yksisuuntainen synkronointi, paranneltu synkronointi</string>
-    <string name="pref_library_summary">Kategoriat, globaalit päivitykset, luvun pyyhkäisy</string>
 </resources>

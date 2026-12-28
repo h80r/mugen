@@ -36,7 +36,6 @@
     <string name="label_recent_manga">வரலாறு</string>
     <string name="label_sources">மூலங்கள்</string>
     <string name="label_backup">காப்புப்பிரதி மற்றும் மீட்டமை</string>
-    <string name="label_data_storage">தரவு மற்றும் சேமிப்பு</string>
     <string name="label_stats">புள்ளிவிவரங்கள்</string>
     <string name="label_migration">குடியேறவும்</string>
     <string name="label_extensions">நீட்டிப்புகள்</string>
@@ -55,7 +54,6 @@
     <string name="action_sort_random">சீரற்ற</string>
     <string name="action_search">தேடல்</string>
     <string name="action_search_hint">தேடுங்கள்…</string>
-    <string name="action_search_settings">அமைப்புகளைத் தேடுங்கள்</string>
     <string name="action_migrate">குடியேறவும்</string>
     <string name="action_display_mode">காட்சி முறை</string>
     <string name="action_display">காட்சி</string>
@@ -82,7 +80,6 @@
     <string name="creating_backup_error">காப்புப்பிரதி தோல்வியடைந்தது</string>
     <string name="backup_info">நீங்கள் காப்புப்பிரதிகளின் நகல்களை மற்ற இடங்களிலும் வைத்திருக்க வேண்டும். சேமிக்கப்பட்ட கடவுச்சொற்கள் உட்பட முக்கியமான தரவு காப்புப்பிரதிகளில் இருக்கலாம்; பகிர்வு செய்தால் கவனமாக இருங்கள்.</string>
     <string name="last_auto_backup_info">கடைசியாக தானாக காப்புப் பிரதி எடுக்கப்பட்டது: %s</string>
-    <string name="label_data">தகவல்கள்</string>
     <string name="pref_storage_usage">சேமிப்பக பயன்பாடு</string>
     <string name="pref_clear_chapter_cache">தெளிவான அத்தியாயம் கேச்</string>
     <string name="pref_debug_info">பிழைத்திருத்த செய்தி</string>
@@ -221,13 +218,10 @@
     <string name="onboarding_permission_install_apps">பயன்பாடுகளின் அனுமதியை நிறுவவும்</string>
     <string name="onboarding_permission_install_apps_description">மூல நீட்டிப்புகளை நிறுவ.</string>
     <string name="onboarding_permission_action_grant">மானியம்</string>
-    <string name="pref_appearance_summary">கருப்பொருள், தேதி மற்றும் நேர வடிவம்</string>
-    <string name="pref_library_summary">வகைகள், உலகளாவிய புதுப்பிப்பு, அத்தியாயம் ச்வைப்</string>
     <string name="pref_reader_summary">படித்தல் பயன்முறை, காட்சி, வழிசெலுத்தல்</string>
     <string name="pref_downloads_summary">தானியங்கி பதிவிறக்க, முன்னால் பதிவிறக்குங்கள்</string>
     <string name="pref_tracking_summary">ஒரு வழி முன்னேற்ற ஒத்திசைவு, மேம்பட்ட ஒத்திசைவு</string>
     <string name="pref_browse_summary">ஆதாரங்கள், நீட்டிப்புகள், உலகளாவிய தேடல்</string>
-    <string name="pref_backup_summary">கையேடு மற்றும் தானியங்கி காப்புப்பிரதிகள், சேமிப்பு இடம்</string>
     <string name="pref_security_summary">பயன்பாட்டு பூட்டு, பாதுகாப்பான திரை</string>
     <string name="pref_advanced_summary">செயலிழப்பு பதிவுகள், பேட்டரி மேம்படுத்தல்கள்</string>
     <string name="pref_category_theme">கருப்பொருள்</string>
@@ -240,10 +234,8 @@
     <string name="pref_category_general">பொது</string>
     <string name="pref_category_appearance">தோற்றம்</string>
     <string name="pref_category_library">நூலகம்</string>
-    <string name="pref_category_reader">வாசகர்</string>
     <string name="pref_category_downloads">பதிவிறக்கங்கள்</string>
     <string name="pref_category_tracking">கண்காணிப்பு</string>
-    <string name="pref_category_about">பற்றி</string>
     <string name="theme_tako">என</string>
     <string name="theme_tealturquoise">டீல் &amp; டர்க்கைச்</string>
     <string name="theme_yinyang">யின் &amp; யாங்</string>

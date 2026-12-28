@@ -59,11 +59,9 @@
     <string name="loading">Ieladēšana…</string>
     <string name="app_not_available">Programma nav pieejama</string>
     <string name="pref_category_general">Vispārīgas</string>
-    <string name="pref_category_reader">Lasītājs</string>
     <string name="pref_category_downloads">Lejupieladējumi</string>
     <string name="pref_category_tracking">Izsekošana</string>
     <string name="pref_category_advanced">Papildu iestatījumi</string>
-    <string name="pref_category_about">Par programmu</string>
     <string name="channel_common">Biežs</string>
     <string name="download_notifier_no_network">Tīkla savienojums nav pieejams</string>
     <string name="download_notifier_text_only_wifi">Nav pieejams Wi-Fi savienojums</string>
@@ -155,7 +153,6 @@
     <string name="updating_library">Atjauninās bibliotēka</string>
     <string name="action_filter_tracked">Izsekots</string>
     <string name="default_category">Noklusētā kategorija</string>
-    <string name="action_search_settings">Meklēt Uzstādījumos</string>
     <string name="completed">Pabeigts</string>
     <string name="licensed">Licencēts</string>
     <string name="unknown">Nezināms</string>
@@ -384,7 +381,6 @@
     <string name="pref_auto_clear_chapter_cache">Notīriet nodaļu kešatmiņu, atverot lietotni</string>
     <string name="clear_database_source_item_count">%1$d ierakstu, kas nav bibliotēkas, ir datu bāzē</string>
     <string name="label_network">Tīkls</string>
-    <string name="label_data">Dati</string>
     <string name="used_cache">Izmantots: %1$s</string>
     <string name="clear_database_confirmation">Vai esi pārliecināts? Lasītās nodaļas un progress priekš ieraksta, kuras nav bibliotēkā, būs zudis</string>
     <string name="database_clean">Nav ko tīrīt</string>
@@ -613,7 +609,6 @@
     <string name="delete_category">Dzēst kategoriju</string>
     <string name="pref_reader_summary">Lasīšanas režīmi, displejs, navigācija</string>
     <string name="pref_advanced_summary">Avārijas žurnāli, akumulatora optimizācija</string>
-    <string name="pref_backup_summary">Manuālā un automātiskā dublēšana</string>
     <string name="theme_tidalwave">Paisuma vilnis</string>
     <string name="multi_lang">Vairāku</string>
     <string name="download_ahead">Lejupielādēt uz priekšu</string>
@@ -658,8 +653,6 @@
     <string name="pref_downloads_summary">Automātiskā lejupielāde, lejupielādes rinda</string>
     <string name="pref_tracking_summary">Vienvirziena progresa sinhronizācija, uzlabota sinhronizācija</string>
     <string name="pref_browse_summary">Avoti, paplašinājumi, globālā meklēšana</string>
-    <string name="pref_appearance_summary">Tēma, datuma un laika formāti</string>
-    <string name="pref_library_summary">Kategorijas, globāli atjauninājumi, nodaļu vilkšana</string>
     <string name="pref_library_update_show_tab_badge">Rādīt nelasīto skaitu uz atjauninājumu ikonas</string>
     <string name="appwidget_unavailable_locked">Logrīks nav pieejams, ja ir iespējota lietotņu bloķēšana</string>
     <string name="hour_short">%dh</string>
@@ -723,7 +716,6 @@
     <string name="exception_offline">Nav interneta savienojuma</string>
     <string name="exception_unknown_host">Nevarēja sasniegt %s</string>
     <string name="action_sort_tracker_score">Izsekošanas rezultāts</string>
-    <string name="label_data_storage">Dati un uzglabāšana</string>
     <string name="pref_storage_location">Krātuves atrašanās vieta</string>
     <string name="action_create">Izveidot</string>
     <string name="relative_time_span_never">Nekad</string>

@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">ஒளிபரப்பும் நேரம்</string>
     <string name="action_reorganize_by">மறுவரிசை</string>
     <string name="relative_time_now">இப்போது</string>
-    <string name="pref_library_summary">வகைகள், உலகளாவிய புதுப்பிப்பு, அத்தியாயம்/எபிசோட் ச்வைப்</string>
     <string name="pref_library_update_show_tab_badge">புதுப்பிப்புகள் ஐகானில் காணப்படாத/படிக்காத எண்ணிக்கையைக் காட்டுங்கள்</string>
-    <string name="label_player_settings">பிளேயர் அமைப்புகள்</string>
-    <string name="action_search_player_settings">பிளேயர் அமைப்புகளைத் தேடுங்கள்</string>
-    <string name="pref_player_internal">உள் வீரர்</string>
-    <string name="pref_player_internal_summary">முன்னேற்றம், கட்டுப்பாடுகள், நோக்குநிலை</string>
     <string name="pref_progress_mark_as_seen">எபிசோடைக் காண எந்த கட்டத்தில்</string>
     <string name="pref_preserve_watching_position">பார்த்த அத்தியாயங்களில் வாட்ச் நிலையைப் பாதுகாக்கவும்</string>
     <string name="pref_category_player_orientation">நோக்குநிலை</string>
@@ -41,7 +36,6 @@
     <string name="pref_always_use_external_player">எப்போதும் வெளிப்புற பிளேயரைப் பயன்படுத்துங்கள்</string>
     <string name="pref_external_player_preference">வெளிப்புற பிளேயர் விருப்பம்</string>
     <string name="pref_player_gestures">சைகைகள்</string>
-    <string name="pref_player_gestures_summary">தேடுவது, இரட்டை குழாய், ஊடக கட்டுப்பாடுகள்</string>
     <string name="enable_volume_brightness_gestures">தொகுதி மற்றும் பிரகாச சைகைகளை இயக்கவும்</string>
     <string name="pref_category_player_seeking">தேடுவது</string>
     <string name="enable_horizontal_seek_gesture">கிடைமட்ட தேடல் சைகையை இயக்கவும்</string>
@@ -66,8 +60,6 @@
     <string name="pref_media_playpause">விளையாடு/இடைநிறுத்தம்</string>
     <string name="pref_media_next">அடுத்தது</string>
     <string name="pref_media_info">ஒரு ஊடகக் கட்டுப்பாடு தனிப்பயன் என அமைக்கப்பட்டால், அதை input.conf மூலம் பிணைக்க முடியும். முக்கிய குறியீடுகள் முந்தையவர்களுக்கு 0x10004, PLAY/PAUS க்கு 0x10005, மற்றும் அடுத்ததாக 0x10006.</string>
-    <string name="pref_player_decoder">டிகோடர்</string>
-    <string name="pref_player_decoder_summary">வன்பொருள் டிகோடிங், படப்புள்ளி வடிவம், குறைத்தல்</string>
     <string name="pref_try_hw">வன்பொருள் டிகோடிங்கை முயற்சிக்கவும்</string>
     <string name="pref_gpu_next_title">GPU-next ஐ இயக்கவும்</string>
     <string name="pref_gpu_next_subtitle">பின்தளத்தில் வழங்கும் புதிய வீடியோ</string>
@@ -79,7 +71,6 @@
     <string name="pref_use_yuv420p_title">YUV420P படப்புள்ளி வடிவமைப்பைப் பயன்படுத்தவும்</string>
     <string name="pref_use_yuv420p_subtitle">சில வீடியோ கோடெக்குகளில் கருப்பு திரையை சரிசெய்யலாம், தரத்தின் விலையில் செயல்திறனை மேம்படுத்தலாம்</string>
     <string name="pref_player_subtitle">வசன வரிகள்</string>
-    <string name="pref_player_subtitle_summary">விருப்பமான மொழிகள், அனுமதிப்பட்டாளர், தடுப்புப்பட்டியல்</string>
     <string name="pref_player_subtitle_lang">விருப்பமான மொழிகள்</string>
     <string name="pref_player_subtitle_lang_info">பல வசன வரிகள் கொண்ட வீடியோவில் இயல்புநிலையாக தேர்ந்தெடுக்கப்பட வேண்டிய வசன மொழி (கள்), இரண்டு அல்லது மூன்று எழுத்து மொழிகள் குறியீடுகள் வேலை செய்கின்றன. பல மதிப்புகளை கமாவால் பிரிக்க முடியும்.</string>
     <string name="pref_player_subtitle_whitelist">அனுமதிப்பட்டியலாளர்</string>
@@ -87,7 +78,6 @@
     <string name="pref_player_subtitle_blacklist">தடுப்புப்பட்டியல்</string>
     <string name="pref_player_subtitle_blacklist_info">வசன வரிகளுக்கான தடுப்புப்பட்டியல். ஒரு தடுப்புப்பட்டியல் வரையறுக்கப்பட்டால், ஒரு தடுப்புப்பட்டியலில் உள்ள அனைத்து வசன வரிகள் வடிகட்டப்படும். பல மதிப்புகளை கமாவால் பிரிக்க முடியும்.</string>
     <string name="pref_player_audio">ஆடியோ</string>
-    <string name="pref_player_audio_summary">விருப்பமான மொழிகள், சுருதி திருத்தம், ஆடியோ சேனல்கள்</string>
     <string name="pref_player_audio_lang">விருப்பமான மொழிகள்</string>
     <string name="pref_player_audio_lang_info">ஆடியோ மொழி (கள்) இயல்புநிலையாக பல ஆடியோ ச்ட்ரீம்கள் கொண்ட வீடியோவில் தேர்ந்தெடுக்கப்பட வேண்டும், இரண்டு அல்லது மூன்று எழுத்து மொழிகள் குறியீடுகள் வேலை செய்கின்றன. பல மதிப்புகளை கமாவால் பிரிக்க முடியும்.</string>
     <string name="pref_player_audio_pitch_correction">ஆடியோ சுருதி திருத்தத்தை இயக்கவும்</string>
@@ -100,7 +90,6 @@
     <string name="pref_player_audio_channels_reverse_stereo">தலைகீழ் ச்டீரியோ</string>
     <string name="pref_player_audio_boost_cap">தொகுதி பூச்ட் தொப்பி</string>
     <string name="pref_player_advanced">மேம்பட்ட</string>
-    <string name="pref_player_advanced_summary">ச்கிரிப்ட்கள், MPV.Conf, input.conf</string>
     <string name="pref_mpv_conf">மேலும் பிளேயர் அமைப்புகளுக்கு MPV உள்ளமைவு கோப்பைத் திருத்தவும்</string>
     <string name="pref_reset_mpv_conf">MPV உள்ளமைவு கோப்பை மீட்டமைக்கவும்</string>
     <string name="pref_mpv_input">விசைப்பலகை மேப்பிங் உள்ளமைவுக்கு MPV உள்ளீட்டு கோப்பைத் திருத்து</string>
@@ -171,8 +160,6 @@
     <string name="action_download_unseen">காணப்படாத அத்தியாயங்களைப் பதிவிறக்கவும்</string>
     <string name="action_bookmark_episode">புக்மார்க்கு அத்தியாயம்</string>
     <string name="action_remove_bookmark_episode">UNBOOKMARK அத்தியாயம்</string>
-    <string name="action_edit_anime_categories">அனிம் வகைகளைத் திருத்தவும்</string>
-    <string name="action_edit_manga_categories">மங்கா வகைகளைத் திருத்து</string>
     <string name="action_view_episodes">அத்தியாயங்களைக் காண்க</string>
     <string name="action_previous_episode">முந்தைய அத்தியாயம்</string>
     <string name="action_play">விளையாடுங்கள்</string>

@@ -60,11 +60,9 @@
     <string name="loading">Memuat…</string>
     <string name="app_not_available">Aplikasi tidak tersedia</string>
     <string name="pref_category_general">Umum</string>
-    <string name="pref_category_reader">Pembaca</string>
     <string name="pref_category_downloads">Unduhan</string>
     <string name="pref_category_tracking">Sinkronisasi</string>
     <string name="pref_category_advanced">Lanjutan</string>
-    <string name="pref_category_about">Tentang</string>
     <string name="pref_library_columns">Item per baris</string>
     <string name="portrait">Layar tegak</string>
     <string name="landscape">Layar mendatar</string>
@@ -367,7 +365,6 @@
     <string name="pref_library_update_refresh_metadata_summary">Periksa sampul dan detail baru saat memperbarui pustaka</string>
     <string name="pref_library_update_refresh_metadata">Segarkan metadata secara otomatis</string>
     <string name="action_migrate">Pindah</string>
-    <string name="label_data">Data</string>
     <string name="backup_restore_missing_sources">Sumber yang hilang:</string>
     <string name="invalid_backup_file_missing_manga">Cadangan tidak berisi entri perpustakaan apa pun.</string>
     <string name="invalid_backup_file">File cadangan tidak valid:</string>
@@ -416,7 +413,6 @@
     <string name="confirm_set_chapter_settings">Apakah anda yakin ingin menyimpan pengaturan ini sebagai bawaan?</string>
     <string name="chapter_settings">Pengaturan bab</string>
     <string name="share_page_info">%1$s: %2$s, halaman %3$d</string>
-    <string name="action_search_settings">Cari pengaturan</string>
     <string name="downloaded_chapters">Bab terunduh</string>
     <string name="manga_from_library">Dari pustaka</string>
     <string name="pref_incognito_mode_summary">Jeda riwayat membaca</string>
@@ -631,9 +627,6 @@
     <string name="crash_screen_description">%s mengalami kesalahan tak terduga. Kami menyarankan Anda membagi log kerusakan di saluran dukungan kami di Discord.</string>
     <string name="pref_downloads_summary">Unduh otomatis, unduh terlebih dahulu</string>
     <string name="pref_security_summary">Kunci aplikasi, amankan layar</string>
-    <string name="pref_appearance_summary">Tema, format tanggal &amp; waktu</string>
-    <string name="pref_library_summary">Kategori, pembaruan global, geser chapter</string>
-    <string name="pref_backup_summary">Pencadangan manual &amp; otomatis, ruang penyimpanan</string>
     <string name="pref_advanced_summary">Buat log kerusakan, pengoptimalan baterai</string>
     <string name="crash_screen_title">Aduh!</string>
     <string name="crash_screen_restart_application">Mulai ulang aplikasi</string>
@@ -736,7 +729,6 @@
     <string name="pref_flash_page">Perlihatkan kilatan saat halaman berubah</string>
     <string name="pref_storage_usage">Penggunaan penyimpanan</string>
     <string name="action_sort_tracker_score">Skor pelacak</string>
-    <string name="label_data_storage">Data dan penyimpanan</string>
     <string name="exclude_scanlators">Kecualikan pemindai</string>
     <string name="action_menu_overflow_description">Opsi lebih lanjut</string>
     <string name="selected">Dipilih</string>

@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">Orario di messa in onda</string>
     <string name="action_reorganize_by">Riordina</string>
     <string name="relative_time_now">Ora</string>
-    <string name="pref_library_summary">Categorie, aggiornamenti globali, azioni di scorrimento capitoli</string>
     <string name="pref_library_update_show_tab_badge">Mostra numero di elementi non letti/visti nell\'icona degli aggiornamenti</string>
-    <string name="label_player_settings">Impostazioni del Player</string>
-    <string name="action_search_player_settings">Cerca impostazioni del player</string>
-    <string name="pref_player_internal">Player interno</string>
-    <string name="pref_player_internal_summary">Progresso, controlli, orientamento</string>
     <string name="pref_progress_mark_as_seen">L\'episodio viene considerato come visto al seguente livello di progressione</string>
     <string name="pref_preserve_watching_position">Mantieni la posizione di visualizzazione sugli episodi visti</string>
     <string name="pref_category_player_orientation">Orientamento</string>
@@ -56,7 +51,6 @@
     <string name="pref_always_use_external_player">Usa sempre un player esterno</string>
     <string name="pref_external_player_preference">Player esterno scelto</string>
     <string name="pref_player_gestures">Gesti</string>
-    <string name="pref_player_gestures_summary">Scorrimento, doppio tocco, controlli multimediali</string>
     <string name="pref_category_player_sliders">Cursori</string>
     <string name="enable_volume_brightness_gestures">Attiva regolazione Volume e Retroilluminazione attraverso i gesti</string>
     <string name="pref_controls_swap_vol_brightness">Scambia i cursori del volume e della luminosità</string>
@@ -84,8 +78,6 @@
     <string name="pref_media_playpause">Riproduci/Pausa</string>
     <string name="pref_media_next">Successivo</string>
     <string name="pref_media_info">Quando un controllo multimediale è impostato su Personalizzato, può essere vincolato tramite input.conf. I codici chiave sono 0x10004 per precedente, 0x10005 per riproduci/pausa, e 0x10006 per successivo.</string>
-    <string name="pref_player_decoder">Decoder</string>
-    <string name="pref_player_decoder_summary">Decodifica hardware, formato pixel, debanding</string>
     <string name="pref_try_hw">Prova decodifica hardware</string>
     <string name="pref_gpu_next_title">Abilita il rendering dell\'anteprima</string>
     <string name="pref_gpu_next_subtitle">Viene eseguito il rendering di un nuovo video in background</string>
@@ -97,7 +89,6 @@
     <string name="pref_use_yuv420p_title">Utilizza il formato pixel YUV420P</string>
     <string name="pref_use_yuv420p_subtitle">Può risolvere le schermate nere in alcuni codec video e anche migliorare le prestazioni a scapito della qualità</string>
     <string name="pref_player_subtitle">Sottotitoli</string>
-    <string name="pref_player_subtitle_summary">Lingue preferite, whitelist, blacklist</string>
     <string name="pref_player_subtitle_lang">Lingue preferite</string>
     <string name="pref_player_subtitle_lang_info">Lingua/e dei sottotitoli da selezionare per impostazione predefinita su un video con sottotitoli multipli; funzionano i codici delle lingue a due o tre lettere. I valori multipli possono essere delimitati da una virgola.</string>
     <string name="pref_player_subtitle_whitelist">Whitelist</string>
@@ -105,7 +96,6 @@
     <string name="pref_player_subtitle_blacklist">Blacklist</string>
     <string name="pref_player_subtitle_blacklist_info">Lista nera per i sottotitoli. Se viene definita una lista nera, tutti i sottotitoli che contengono una parola inserita nella lista nera verranno filtrati. Più valori possono essere delimitati da una virgola.</string>
     <string name="pref_player_audio">Audio</string>
-    <string name="pref_player_audio_summary">Lingue preferite, correzione pitch, canali audio</string>
     <string name="pref_player_audio_lang">Lingue preferite</string>
     <string name="pref_player_audio_lang_info">Lingua/e audio da selezionare per impostazione predefinita su un video con più flussi audio, funzionano codici di due o tre lettere. I valori multipli possono essere delimitati da una virgola.</string>
     <string name="pref_player_audio_pitch_correction">Abilita correzione pitch audio</string>
@@ -134,7 +124,6 @@
     <string name="pref_player_custom_button_startup">All\'avvio</string>
     <string name="pref_player_custom_button_id">(ID: %d)</string>
     <string name="pref_player_advanced">Avanzate</string>
-    <string name="pref_player_advanced_summary">File utente, mpv.conf, input.conf</string>
     <string name="pref_mpv_conf">Modifica il file di configurazione MPV per ulteriori impostazioni del player</string>
     <string name="pref_reset_mpv_conf">Reimposta configurazione MPV</string>
     <string name="pref_mpv_input">Modifica mappa dei tasti del file di input MPV</string>
@@ -281,8 +270,6 @@
     <string name="action_download_unseen">Scarica gli episodi non visti</string>
     <string name="action_bookmark_episode">Contrassegna l\'episodio</string>
     <string name="action_remove_bookmark_episode">Rimuovi segnalibro</string>
-    <string name="action_edit_anime_categories">Modifica categorie anime</string>
-    <string name="action_edit_manga_categories">Modifica categorie manga</string>
     <string name="action_view_episodes">Guarda gli episodi</string>
     <string name="action_previous_episode">Episodio precedente</string>
     <string name="action_play">Play</string>
@@ -428,7 +415,6 @@
     <string name="pref_remove_after_read">Cancella automaticamente dopo la lettura/visione</string>
     <string name="manga_from_library">Manga dalla libreria</string>
     <string name="non_library_settings">Tutte le voci lette/viste</string>
-    <string name="pref_behavior">Comportamento del capitolo</string>
     <string name="action_add_repo_message">Aggiungi altre repository a %s. Dovrebbe essere un URL che finisce con \"index.min.json\".</string>
     <string name="download_ahead_info">Funziona solo se il capitolo/episodio corrente e il successivo sono già stati scaricati.</string>
     <string name="action_sort_last_manga_update">Ultimo aggiornamento manga</string>
@@ -446,7 +432,6 @@
     <string name="download_insufficient_space">Impossibile scaricare a causa dello spazio di archiviazione insufficiente</string>
     <string name="download_queue_size_warning">Attenzione: download massivi di grandi dimensioni possono rallentare le fonti e/o portare al blocco di Aniyomi. Tocca per saperne di più.</string>
     <string name="pref_invalidate_download_cache_summary">Forza l\'app a ricontrollare i capitoli e gli episodi scaricati</string>
-    <string name="label_player">Lettore</string>
     <string name="pref_player_settings_summary">Lettore interno, gesti, decoder, sottotitoli</string>
     <string name="pref_category_intro_skip">Salto dell\'introduzione</string>
     <string name="pref_enable_intro_skip">Abilita salto dell\'introduzione</string>
@@ -484,7 +469,6 @@
     <string name="player_sheets_qualities_title">Qualità</string>
     <string name="player_sheets_chapters_title">Capitoli</string>
     <string name="type">Tipo</string>
-    <string name="pref_behavior_episode">Comportamento dell\'episodio</string>
     <string name="pref_mark_duplicate_seen_episode_seen">Segna come visto l\'episodio duplicato già visto</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">Dopo aver guardato un episodio</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">Dopo aver recuperato un nuovo episodio</string>

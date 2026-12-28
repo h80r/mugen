@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">播放时间</string>
     <string name="action_reorganize_by">重新排序</string>
     <string name="relative_time_now">现在</string>
-    <string name="pref_library_summary">分类 • 全局更新 • 章节/剧集目录左右滑动</string>
     <string name="pref_library_update_show_tab_badge">在更新中显示未看/未读数量</string>
-    <string name="label_player_settings">播放器设置</string>
-    <string name="action_search_player_settings">搜索播放器设置</string>
-    <string name="pref_player_internal">内置播放器</string>
-    <string name="pref_player_internal_summary">进度条、控制器、屏幕方向</string>
     <string name="pref_progress_mark_as_seen">在观看进度为多少时将剧集标记为已看</string>
     <string name="pref_preserve_watching_position">记住已看剧集的上次观看位置</string>
     <string name="pref_category_player_orientation">播放器方向</string>
@@ -53,7 +48,6 @@
     <string name="pref_always_use_external_player">总是使用外部播放器</string>
     <string name="pref_external_player_preference">外部播放器首选项</string>
     <string name="pref_player_gestures">手势</string>
-    <string name="pref_player_gestures_summary">划动、双击、媒体控制</string>
     <string name="pref_category_player_sliders">滑 块</string>
     <string name="enable_volume_brightness_gestures">开启音量和亮度手势</string>
     <string name="pref_controls_swap_vol_brightness">交换音量和亮度滑块</string>
@@ -81,8 +75,6 @@
     <string name="pref_media_playpause">播放/暂停</string>
     <string name="pref_media_next">下一集</string>
     <string name="pref_media_info">设置自定义媒体控制器后，可在 input.conf 找到配置文件，代码0x10004代表上一集，0x10002代表播放/暂停，0x10003代表下一集。</string>
-    <string name="pref_player_decoder">解码器</string>
-    <string name="pref_player_decoder_summary">硬解、像素格式、去色带</string>
     <string name="pref_try_hw">尝试硬解</string>
     <string name="pref_gpu_next_title">开启 GPU-Next</string>
     <string name="pref_gpu_next_subtitle">一种新的视频渲染后端方式</string>
@@ -94,7 +86,6 @@
     <string name="pref_use_yuv420p_title">使用 VUV420P 像素格式</string>
     <string name="pref_use_yuv420p_subtitle">可修复某些视频解码时的黑屏问题，也可提高性能但会降低画质</string>
     <string name="pref_player_subtitle">字幕</string>
-    <string name="pref_player_subtitle_summary">语言偏好、白名单、黑名单</string>
     <string name="pref_player_subtitle_lang">语言偏好</string>
     <string name="pref_player_subtitle_lang_info">在有多个字幕的视频中选择默认的字幕语言，双字或三字语言代码均可，多个语言值以逗号分开。</string>
     <string name="pref_player_subtitle_whitelist">白名单</string>
@@ -102,7 +93,6 @@
     <string name="pref_player_subtitle_blacklist">黑名单</string>
     <string name="pref_player_subtitle_blacklist_info">字幕黑名单，如果设置了黑名单，所有包含黑名单的字幕都将被过滤，多个语言值以逗号分开。</string>
     <string name="pref_player_audio">音频</string>
-    <string name="pref_player_audio_summary">偏好语言、音调校正、声道</string>
     <string name="pref_player_audio_lang">语言偏好</string>
     <string name="pref_player_audio_lang_info">要在具有多个音频流的视频上默认选择音频语言，则可以使用两个或三个字母的语言代码。多个值可以用逗号分隔。</string>
     <string name="pref_player_audio_pitch_correction">启用音频音高校正</string>
@@ -131,7 +121,6 @@
     <string name="pref_player_custom_button_startup">启动时</string>
     <string name="pref_player_custom_button_id">(ID: %d)</string>
     <string name="pref_player_advanced">高级</string>
-    <string name="pref_player_advanced_summary">用户脚本、mpv.conf、input.conf</string>
     <string name="pref_mpv_conf">编辑 MPV 配置文件以进一步调节播放器相关设置</string>
     <string name="pref_reset_mpv_conf">重置 MPV 设置</string>
     <string name="pref_mpv_input">为键盘映射配置编辑 MPV 输入文档</string>
@@ -272,8 +261,6 @@
     <string name="action_download_unseen">下载未观看剧集</string>
     <string name="action_bookmark_episode">为剧集添加书签</string>
     <string name="action_remove_bookmark_episode">为剧集删除书签</string>
-    <string name="action_edit_anime_categories">编辑动画分类</string>
-    <string name="action_edit_manga_categories">编辑漫画分类</string>
     <string name="action_view_episodes">查看选集</string>
     <string name="action_previous_episode">上一集</string>
     <string name="action_play">播放</string>
@@ -415,7 +402,6 @@
     <string name="action_stop">暂停</string>
     <string name="action_continue">继续</string>
     <string name="manga">漫画</string>
-    <string name="pref_behavior">章节行为</string>
     <string name="action_add_repo_message">在 %s 中添加仓库，输入的网址结尾应为 \"index.min.json\" 。</string>
     <string name="download_ahead_info">要求当前章节/剧集和下一章/集都已下载。</string>
     <string name="non_library_settings">所有已读/看的作品</string>
@@ -439,7 +425,6 @@
     <string name="download_insufficient_space">存储空间不足，无法下载</string>
     <string name="download_queue_size_warning">警告：批量下载可能导致插件变慢，甚至会使站点屏蔽 Aniyomi。点击了解详情。</string>
     <string name="pref_invalidate_download_cache_summary">强制重新扫描已下载的章节和剧集</string>
-    <string name="label_player">播放器</string>
     <string name="pref_player_settings_summary">内置播放器，手势，解码器，字幕</string>
     <string name="pref_hosters">主机提供商</string>
     <string name="pref_hosters_show_failure">显示失效的主机提供商</string>
@@ -481,7 +466,6 @@
     <string name="player_sheets_qualities_title">画质</string>
     <string name="player_sheets_chapters_title">章节</string>
     <string name="type">类型</string>
-    <string name="pref_behavior_episode">剧集行为</string>
     <string name="pref_mark_duplicate_seen_episode_seen">将重复的已看剧集标记为已看</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">看完一集后</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">获取新剧集后</string>

@@ -728,8 +728,9 @@ class MangaLibraryScreenModelSeriesTest {
         )
         testDispatcher.scheduler.advanceUntilIdle()
 
-        io.mockk.coVerify { removeMangaFromSeries.await(1L) }
-        io.mockk.coVerify { deleteMangaSeries.await(7L) }
+        // The removal runs on the IO dispatcher, which the test scheduler does not control
+        io.mockk.coVerify(timeout = 1_000) { removeMangaFromSeries.await(1L) }
+        io.mockk.coVerify(timeout = 1_000) { deleteMangaSeries.await(7L) }
     }
 
     private fun libraryManga(

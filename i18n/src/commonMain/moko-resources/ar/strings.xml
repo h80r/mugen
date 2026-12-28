@@ -24,7 +24,6 @@
     <string name="label_recent_manga">السجل</string>
     <string name="label_sources">المصادر</string>
     <string name="label_backup">النسخ الاحتياطي والاستعادة</string>
-    <string name="label_data_storage">البيانات والتخزين</string>
     <string name="label_stats">إحصائيات</string>
     <string name="label_migration">نقل</string>
     <string name="label_extensions">الإضافات</string>
@@ -62,7 +61,6 @@
     <string name="action_sort_random">عشوائي</string>
     <string name="action_search">بحث</string>
     <string name="action_search_hint">بحث…</string>
-    <string name="action_search_settings">إعدادات البحث</string>
     <string name="action_global_search">بحث شامل</string>
     <string name="action_select_all">تحديد الكل</string>
     <string name="action_select_inverse">عكس التحديد</string>
@@ -259,19 +257,15 @@
     <string name="tip_add_repo_body">لإضافة مصادر وإضافات استخدم ميزة الاستيراد (انظر الإعدادات). المستودعات والإضافات غير مقدمة أو موثقة من قبل تادامي. تادامي لا تتحكم في محتواها أو توفرها. أنت مسؤول عن التأكد من أنك قد تصل إلى محتواها بشكل قانوني، وتضيفها على مسؤوليتك الخاصة.</string>
     <string name="tip_more_title">خيارات إضافية</string>
     <string name="tip_more_body">الإعدادات والتنزيلات وأدوات البرنامج التعليمي موجودة هنا. يمكنك إعادة تشغيل هذا الدليل في أي وقت من الإعدادات.</string>
-    <string name="pref_tutorial_category">الدليل التعليمي</string>
     <string name="pref_tutorial_mode">إظهار نصائح للمبتدئين</string>
     <string name="pref_tutorial_restart_tour">إعادة تشغيل الجولة الإرشادية</string>
     <string name="pref_tutorial_reset_tips">إعادة تعيين جميع النصائح</string>
     <string name="pref_category_general">عام</string>
     <string name="pref_category_appearance">المظهر</string>
     <string name="pref_category_library">المكتبة</string>
-    <string name="pref_category_reader">القارئ</string>
     <string name="pref_category_downloads">التنزيلات</string>
     <string name="pref_category_tracking">المتابعة</string>
     <string name="pref_category_advanced">الإعدادات المتقدمة</string>
-    <string name="pref_category_about">حول التطبيق</string>
-    <string name="pref_appearance_summary">المظهر، السجل والوقت</string>
     <string name="pref_haptic_feedback">الاهتزاز اللمسي</string>
     <string name="pref_haptic_feedback_summary">جزئي يحافظ على التغذية الراجعة الانتقائية الحالية. كامل يهتز عند النقر على الأزرار.</string>
     <string name="pref_haptic_feedback_partial">جزئي</string>
@@ -284,12 +278,10 @@
     <string name="label_library_update_pacing_empty">لا توجد مصادر متاحة</string>
     <string name="label_library_update_pacing_empty_search">لا توجد مصادر تطابق بحثك</string>
     <string name="action_timeout_settings">إعدادات المهلة</string>
-    <string name="pref_library_summary">الفئات، التحديث العام، تمرير الفصول</string>
     <string name="pref_reader_summary">وضع القراءة، العرض، التنقل</string>
     <string name="pref_downloads_summary">التنزيل التلقائي والتنزيل المسبق</string>
     <string name="pref_tracking_summary">مزامنة تقدم القراءة باتجاه واحد، ومزامنة محسّنة</string>
     <string name="pref_browse_summary">المصادر، الإضافات، البحث الشامل</string>
-    <string name="pref_backup_summary">نسخ احتياطي يدوي وآلي وموقع التخزين</string>
     <string name="pref_security_summary">قفل التطبيق والشاشة الآمنة</string>
     <string name="pref_advanced_summary">تفريغ سجلات الأعطال وتحسين البطارية</string>
     <string name="pref_category_theme">السمة</string>
@@ -371,7 +363,6 @@
     <string name="none">لا شيء</string>
     <string name="include">تضمين: %s</string>
     <string name="exclude">استثناء: %s</string>
-    <string name="pref_behavior">السلوك</string>
     <string name="pref_chapter_swipe_end">إجراء تمرير اليسار</string>
     <string name="pref_chapter_swipe_start">إجراء تمرير اليمين</string>
     <string name="pref_mark_duplicate_read_chapter_read">تعيين الفصل المكرر المقروء كمقروء</string>
@@ -724,7 +715,6 @@
     <string name="restoring_backup_canceled">تم إلغاء الاستعادة</string>
     <string name="backup_info">احفظ نسخة احتياطية في مكان آمن—تجنب مشاركة بيانات حساسة مثل كلمات المرور.</string>
     <string name="last_auto_backup_info">آخر نسخ احتياطي تلقائي: %s</string>
-    <string name="label_data">البيانات</string>
     <string name="pref_storage_usage">استخدام التخزين</string>
     <string name="available_disk_space_info">متاح: %1$s / إجمالي: %2$s</string>
     <string name="pref_clear_chapter_cache">مسح ذاكرة الفصول المؤقتة</string>
@@ -766,7 +756,6 @@
     <string name="pref_dump_crash_logs">مشاركة سجلات الأعطال</string>
     <string name="pref_dump_crash_logs_summary">حفظ سجلات الأعطال في ملف للمشاركة مع المطورين</string>
     <string name="label_background_activity">الأنشطة العاملة في الخلفية</string>
-    <string name="label_haptic_feedback">الردود اللمسية</string>
     <string name="pref_disable_battery_optimization">تعطيل تحسين البطارية</string>
     <string name="pref_disable_battery_optimization_summary">يساعد ذلك في تحديث المكتبة والنسخ الاحتياطي في الخلفية</string>
     <string name="battery_optimization_disabled">تم تعطيل تحسين البطارية مسبقًا</string>
@@ -1316,7 +1305,6 @@
     <string name="suggestions_empty_search_novel">لم يتم العثور على نتائج بحث على هذا المصدر</string>
     <string name="suggestions_fallback_exhausted_novel">لا توجد اقتراحات متاحة لهذه الرواية</string>
     <string name="action_show_more">إظهار المزيد</string>
-    <string name="pref_category_epub_import">استيراد EPUB</string>
     <string name="pref_epub_import_add_to_library">إضافة ملفات EPUB المستوردة إلى المكتبة</string>
     <string name="pref_epub_import_add_to_library_summary">ستظهر روايات EPUB المستوردة تلقائياً في المكتبة. عند التعطيل، يمكن إضافتها يدوياً من تصفح المصدر المحلي.</string>
     <string name="action_group">تجميع</string>

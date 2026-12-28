@@ -105,6 +105,12 @@ class SubsamplingScaleImageViewEngineTest {
             draws += bitmap.width to (paint?.alpha ?: 255)
             super.drawBitmap(bitmap, matrix, paint)
         }
+
+        // Tiles that are not rotated are drawn into a rectangle
+        override fun drawBitmap(bitmap: Bitmap, src: Rect?, dst: Rect, paint: Paint?) {
+            draws += bitmap.width to (paint?.alpha ?: 255)
+            super.drawBitmap(bitmap, src, dst, paint)
+        }
     }
 
     private fun EngineTestView.render(

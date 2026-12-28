@@ -61,11 +61,9 @@
     <string name="loading">Muat…</string>
     <string name="app_not_available">Aplikasi tidak tersedia</string>
     <string name="pref_category_general">Umum</string>
-    <string name="pref_category_reader">Pembaca</string>
     <string name="pref_category_downloads">Muat turun</string>
     <string name="pref_category_tracking">Penjejakan</string>
     <string name="pref_category_advanced">Lanjutan</string>
-    <string name="pref_category_about">Tentang</string>
     <string name="pref_library_columns">Saiz grid</string>
     <string name="portrait">Potret</string>
     <string name="landscape">Landskap</string>
@@ -367,7 +365,6 @@
     <string name="tracking_info">Menyelaras satu hala untuk kemas kini bab kemajuan dalam sistem penjejak luaran. Sediakan penjejakan untuk entri individu daripada butang penjejakan mereka.</string>
     <string name="pref_refresh_library_covers">Segar semula muka hadapan pustaka</string>
     <string name="sort_by_upload_date">Mengikut tarikh muat naik</string>
-    <string name="label_data">Data</string>
     <string name="backup_restore_missing_sources">Tiada sumber:</string>
     <string name="invalid_backup_file_missing_manga">Sandaran tidak mengandungi apa-apa entri pustaka.</string>
     <string name="invalid_backup_file">Fail sandaran tidak sah:</string>
@@ -418,7 +415,6 @@
     <string name="confirm_set_chapter_settings">Adakah anda pasti ingin simpan tetapan ini sebagai lalai?</string>
     <string name="chapter_settings">Tetapan bab</string>
     <string name="share_page_info">%1$s: %2$s, muka surat %3$d</string>
-    <string name="action_search_settings">Carian tetapan</string>
     <string name="downloaded_chapters">Bab dimuat turun</string>
     <string name="manga_from_library">Dari pustaka</string>
     <string name="pref_incognito_mode_summary">Menjeda sejarah membaca</string>
@@ -625,12 +621,9 @@
     <string name="missing_storage_permission">Kebenaran storan tidak diberikan</string>
     <string name="skipped_reason_not_always_update">Dilangkau kerana siri tidak memerlukan kemas kini</string>
     <string name="action_search_hint">Cari…</string>
-    <string name="pref_appearance_summary">Tema, tarikh &amp; format masa</string>
-    <string name="pref_library_summary">Kategori, Kemas kini keseluruhan, leret bab</string>
     <string name="pref_reader_summary">Mod membaca, paparan, navigasi</string>
     <string name="pref_downloads_summary">Muat turun automatik, muat turun maju</string>
     <string name="pref_tracking_summary">Menyelaras kemajuan satu hala, pertingkat menyelaras</string>
-    <string name="pref_backup_summary">Manual &amp; sandaran automatik</string>
     <string name="pref_advanced_summary">Kumpulan log kerosakan, pengoptimuman bateri</string>
     <string name="pref_security_summary">Kekunci aplikasi, skrin keselamatan</string>
     <string name="crash_screen_title">Aduhai!</string>
@@ -784,7 +777,6 @@
     <string name="pref_storage_location">Lokasi storan</string>
     <string name="app_settings">Tetapan aplikasi</string>
     <string name="source_settings">Tetapan sumber</string>
-    <string name="label_data_storage">Data dan storan</string>
     <string name="pref_flash_page">Kilat pada perubahan muka surat</string>
     <string name="pref_flash_page_summ">Mengurangkan kesan \'ghosting\' pada skrin e-ink</string>
     <string name="last_auto_backup_info">Sandaran automatik terakhir:%s</string>

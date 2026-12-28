@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">প্ৰচাৰৰ সময়</string>
     <string name="action_reorganize_by">পুনৰ সজোৱা</string>
     <string name="relative_time_now">এতিয়া</string>
-    <string name="pref_library_summary">শ্ৰেণীসমূহ, বিশ্বজনীন আপডেট, অধ্যায়/পৰ্ব সোঁৱৰণ</string>
     <string name="pref_library_update_show_tab_badge">আপডেট আইকনত নদেখা/অপঢ়া সংখ্যা দেখুৱাওক</string>
-    <string name="label_player_settings">প্লেয়াৰ সংহতি</string>
-    <string name="action_search_player_settings">প্লেয়াৰ সংহতি বিচাৰক</string>
-    <string name="pref_player_internal">অভ্যন্তৰীণ প্লেয়াৰ</string>
-    <string name="pref_player_internal_summary">অগ্ৰগতি, নিয়ন্ত্ৰণ, দিশ</string>
     <string name="pref_progress_mark_as_seen">পৰ্বটো কেতিয়া দেখা বুলি চিহ্নিত কৰিব</string>
     <string name="pref_preserve_watching_position">দেখা পৰ্বসমূহৰ চাওঁতাৰ অৱস্থান সাঁচি ৰাখক</string>
     <string name="pref_category_player_orientation">দিশ</string>
@@ -53,7 +48,6 @@
     <string name="pref_always_use_external_player">সদায় বাহ্যিক প্লেয়াৰ ব্যৱহাৰ কৰক</string>
     <string name="pref_external_player_preference">বাহ্যিক প্লেয়াৰৰ পছন্দ</string>
     <string name="pref_player_gestures">অঙ্গভঙ্গি</string>
-    <string name="pref_player_gestures_summary">অনুসন্ধান, দুইবাৰ টিপা, মিডিয়া নিয়ন্ত্ৰণ</string>
     <string name="pref_category_player_sliders">স্লাইডাৰ</string>
     <string name="enable_volume_brightness_gestures">শব্দ আৰু উজ্জ্বলতাৰ অঙ্গভঙ্গি সক্ৰিয় কৰক</string>
     <string name="pref_controls_swap_vol_brightness">শব্দ আৰু উজ্জ্বলতাৰ স্লাইডাৰ সলনি কৰক</string>
@@ -81,8 +75,6 @@
     <string name="pref_media_playpause">চলাওক/ৰখাওক</string>
     <string name="pref_media_next">পৰৱৰ্তী</string>
     <string name="pref_media_info">যেতিয়া মিডিয়া নিয়ন্ত্ৰণ কাষ্টম হিচাপে স্থাপন কৰা হয়, তেতিয়া input.conf ৰ জৰিয়তে বান্ধিব পাৰি। কী ক’ডসমূহ হ’ল আগৰৰ বাবে 0x10004, চলাওক/ৰখাওকৰ বাবে 0x10005, আৰু পৰৱৰ্তীৰ বাবে 0x10006।</string>
-    <string name="pref_player_decoder">ডিক’ডাৰ</string>
-    <string name="pref_player_decoder_summary">হাৰ্ডৱেৰ ডিক’ডিং, পিক্সেল ফৰ্মেট, ডিবেণ্ডিং</string>
     <string name="pref_try_hw">হাৰ্ডৱেৰ ডিক’ডিং চেষ্টা কৰক</string>
     <string name="pref_gpu_next_title">gpu-next সক্ৰিয় কৰক</string>
     <string name="pref_gpu_next_subtitle">এটা নতুন ভিডিঅ’ ৰেণ্ডাৰিং বেকএণ্ড</string>
@@ -94,7 +86,6 @@
     <string name="pref_use_yuv420p_title">YUV420P পিক্সেল ফৰ্মেট ব্যৱহাৰ কৰক</string>
     <string name="pref_use_yuv420p_subtitle">কিছুমান ভিডিঅ’ ক’ডেকত ক’লা পৰ্দা সমাধান কৰিব পাৰে, গুণমানৰ মূল্যত পৰিৱেশন উন্নত কৰিব পাৰে</string>
     <string name="pref_player_subtitle">উপশিৰোনামা</string>
-    <string name="pref_player_subtitle_summary">পছন্দৰ ভাষা, হোৱাইটলিষ্ট, ব্লেকলিষ্ট</string>
     <string name="pref_player_subtitle_lang">পছন্দৰ ভাষা</string>
     <string name="pref_player_subtitle_lang_info">একাধিক উপশিৰোনামা থকা ভিডিঅ’ত ডিফল্ট হিচাপে নিৰ্বাচিত ভাষা(সমূহ), দুই বা তিনি আখৰৰ ভাষা ক’ড কাম কৰে। একাধিক মান কমাৰে পৃথক কৰিব পাৰি।</string>
     <string name="pref_player_subtitle_whitelist">হোৱাইটলিষ্ট</string>
@@ -102,7 +93,6 @@
     <string name="pref_player_subtitle_blacklist">ব্লেকলিষ্ট</string>
     <string name="pref_player_subtitle_blacklist_info">উপশিৰোনামাৰ বাবে ব্লেকলিষ্ট। যদি ব্লেকলিষ্ট নিৰ্ধাৰিত হয়, তেন্তে ব্লেকলিষ্টৰ শব্দ থকা সকলো উপশিৰোনামা ফিল্টাৰ কৰা হ’ব। একাধিক মান কমাৰে পৃথক কৰিব পাৰি।</string>
     <string name="pref_player_audio">শব্দ</string>
-    <string name="pref_player_audio_summary">পছন্দৰ ভাষা, পিচ সংশোধন, শব্দৰ চেনেল</string>
     <string name="pref_player_audio_lang">পছন্দৰ ভাষা</string>
     <string name="pref_player_audio_lang_info">একাধিক শব্দৰ স্ট্ৰিম থকা ভিডিঅ’ত ডিফল্ট হিচাপে নিৰ্বাচিত শব্দৰ ভাষা(সমূহ), দুই বা তিনি আখৰৰ ভাষা ক’ড কাম কৰে। একাধিক মান কমাৰে পৃথক কৰিব পাৰি।</string>
     <string name="pref_player_audio_pitch_correction">শব্দৰ পিচ সংশোধন সক্ৰিয় কৰক</string>
@@ -131,7 +121,6 @@
     <string name="pref_player_custom_button_startup">আৰম্ভণিত</string>
     <string name="pref_player_custom_button_id">(আইডি: %d)</string>
     <string name="pref_player_advanced">উন্নত</string>
-    <string name="pref_player_advanced_summary">ব্যৱহাৰকাৰীৰ ফাইল, mpv.conf, input.conf</string>
     <string name="pref_mpv_conf">অধিক প্লেয়াৰ সংহতিৰ বাবে MPV কনফিগাৰেশ্যন ফাইল সম্পাদনা কৰক</string>
     <string name="pref_reset_mpv_conf">MPV কনফিগাৰেশ্যন ফাইল পুনৰ স্থাপন কৰক</string>
     <string name="pref_mpv_input">কীব’ৰ্ড মেপিং কনফিগাৰেশ্যনৰ বাবে MPV ইনপুট ফাইল সম্পাদনা কৰক</string>
@@ -272,8 +261,6 @@
     <string name="action_download_unseen">নদেখা পৰ্ব ডাউনলোড কৰক</string>
     <string name="action_bookmark_episode">পৰ্ব বুকমাৰ্ক কৰক</string>
     <string name="action_remove_bookmark_episode">পৰ্বৰ বুকমাৰ্ক আঁতৰাওক</string>
-    <string name="action_edit_anime_categories">এনিমেৰ শ্ৰেণী সম্পাদনা কৰক</string>
-    <string name="action_edit_manga_categories">মাঙ্গাৰ শ্ৰেণী সম্পাদনা কৰক</string>
     <string name="action_view_episodes">পৰ্ব চাওক</string>
     <string name="action_previous_episode">আগৰ পৰ্ব</string>
     <string name="action_play">চলাওক</string>
@@ -413,7 +400,6 @@
     <string name="action_stop">থমক</string>
     <string name="action_continue">চালাই যাওক</string>
     <string name="manga">মান্গা</string>
-    <string name="pref_behavior">অধ্যায়ৰ আচৰণ</string>
     <string name="action_add_repo_message">%s\'ত অতিৰিক্ত ৰেপ’ যোগ কৰক। এইটো এটা URL হ’ব লাগে যি \"index.min.json\"ৰে শেষ হয়।</string>
     <string name="download_ahead_info">শুধুমাত্ৰ তেতিয়া কাম কৰিব যদি বৰ্তমান চেপ্টাৰ/এপিচ\'ড + পৰৱৰ্তীটো ইতিমধ্যে ডাউনলোড কৰা থাকে।</string>
     <string name="non_library_settings">সকলো পঢ়া/পৰিসমাপ্ত দ্ৰব্য</string>
@@ -437,7 +423,6 @@
     <string name="download_insufficient_space">নিৰ্ধাৰিত স্থলাভাবে ডাউনলোড কৰিব পৰা নগ\'ল</string>
     <string name="download_queue_size_warning">সতর্কতা: বৃহৎ মাচৰ ডাউনলোডে উৎসবোৰ ধীৰ আৰু/অথবা Aniyomi বন্ধ কৰিব পাৰে। অধিক জানিবলৈ টেপ কৰক।</string>
     <string name="pref_invalidate_download_cache_summary">এপ্লিকেচনক ডাউনলোড কৰা অধ্যায় আৰু এপিচ\'ড পুনৰ পৰীক্ষা কৰিবলৈ মন্না কৰক</string>
-    <string name="label_player">খেলোৱা</string>
     <string name="pref_player_settings_summary">অভ্যন্তৰীণ প্লেয়াৰ, অঙ্গভঙ্গি, ডিক’ডাৰ, ছাবটাইটেল</string>
     <string name="pref_hosters">হ’ষ্টাৰ</string>
     <string name="pref_hosters_show_failure">বিফল হ’ষ্টাৰ প্ৰদৰ্শন কৰক</string>
@@ -485,7 +470,6 @@
     <string name="player_sheets_qualities_title">গুণমান</string>
     <string name="player_sheets_chapters_title">অধ্যায়সমূহ</string>
     <string name="type">প্ৰকাৰ</string>
-    <string name="pref_behavior_episode">এপিচ’ডৰ আচৰণ</string>
     <string name="pref_mark_duplicate_seen_episode_seen">ডুপ্লিকেট দেখা এপিচ’ডক দেখা বুলি চিহ্নিত কৰক</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">এপিচ’ড চোৱাৰ পিছত</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">নতুন এপিচ’ড আনাৰ পিছত</string>

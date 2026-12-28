@@ -65,11 +65,9 @@
     <string name="loading">Laddar…</string>
     <string name="app_not_available">Applikationen är inte tillgänglig</string>
     <string name="pref_category_general">Allmänt</string>
-    <string name="pref_category_reader">Läsare</string>
     <string name="pref_category_downloads">Nedladdningar</string>
     <string name="pref_category_tracking">Spårning</string>
     <string name="pref_category_advanced">Avancerat</string>
-    <string name="pref_category_about">Om appen</string>
     <string name="pref_library_columns">Objekt per rad</string>
     <string name="portrait">Porträtt</string>
     <string name="landscape">Landskap</string>
@@ -367,7 +365,6 @@
     <string name="pref_refresh_library_covers">Uppdatera bibliotekets omslag</string>
     <string name="tracking_info">Envägssynkronisering för att uppdatera kapitlets framsteg i externa spårningstjänster. Ställ in spårning för enskilda poster från deras spårningsknapp.</string>
     <string name="sort_by_upload_date">Efter uppladdningsdatum</string>
-    <string name="label_data">Data</string>
     <string name="backup_restore_missing_sources">Saknade källor:</string>
     <string name="invalid_backup_file_missing_manga">Säkerhetskopian innehåller inga biblioteksposter.</string>
     <string name="invalid_backup_file">Ogiltig säkerhetskopiafil:</string>
@@ -425,7 +422,6 @@
     <string name="pref_clear_history">Rensa historik</string>
     <string name="clear_history_confirmation">Är du säker? All historik kommer att försvinna.</string>
     <string name="clear_history_completed">Historiken har tagits bort</string>
-    <string name="action_search_settings">Sök inställningar</string>
     <string name="spen_next_page">Nästa sida</string>
     <string name="spen_previous_page">Föregående sida</string>
     <string name="migration_help_guide">Migreringsguide för källor</string>
@@ -622,7 +618,6 @@
     <string name="theme_tidalwave">Tidvattenvåg</string>
     <string name="download_ahead_info">Fungerar endast om det aktuella kapitlet + nästa redan har laddats ner.</string>
     <string name="auto_download_while_reading">Automatisk nedladdning under läsning</string>
-    <string name="pref_library_summary">Kategorier, global uppdatering, kapitel svepning</string>
     <string name="pref_reader_summary">Läsläge, skärmvisning, navigering</string>
     <string name="error_user_agent_string_invalid">Ogiltig sträng för användaragent</string>
     <string name="unknown_title">Okänd titel</string>
@@ -630,12 +625,10 @@
     <string name="action_search_hint">Sök…</string>
     <string name="pref_downloads_summary">Automatisk nedladdning, ladda ned i förväg</string>
     <string name="pref_tracking_summary">Envägs synkronisering av framfart, förbättrad synkronisering</string>
-    <string name="pref_backup_summary">Manuell och automatisk säkerhetskopiering, lagringsutrymme</string>
     <string name="invalid_location">Ogiltig plats: %s</string>
     <string name="missing_storage_permission">Lagrings rättigheter inte tillagda</string>
     <string name="skipped_reason_not_always_update">Hoppat över för att serien inte behöver uppdateras</string>
     <string name="crash_screen_description">%s stötte på ett oväntat fel. Vi föreslår att du delar med dig av kraschloggen i vår supportkanal på Discord.</string>
-    <string name="pref_appearance_summary">Tema, datum och tids format</string>
     <string name="pref_browse_summary">Källor, tillägg, global sökning</string>
     <string name="crash_screen_restart_application">Starta om applikationen</string>
     <string name="crash_screen_title">Hoppsan!</string>
@@ -735,7 +728,6 @@
     <string name="pref_flash_page">Blinka vid sidbyte</string>
     <string name="pref_storage_usage">Lagringsanvändning</string>
     <string name="action_sort_tracker_score">Spårares betyg</string>
-    <string name="label_data_storage">Data och lagring</string>
     <string name="file_null_uri_error">Ingen fil vald</string>
     <string name="exclude_scanlators">Exkludera scanlatorer</string>
     <string name="pref_storage_location">Lagringsplats</string>

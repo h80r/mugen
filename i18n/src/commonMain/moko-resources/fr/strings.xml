@@ -50,11 +50,9 @@
     <string name="action_reset">Réinitialiser</string>
     <string name="loading">Chargement…</string>
     <string name="pref_category_general">Général</string>
-    <string name="pref_category_reader">Lecteur</string>
     <string name="pref_category_downloads">Téléchargements</string>
     <string name="pref_category_tracking">Suivi</string>
     <string name="pref_category_advanced">Avancé</string>
-    <string name="pref_category_about">À propos</string>
     <string name="pref_library_columns">Taille de grille</string>
     <string name="portrait">Portrait</string>
     <string name="landscape">Paysage</string>
@@ -368,7 +366,6 @@
     <string name="tracking_info">Synchronisation à sens unique pour mettre à jour la progression du chapitre dans les services de suivi. Configurez le suivi des entrées individuelles à partir de leur bouton de suivi.</string>
     <string name="pref_library_update_refresh_metadata_summary">Vérifier s\'il y a une nouvelle couverture ou synopsis lors des mises à jour de la bibliothèque</string>
     <string name="sort_by_upload_date">Par date de téléversement</string>
-    <string name="label_data">Donnée</string>
     <string name="backup_restore_missing_sources">Sources manquantes :</string>
     <string name="invalid_backup_file_missing_manga">La sauvegarde ne contient pas d\'entrées de bibliothèque.</string>
     <string name="invalid_backup_file">Fichier de sauvegarde invalide :</string>
@@ -419,7 +416,6 @@
     <string name="share_page_info">%1$s : %2$s, page %3$d</string>
     <string name="downloaded_chapters">Chapitres téléchargés</string>
     <string name="manga_from_library">De la bibliothèque</string>
-    <string name="action_search_settings">Rechercher les paramètres</string>
     <string name="pref_incognito_mode_summary">Suspend l\'historique de lecture</string>
     <string name="clear_history_confirmation">Êtes-vous sûr(e) ? Tout l\'historique sera effacé.</string>
     <string name="pref_incognito_mode">Mode navigation privée</string>
@@ -626,14 +622,11 @@
     <string name="action_search_hint">Recherche…</string>
     <string name="skipped_reason_not_always_update">Ignorée car la série ne nécessite pas de mises à jour</string>
     <string name="crash_screen_title">Oups !</string>
-    <string name="pref_appearance_summary">Thème, format de la date et de l\'heure</string>
     <string name="pref_downloads_summary">Téléchargement automatique, téléchargement anticipé</string>
     <string name="pref_tracking_summary">Synchronisation unidirectionnelle de la progression, synchronisation améliorée</string>
-    <string name="pref_backup_summary">Sauvegardes manuelles et automatiques</string>
     <string name="pref_advanced_summary">Rapports de plantage, optimisations de la batterie</string>
     <string name="crash_screen_restart_application">Redémarrer l\'application</string>
     <string name="pref_browse_summary">Sources, extensions, recherche globale</string>
-    <string name="pref_library_summary">Catégories, mise à jour globale, faire glisser le chapitre</string>
     <string name="pref_reader_summary">Mode de lecture, affichage, navigation</string>
     <string name="pref_security_summary">Verrouillage des applications, écran sécurisé</string>
     <string name="crash_screen_description">%s a rencontré une erreur inattendue. Nous vous suggérons de nous partager les rapports de plantage dans notre salon d\'assistance sur Discord.</string>
@@ -725,7 +718,6 @@
     <string name="pref_flash_page">Flash lors du changement de page</string>
     <string name="action_bar_up_description">Naviguer vers le haut</string>
     <string name="action_sort_tracker_score">Score du service de suivi</string>
-    <string name="label_data_storage">Données et stockage</string>
     <string name="track_activity_name">Se connecter au service de suivi</string>
     <string name="pref_relative_format_summary">« %1$s » au lieu de « %2$s »</string>
     <string name="pref_storage_location">Emplacement de stockage</string>

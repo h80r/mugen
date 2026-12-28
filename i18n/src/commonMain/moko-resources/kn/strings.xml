@@ -17,11 +17,9 @@
     <string name="theme_system">ಸಿಸ್ಟಮ್ ಅನುಕರಿಸಿ</string>
     <string name="theme_dark">ಆನ್</string>
     <string name="theme_light">ಆಫ</string>
-    <string name="pref_category_about">ಅಪ್ಲಿಕೇಶನ್ ಬಗ್ಗೆ</string>
     <string name="pref_category_advanced">ಸುಧಾರಿತ</string>
     <string name="pref_category_tracking">ಟ್ರ್ಯಾಕಿಂಗ್</string>
     <string name="pref_category_downloads">ಡೌನ್ಲೋಡ್ ಸಂಯೋಜನೆಗಳು</string>
-    <string name="pref_category_reader">ಓದುವ ಸಂಯೋಜನೆಗಳು</string>
     <string name="pref_category_library">ಗ್ರಂಥಾಲಯ</string>
     <string name="pref_category_general">ಸಾಮಾನ್ಯ</string>
     <string name="app_not_available">ಅಪ್ಲಿಕೇಶನ್ ಲಭ್ಯವಿಲ್ಲ</string>
@@ -369,7 +367,6 @@
     <string name="backup_choice">ನೀವು ಏನು ಬ್ಯಾಕಪ್ ಮಾಡಲು ಬಯಸುತ್ತೀರಿ?</string>
     <string name="backup_in_progress">ಬ್ಯಾಕಪ್ ಈಗಾಗಲೇ ಪ್ರಗತಿಯಲ್ಲಿದೆ</string>
     <string name="sort_by_upload_date">ಅಪ್‌ಲೋಡ್ ದಿನಾಂಕದ ಮೂಲಕ</string>
-    <string name="label_data">ಡೇಟಾ</string>
     <string name="backup_restore_missing_sources">ಕಾಣೆಯಾದ ಮೂಲಗಳು:</string>
     <string name="invalid_backup_file_missing_manga">ಬ್ಯಾಕಪ್ ಯಾವುದೇ ಮಾಂಗಾವನ್ನು ಹೊಂದಿಲ್ಲ.</string>
     <string name="invalid_backup_file">ಬ್ಯಾಕಪ್ ಫೈಲ್ ಅಮಾನ್ಯವಾಗಿದೆ</string>
@@ -422,7 +419,6 @@
     <string name="pref_category_delete_chapters">ಅಧ್ಯಾಯಗಳನ್ನು ಅಳಿಸಿ</string>
     <string name="ext_nsfw_warning">NSFW (18+) ವಿಷಯವನ್ನು ಹೊಂದಿರಬಹುದು</string>
     <string name="ext_nsfw_short">18+</string>
-    <string name="action_search_settings">ಸಂಯೋಜನೆಗಳಲ್ಲಿ ಹುಡುಕಿ</string>
     <string name="spen_next_page">ಮುಂದಿನ ಪುಟ</string>
     <string name="spen_previous_page">ಹಿಂದಿನ ಪುಟ</string>
     <string name="file_picker_error">ಯಾವುದೇ ಫೈಲ್ ಪಿಕ್ಕರ್ ಅಪ್ಲಿಕೇಶನ್ ಕಂಡುಬಂದಿಲ್ಲ</string>

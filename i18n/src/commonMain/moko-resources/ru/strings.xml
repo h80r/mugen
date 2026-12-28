@@ -125,11 +125,9 @@
     <string name="pref_acra_summary">Помогает исправлять все возможные ошибки. Данные пользователя не передаются</string>
     <string name="pref_auto_update_manga_sync">Обновлять прогресс после прочтения</string>
     <string name="pref_auto_sync_progress_from_tracker">Автосинхронизировать прогресс из трекера</string>
-    <string name="pref_category_about">Информация</string>
     <string name="pref_category_advanced">Дополнительно</string>
     <string name="pref_category_downloads">Загрузки</string>
     <string name="pref_category_general">Основные</string>
-    <string name="pref_category_reader">Читалка манги</string>
     <string name="pref_category_tracking">Отслеживание</string>
     <string name="pref_clear_chapter_cache">Очистить кэш глав</string>
     <string name="pref_clear_cookies">Очистить cookies</string>
@@ -488,7 +486,6 @@
     <string name="pref_refresh_library_covers">Обновить обложки серий</string>
     <string name="tracking_info">Односторонняя синхронизация для обновления прогресса в сторонних сервисах отслеживания. Настройте отслеживание при помощи кнопки «Отслеживание».</string>
     <string name="sort_by_upload_date">Дата добавления</string>
-    <string name="label_data">Данные</string>
     <string name="backup_restore_missing_sources">Отсутствующие источники:</string>
     <string name="invalid_backup_file_missing_manga">Резервная копия не содержит серий.</string>
     <string name="invalid_backup_file">Неверный файл резервной копии:</string>
@@ -551,7 +548,6 @@
     <string name="confirm_set_chapter_settings">Вы уверены, что хотите сохранить эти настройки по умолчанию?</string>
     <string name="chapter_settings">Настройки главы</string>
     <string name="share_page_info">%1$s: %2$s, страница %3$d</string>
-    <string name="action_search_settings">Искать настройки</string>
     <string name="downloaded_chapters">Загруженные главы</string>
     <string name="manga_from_library">Из библиотеки</string>
     <string name="pref_incognito_mode_summary">Приостанавливает историю чтения</string>
@@ -669,7 +665,6 @@
     <string name="enhanced_services">Расширенные сервисы отслеживания</string>
     <string name="theme_monet">Динамическая</string>
     <string name="label_background_activity">Фоновая активность</string>
-    <string name="label_haptic_feedback">Тактильный отклик</string>
     <string name="pref_lowest">Самая низкая</string>
     <string name="pref_low">Низкая</string>
     <string name="pref_high">Высокая</string>
@@ -788,8 +783,6 @@
     <string name="skipped_reason_not_always_update">Пропущено, т.к серия не нуждается в обновлении</string>
     <string name="action_search_hint">Искать…</string>
     <string name="crash_screen_restart_application">Перезапустить приложение</string>
-    <string name="pref_appearance_summary">Тема, формат даты и времени</string>
-    <string name="pref_library_summary">Категории, глобальное обновление, перелистывание глав</string>
     <string name="pref_reader_summary">Режим чтения, отображение, навигация</string>
     <string name="pref_downloads_summary">Автоматическая загрузка, загрузка наперёд</string>
     <string name="pref_tracking_summary">Односторонняя синхронизация прогресса, расширенная синхронизация</string>
@@ -814,7 +807,6 @@
     <string name="pref_discord_rpc_warning_confirm">Понимаю риски</string>
 
     <string name="pref_browse_summary">Источники, расширения, глобальный поиск</string>
-    <string name="pref_backup_summary">Ручные и автоматические резервные копий, хранилище</string>
     <string name="pref_security_summary">Блокировка приложения, защита экрана</string>
     <string name="pref_advanced_summary">Выгрузка журнала сбоев, оптимизация батареи</string>
     <string name="crash_screen_title">Ой, ошибочка вышла!</string>
@@ -910,7 +902,6 @@
     <string name="source_settings">Настройки источников</string>
     <string name="notification_updating_progress">Обновление библиотеки... (%s)</string>
     <string name="file_null_uri_error">Файл не выбран</string>
-    <string name="label_data_storage">Данные и хранение</string>
     <string name="relative_time_span_never">Никогда</string>
     <string name="pref_flash_page_summ">Уменьшает артефакты у экранов e-ink</string>
     <string name="last_auto_backup_info">Последнее автоматическое резервное копирование: %s</string>
@@ -1102,7 +1093,6 @@
     <string name="library_list">Список библиотеки</string>
     <string name="pref_mark_duplicate_read_chapter_read">Отмечать дублированную прочитанную главу как \"Прочитано\"</string>
     <string name="action_display_unread_badge">Непрочитанные главы</string>
-    <string name="pref_behavior">Поведение</string>
     <string name="pref_mark_duplicate_read_chapter_read_existing">После прочтения главы</string>
     <string name="pref_mark_duplicate_read_chapter_read_new">После получения новой главы</string>
     
@@ -1377,7 +1367,6 @@
     <string name="suggestions_empty_search_novel">На этом источнике не найдено совпадений при поиске</string>
     <string name="suggestions_fallback_exhausted_novel">Для этой новеллы нет доступных рекомендаций</string>
     <string name="action_show_more">Показать больше</string>
-    <string name="pref_category_epub_import">Импорт локальных книг</string>
     <string name="pref_epub_import_add_to_library">Добавлять импортированные книги в библиотеку</string>
     <string name="pref_epub_import_add_to_library_summary">Импортированные EPUB/FB2 сразу появятся в библиотеке. Если отключено, их можно добавить вручную из локального источника.</string>
 
@@ -1651,7 +1640,6 @@
     <string name="tip_add_repo_body">Добавляйте только те репозитории, которые вы имеете право использовать по закону — пожалуйста, используйте только легальные источники. Приложение не предоставляет и не проверяет репозитории.</string>
     <string name="tip_more_title">Дополнительные параметры</string>
     <string name="tip_more_body">Настройки, загрузки и управление обучением находятся здесь. Вы можете перезапустить это руководство в любое время из Настроек.</string>
-    <string name="pref_tutorial_category">Обучение</string>
     <string name="pref_tutorial_mode">Показывать подсказки для новичков</string>
     <string name="pref_tutorial_restart_tour">Перезапустить обучение</string>
     <string name="pref_tutorial_reset_tips">Сбросить все подсказки</string>

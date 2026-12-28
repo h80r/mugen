@@ -40,4 +40,11 @@ class NovelChapterDateTextTest {
 
         text shouldBe null
     }
+
+    @Test
+    fun `returns null when a missing date was saved as text`() {
+        val chapter = NovelChapter.create().copy(dateUpload = 0L, dateUploadRaw = "null")
+
+        novelChapterDateText(chapter, parsedDateText = null) shouldBe null
+    }
 }

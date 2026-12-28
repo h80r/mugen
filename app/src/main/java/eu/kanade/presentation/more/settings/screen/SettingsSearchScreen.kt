@@ -2,6 +2,7 @@ package eu.kanade.presentation.more.settings.screen
 
 import android.provider.Settings
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -37,8 +38,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -387,7 +391,13 @@ private fun SearchResult(
             )
         }
     }
+    // Saved, so that coming back to the same search keeps the place in the list
+    var shownSearchKey by rememberSaveable { mutableStateOf("") }
     val result by produceState<List<SearchResultItem>?>(initialValue = null, searchKey) {
+        if (shownSearchKey != searchKey) {
+            shownSearchKey = searchKey
+            listState.requestScrollToItem(0)
+        }
         val query = normalizeForSearch(searchKey)
         val matchingScreens = screens.filter { query in normalizeForSearch(it.title) }
         value = matchingScreens + index.asSequence()
@@ -441,9 +451,10 @@ private fun SearchResult(
             .toList()
     }
 
-    Crossfade(
-        targetState = result,
-        label = "results",
+    // New results replace the list in place: fading between two lists would have both of them
+    // fight over the same list state, which freezes the app.
+    updateTransition(result, label = "results").Crossfade(
+        contentKey = { it?.isEmpty() },
     ) {
         when {
             it == null -> {}

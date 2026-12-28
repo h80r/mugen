@@ -5,7 +5,6 @@
     <string name="action_sort_airing_time">Ngày phát hành</string>
     <string name="action_reorganize_by">Sắp xếp lại</string>
     <string name="relative_time_now">Bây giờ</string>
-    <string name="pref_library_summary">Danh mục, cập nhật toàn bộ, vuốt chương</string>
     <string name="pref_library_update_show_tab_badge">Hiển thị số lượng chưa đọc ở phần biểu tượng Cập nhật</string>
     <string name="pref_progress_mark_as_seen">Thời điểm tính để đánh dấu tập đã xem</string>
     <string name="pref_preserve_watching_position">Lưu vị trí đang xem tại tập đã xem</string>
@@ -124,8 +123,6 @@
     <string name="action_download_unseen">Tải xuống tập chưa xem</string>
     <string name="action_bookmark_episode">Đánh dấu tập</string>
     <string name="action_remove_bookmark_episode">Bỏ đánh dấu tập</string>
-    <string name="action_edit_anime_categories">Sửa thể loại anime</string>
-    <string name="action_edit_manga_categories">Sửa thể loại manga</string>
     <string name="action_view_episodes">Xem tập</string>
     <string name="action_previous_episode">Tập trước</string>
     <string name="action_play">Phát</string>
@@ -266,7 +263,6 @@
     <string name="action_stop">Dừng</string>
     <string name="action_continue">Tiếp tục</string>
     <string name="manga">Manga</string>
-    <string name="pref_behavior">Biểu hiện chương</string>
     <string name="action_add_repo_message">Thêm các repo vào %s. Đây là nơi nhập các URL có kết thúc như \"index.min.json\".</string>
     <string name="download_ahead_info">Chỉ áp dụng với chương/tập hiện tại và các chương/tập tiếp theo đã tải xuống.</string>
     <string name="non_library_settings">Tất cả mục đã đọc/xem</string>

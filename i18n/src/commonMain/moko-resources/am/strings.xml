@@ -53,11 +53,9 @@
     <string name="theme_light">ጠፍቷል</string>
     <string name="theme_system">ስርዓት ይከተሉ</string>
     <string name="pref_category_theme">ገጽታ</string>
-    <string name="pref_category_about">ስለ</string>
     <string name="pref_category_advanced">የላቀ</string>
     <string name="pref_category_tracking">መከታተል</string>
     <string name="pref_category_downloads">ውርዶች</string>
-    <string name="pref_category_reader">አንባቢ</string>
     <string name="pref_category_library">ቤተ መጻሕፍት</string>
     <string name="pref_category_general">ጄኔራል</string>
     <string name="app_not_available">መተግበሪያ አይገኝም</string>
@@ -120,7 +118,6 @@
     <string name="action_select_inverse">ተገላቢጦሽ ምረጥ</string>
     <string name="action_select_all">ሁሉንም ምረጥ</string>
     <string name="action_global_search">ዓለም አቀፍ ፍለጋ</string>
-    <string name="action_search_settings">የፍለጋ ቅንብሮች</string>
     <string name="action_search">ፈልግ</string>
     <string name="action_sort_date_added">ቀን ታክሏል</string>
     <string name="action_sort_latest_chapter">የቅርብ ጊዜ ምዕራፍ</string>

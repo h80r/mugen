@@ -58,7 +58,6 @@
     <string name="action_sort_total">समस्ताः अध्यायाः</string>
     <string name="action_sort_last_read">अन्तिमपठितम्</string>
     <string name="action_sort_chapter_fetch_date">समाहृतदिनाङ्कः</string>
-    <string name="action_search_settings">अन्वेषणसमायोजनानि</string>
     <string name="action_global_search">सार्वत्रिकम् अन्वेषणम्</string>
     <string name="action_select_inverse">विलोमे चिनोतु</string>
     <string name="action_edit_categories">वर्गानि सम्पादयतु</string>
@@ -113,7 +112,6 @@
     <string name="pref_category_library">ग्रन्थालयः</string>
     <string name="pref_category_downloads">अवारोपितानि</string>
     <string name="pref_category_tracking">अनुप्रज्ञानम्</string>
-    <string name="pref_category_about">स्वसमाचारः</string>
     <string name="pref_category_theme">दृश्यशैली</string>
     <string name="theme_system">संविधाम् अनुसरतु</string>
     <string name="theme_light">अशक्तं कुरु</string>
@@ -128,7 +126,6 @@
     <string name="action_webview_back">प्रतिगच्छतु</string>
     <string name="action_webview_forward">अग्रे गच्छतु</string>
     <string name="pref_category_general">सामान्यः</string>
-    <string name="pref_category_reader">प्रदर्शकम्</string>
     <string name="pref_category_advanced">विस्तृतम्</string>
     <string name="theme_dark">सशक्तं कुरु</string>
     <string name="pref_app_theme">अनुप्रयोगस्य दृश्यशैली</string>
@@ -361,7 +358,6 @@
     <string name="pref_hide_threshold">सारयति सति सूच्याः गुप्तीकरणाय सूक्ष्मचैतन्यम्</string>
     <string name="pref_download_new_categories_details">यद्यपि अन्तर्भूतवर्गेषु स्थिताः सन्ति तथापि वर्जितवर्गेषु स्थिताः माङ्गाः अवारोपिताः न भविष्यन्ति।</string>
     <string name="tracking_info">अनुप्रज्ञानसेवासु अध्यायप्रगतिं नवीकर्तुं एकमार्गसमाकलनम्। तदीयात् अनुप्रज्ञानगण्डात् व्यक्तिगतेभ्यः माङ्गानिवेशेभ्यः अनुप्रज्ञानं स्थापयतु॥</string>
-    <string name="label_data">दत्तांशः</string>
     <string name="tabs_header">प्लवनखण्डाः</string>
     <string name="other_source">अन्यम्</string>
     <string name="date">तिथिः</string>

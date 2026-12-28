@@ -133,11 +133,9 @@
     <string name="theme_light">Desactivado</string>
     <string name="theme_system">Utilizar o do sistema</string>
     <string name="pref_category_theme">Tema</string>
-    <string name="pref_category_about">Acerca de</string>
     <string name="pref_category_advanced">Avanzado</string>
     <string name="pref_category_tracking">Seguimento</string>
     <string name="pref_category_downloads">Descargas</string>
-    <string name="pref_category_reader">Lector</string>
     <string name="pref_category_library">Biblioteca</string>
     <string name="pref_category_general">Xeral</string>
     <string name="app_not_available">Aplicación non dispoñible</string>
@@ -200,7 +198,6 @@
     <string name="action_select_inverse">Selección inversa</string>
     <string name="action_select_all">Seleccionar todos</string>
     <string name="action_global_search">Procura global</string>
-    <string name="action_search_settings">Axustes de busca</string>
     <string name="action_search">Procurar</string>
     <string name="action_sort_date_added">Data de adición</string>
     <string name="action_sort_latest_chapter">Capítulo máis recente</string>
@@ -324,10 +321,8 @@
     <string name="pref_download_new_categories_details">Os elementos das categorías excluídas non se descargarán, aínda se están en categorías incluídas.</string>
     <string name="pref_low">Baixa</string>
     <string name="creating_backup">Creando a copia de seguridade</string>
-    <string name="pref_library_summary">Categorías, actualización global, accións ao arrastrar</string>
     <string name="pref_reader_summary">Modo de lectura, aparencia e navegación</string>
     <string name="pref_downloads_summary">Baixadas automáticas e por adiantado</string>
-    <string name="pref_backup_summary">Copias de seguridade manuais e automáticas</string>
     <string name="pref_security_summary">Bloqueo da aplicación e modo discreto</string>
     <string name="pref_update_only_started">Que non foran comezadas</string>
     <string name="ext_update_all">Actualizar todo</string>
@@ -369,7 +364,6 @@
     <string name="nav_zone_left">Esquerda</string>
     <string name="pref_landscape_zoom">Ampliar a imaxe en horizontal</string>
     <string name="backup_restore_content_full">Pode ser que debas instalar as extensións que falten e iniciar sesión nos servizos de seguimento para usalos.</string>
-    <string name="label_data">Datos</string>
     <string name="pref_reset_viewer_flags_success">Restableceuse a configuración do lector</string>
     <string name="logout_title">Pechar a sesión en %1$s?</string>
     <string name="logout_success">Pechouse a sesión</string>
@@ -466,7 +460,6 @@
     <string name="in_library">Na biblioteca</string>
     <string name="unknown_title">Título descoñecido</string>
     <string name="action_close">Pechar</string>
-    <string name="pref_appearance_summary">Tema, formatos de data e hora</string>
     <string name="pref_category_appearance">Aparencia</string>
     <string name="action_display_show_continue_reading_button">Botón de seguir lendo</string>
     <string name="action_display_show_number_of_items">Mostrar o número de elementos</string>
@@ -719,7 +712,6 @@
     <string name="action_menu_overflow_description">Máis opcións</string>
     <string name="delete_downloaded">Borrar os descargados</string>
     <string name="scanlator">Equipo de tradución</string>
-    <string name="label_data_storage">Datos e almacenamento</string>
     <string name="unlock_app_title">Desbloquear %s</string>
     <string name="action_sort_next_updated">Próxima actualización prevista</string>
     <string name="action_apply">Aplicar</string>

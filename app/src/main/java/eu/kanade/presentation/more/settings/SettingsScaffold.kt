@@ -367,19 +367,18 @@ internal fun AuroraTopBarTitleText(
     title: String,
     modifier: Modifier = Modifier,
 ) {
-    val colors = AuroraTheme.colors
-    Text(
+    val style = if (title.length > 15) {
+        MaterialTheme.typography.titleLarge
+    } else {
+        MaterialTheme.typography.headlineSmall
+    }
+    BasicText(
         text = title,
         modifier = modifier,
-        style = if (title.length > 15) {
-            MaterialTheme.typography.titleLarge
-        } else {
-            MaterialTheme.typography.headlineSmall
-        },
-        color = colors.textPrimary,
-        fontWeight = FontWeight.SemiBold,
+        style = style.copy(color = AuroraTheme.colors.textPrimary, fontWeight = FontWeight.SemiBold),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize),
     )
 }
 

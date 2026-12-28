@@ -5,11 +5,7 @@
     <string name="action_sort_airing_time">Čas vysílání</string>
     <string name="action_reorganize_by">Seřadit</string>
     <string name="relative_time_now">Teď</string>
-    <string name="pref_library_summary">Kategorie, globální aktualizace, přejetí po kapitole</string>
     <string name="pref_library_update_show_tab_badge">Zobrazit počet nepřečtených kapitol na ikoně Aktualizace</string>
-    <string name="label_player_settings">Nastavení přehrávače</string>
-    <string name="action_search_player_settings">Hledat v nastavení přehrávače</string>
-    <string name="pref_player_internal">Vnitřní přehrávač</string>
     <string name="pref_progress_mark_as_seen">Od jakého okamžiku označovat epizodu jako viděnou</string>
     <string name="pref_preserve_watching_position">Zachovat pozici přehrávání u zhlédnutých epizod</string>
     <string name="pref_category_player_orientation">Orientace</string>
@@ -58,8 +54,6 @@
     <string name="pref_media_previous">Minulý</string>
     <string name="pref_media_playpause">Přehrát/Pauza</string>
     <string name="pref_media_next">Další</string>
-    <string name="pref_player_decoder">Dekódovač</string>
-    <string name="pref_player_decoder_summary">Hardwarové dekódování, formát pixelů, debandovaní</string>
     <string name="pref_try_hw">Zkuste hardwarové dekódování</string>
     <string name="pref_debanding_title">Debandovaní</string>
     <string name="pref_debanding_none">Nic</string>
@@ -68,7 +62,6 @@
     <string name="pref_debanding_yuv420p">YUV420P</string>
     <string name="pref_use_yuv420p_title">Použít YUV420P formát pixelů</string>
     <string name="pref_player_subtitle">Titulky</string>
-    <string name="pref_player_subtitle_summary">Preferované jazyky, whitelist, blacklist</string>
     <string name="pref_player_subtitle_lang">Preferované jazyky</string>
     <string name="pref_player_audio">Zvuk</string>
     <string name="pref_player_audio_lang">Preferované jazyky</string>
@@ -136,8 +129,6 @@
     <string name="action_download_unseen">Stáhnout nezhlédnuté epizody</string>
     <string name="action_bookmark_episode">Přidat záložku</string>
     <string name="action_remove_bookmark_episode">Odebrat záložku</string>
-    <string name="action_edit_anime_categories">Upravit kategorie anime</string>
-    <string name="action_edit_manga_categories">Upravit kategorie mangy</string>
     <string name="action_view_episodes">Zobrazit epizody</string>
     <string name="action_previous_episode">Předchozí epizoda</string>
     <string name="action_play">Přehrát</string>
@@ -255,9 +246,7 @@
     <string name="download_insufficient_space">Nelze stáhnout kvůli nedostatku místa v úložisti</string>
     <string name="download_queue_size_warning">Upozornění: stahování velkých objemů dat může zpomalit zdroje a/nebo blokovat Aniyomi. Klepnutím se dozvíte více.</string>
     <string name="pref_invalidate_download_cache_summary">Vynutit aplikaci, aby znovu zkontrolovala stažené kapitoly a epizody</string>
-    <string name="label_player">Přehrávač</string>
     <string name="pref_player_settings_summary">Interní přehrávač, gesta, dekodéry, titulky</string>
-    <string name="pref_player_internal_summary">Progres, ovládání, orientace</string>
     <string name="rotation_video">Video</string>
     <string name="pref_category_controls">Ovládání</string>
     <string name="pref_controls_allow_gestures_in_panels">Povolit gesta v panelech</string>
@@ -275,11 +264,9 @@
     <string name="pref_panel_opacity">Neprůhlednost panelu</string>
     <string name="pref_category_intro_skip">Přeskočit úvod</string>
     <string name="pref_enable_intro_skip">Povolit přeskočení úvodu</string>
-    <string name="pref_behavior">Chování kapitoly</string>
     <string name="action_add_repo_message">Přidejte další repozitáře do %s. Měla by to být URL adresa končící na „index.min.json“.</string>
     <string name="pref_disable_aniskip_chapter">Zakázat AniSkip, pokud video již obsahuje kapitoly</string>
     <string name="pref_pip_replace_with_previous">Nahrazuje možnost Přeskočit 10 sekund možností Předchozí epizoda</string>
-    <string name="pref_player_gestures_summary">Vyhledávání, dvojité klepnutí, ovládání médií</string>
     <string name="pref_category_player_sliders">Posuvníky</string>
     <string name="pref_controls_swap_vol_brightness">Vyměnit posuvník hlasitosti a jasu</string>
     <string name="pref_category_player_seeking">Vyhledávání</string>
@@ -297,7 +284,6 @@
     <string name="pref_player_subtitle_whitelist_info">Seznam povolených titulků. Pokud je definován seznam povolených titulků, použije se první titulek, který obsahuje slovo ze seznamu. Více hodnot lze oddělit čárkou.</string>
     <string name="pref_player_subtitle_blacklist">Seznam zakázaných</string>
     <string name="pref_player_subtitle_blacklist_info">Seznam zakázaných titulků. Pokud je definován seznam zakázaných, budou všechny titulky obsahující slovo ze seznam zakázaných odfiltrovány. Více hodnot lze oddělit čárkou.</string>
-    <string name="pref_player_audio_summary">Preferované jazyky, korekce výšky tónu, zvukové kanály</string>
     <string name="pref_player_audio_lang_info">Jazyk(y) zvuku, který se má vybrat jako výchozí u videa s více zvukovými stopami. Lze použít u dvou- nebo třípísmenných kódů jazyků. Více hodnot lze oddělit čárkou.</string>
     <string name="pref_player_audio_pitch_correction">Povolit korekci výšky tónu</string>
     <string name="pref_player_audio_pitch_correction_summary">Zabraňuje tomu, aby se zvuk při vyšších rychlostech stal vysokým a při nižších rychlostech nízkým</string>
@@ -339,7 +325,6 @@
     <string name="editor_delete_error">Nelze smazat soubor</string>
     <string name="editor_delete_file">Smazat soubor</string>
     <string name="editor_delete_file_confirmation">Chcete smazat soubor \"%s\"?</string>
-    <string name="pref_player_advanced_summary">Uživatelské soubory, mpv.conf, input.conf</string>
     <string name="pref_mpv_user_files">Použít uživatelské soubory MPV</string>
     <string name="pref_mpv_user_files_summary">Použít soubory v adresáři mpv-config</string>
     <string name="pref_reset_mpv_conf">Resetovat konfigurační soubor MPV</string>

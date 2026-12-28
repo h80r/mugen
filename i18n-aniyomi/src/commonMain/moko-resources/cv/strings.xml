@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pref_library_summary">Пухмӑшсем, пӗтӗмӗшле ҫӗнетӳ, сыпӑксене туртни</string>
     <string name="manga_categories">Пухмӑшсем</string>
     <string name="action_display_local_badge_manga">Вырӑнти ҫӑл куҫран</string>
     <string name="default_manga_category">Яланхилле пухмӑш</string>

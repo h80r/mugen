@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">Fecha de retransmisión</string>
     <string name="action_reorganize_by">Reordenar</string>
     <string name="relative_time_now">Ahora</string>
-    <string name="pref_library_summary">Categorías, actualizaciones generales y acciones al deslizar el dedo</string>
     <string name="pref_library_update_show_tab_badge">Mostrar el recuento de no vistos/no leídos en el icono actualizaciones</string>
-    <string name="label_player_settings">Ajustes del reproductor</string>
-    <string name="action_search_player_settings">Buscar ajustes del reproductor</string>
-    <string name="pref_player_internal">Reproductor interno</string>
-    <string name="pref_player_internal_summary">Progreso, controles, orientación</string>
     <string name="pref_progress_mark_as_seen">A qué punto marcar el episodio como visto</string>
     <string name="pref_preserve_watching_position">Obtener la posición de reproducción en los episodios vistos</string>
     <string name="pref_category_player_orientation">Orientación</string>
@@ -53,7 +48,6 @@
     <string name="pref_always_use_external_player">Siempre usar reproductor externo</string>
     <string name="pref_external_player_preference">Preferencia de reproductor externo</string>
     <string name="pref_player_gestures">Gestos</string>
-    <string name="pref_player_gestures_summary">Búsqueda, doble toque, controles multimedia</string>
     <string name="pref_category_player_sliders">Controles deslizantes</string>
     <string name="enable_volume_brightness_gestures">Gestos para cambiar el volumen y el brillo</string>
     <string name="pref_controls_swap_vol_brightness">Intercambiar el control deslizante de volumen y brillo</string>
@@ -81,8 +75,6 @@
     <string name="pref_media_playpause">Reproducir/Pausar</string>
     <string name="pref_media_next">Siguiente</string>
     <string name="pref_media_info">Cuando un control multimedia está configurado como Personalizado, se puede vincular a través de input.conf. Los códigos de tecla son 0x10004 para anterior, 0x10005 para reproducir/pausar y 0x10006 para siguiente.</string>
-    <string name="pref_player_decoder">Descodificador</string>
-    <string name="pref_player_decoder_summary">Descodificación por hardware, formato de píxel, debanding</string>
     <string name="pref_try_hw">Pruebe la decodificación de hardware</string>
     <string name="pref_gpu_next_title">Activar gpu-next</string>
     <string name="pref_gpu_next_subtitle">Un nuevo backend de renderizado de video</string>
@@ -94,7 +86,6 @@
     <string name="pref_use_yuv420p_title">Utilice el formato de píxeles YUV420P</string>
     <string name="pref_use_yuv420p_subtitle">Puede arreglar las pantallas negras en algunos códecs de vídeo, también puede mejorar el rendimiento a costa de la calidad</string>
     <string name="pref_player_subtitle">Subtítulos</string>
-    <string name="pref_player_subtitle_summary">Idiomas preferidos, lista blanca, lista negra</string>
     <string name="pref_player_subtitle_lang">Idiomas preferidos</string>
     <string name="pref_player_subtitle_lang_info">Idioma(s) de subtítulo(s) a seleccionar por defecto en un vídeo con múltiples subtítulos, funcionan códigos de idioma de dos o tres letras. Los valores múltiples pueden delimitarse con una coma.</string>
     <string name="pref_player_subtitle_whitelist">Lista blanca</string>
@@ -102,7 +93,6 @@
     <string name="pref_player_subtitle_blacklist">Lista negra</string>
     <string name="pref_player_subtitle_blacklist_info">Lista negra de subtítulos. Si se define una lista negra, se filtrarán todos los subtítulos que contengan una palabra de la lista negra. Los valores múltiples pueden delimitarse con una coma.</string>
     <string name="pref_player_audio">Audio</string>
-    <string name="pref_player_audio_summary">Idiomas preferidos, corrección de tono, canales de audio</string>
     <string name="pref_player_audio_lang">Idiomas preferidos</string>
     <string name="pref_player_audio_lang_info">Idioma(s) de audio a seleccionar por defecto en un vídeo con múltiples flujos de audio, Funcionan códigos de idioma de dos o tres letras. Los valores múltiples pueden delimitarse con una coma.</string>
     <string name="pref_player_audio_pitch_correction">Activar la corrección del tono de audio</string>
@@ -131,7 +121,6 @@
     <string name="pref_player_custom_button_startup">Al iniciar</string>
     <string name="pref_player_custom_button_id">(ID: %d)</string>
     <string name="pref_player_advanced">Avanzado</string>
-    <string name="pref_player_advanced_summary">Archivos de usuario, mpv.conf, input.conf</string>
     <string name="pref_mpv_conf">Edita el archivo de configuración MPV para más ajustes de reproducción</string>
     <string name="pref_reset_mpv_conf">Restablecer el archivo de configuración MPV</string>
     <string name="pref_mpv_input">Editar el archivo de entrada MPV para la configuración de la asignación del teclado</string>
@@ -249,8 +238,6 @@
     <string name="action_download_unseen">Descargar episodios sin ver</string>
     <string name="action_bookmark_episode">Agregar episodio a marcadores</string>
     <string name="action_remove_bookmark_episode">Quitar episodio de marcadores</string>
-    <string name="action_edit_anime_categories">Editar categorías de anime</string>
-    <string name="action_edit_manga_categories">Editar categorías de manga</string>
     <string name="action_view_episodes">Ver episodios</string>
     <string name="action_previous_episode">Episodio anterior</string>
     <string name="action_play">Reproducir</string>
@@ -392,7 +379,6 @@
     <string name="action_stop">Parar</string>
     <string name="action_continue">Continuar</string>
     <string name="manga">Manga</string>
-    <string name="pref_behavior">Comportamiento del capítulo</string>
     <string name="action_add_repo_message">Añade más repositorios a %s; la dirección URL debería de terminar en \"index.min.json\".</string>
     <string name="download_ahead_info">Solo funciona si el capítulo/episodio actual y el siguiente ya están descargados.</string>
     <string name="non_library_settings">Todas las entradas leídas/miradas</string>
@@ -416,7 +402,6 @@
     <string name="download_insufficient_space">No se podía descargar debido al poco espacio de almacenamiento</string>
     <string name="download_queue_size_warning">Advertencia: Las descargas grandes pueden llevar a que las fuentes se vuelvan cada vez más lentas y en casos extremos que los servidores limiten o impidan el acceso a Aniyomi. Toca aquí para más información.</string>
     <string name="pref_invalidate_download_cache_summary">Forzar a la aplicación a volver a comprobar los capítulos descargados</string>
-    <string name="label_player">Reproductor</string>
     <string name="pref_player_settings_summary">Reproductor interno, gestos, decodificadores, subtítulos</string>
     <string name="pref_hosters">Servidores de vídeo</string>
     <string name="pref_hosters_show_failure">Mostrar hosts fallidos</string>
@@ -498,7 +483,6 @@
     <string name="no_seasons_error">No se encontraron temporadas</string>
     <string name="season_settings_updated">Configuración por defecto actualizada de la temporada</string>
     <string name="season_settings">Ajustes de la temporada</string>
-    <string name="pref_behavior_episode">Comportamiento del episodio</string>
     <string name="pref_mark_duplicate_seen_episode_seen">Marca múltiples episodios vistos como vistos</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">Después de ver un episodio</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">Después de buscar nuevo episodio</string>
@@ -525,12 +509,9 @@
     <string name="aurora_settings">Ajustes</string>
     <string name="aurora_about">Acerca de</string>
     <string name="aurora_achievements">Logros</string>
-    <string name="aurora_back">Atrás</string>
-    <string name="aurora_categories">Categorías</string>
     <string name="aurora_data_storage">Datos y almacenamiento</string>
     <string name="aurora_downloaded_only">Solo descargados</string>
     <string name="aurora_downloads">Descargas</string>
-    <string name="aurora_help">Ayuda</string>
     <string name="aurora_incognito_mode">Modo incógnito</string>
     <string name="aurora_player_settings">Ajustes del reproductor</string>
     <string name="aurora_statistics">Estadísticas</string>
@@ -545,12 +526,8 @@
     <string name="novel_quotes_library_title">Citas</string>
     <string name="option_label_library_update_errors">Errores de actualización de la biblioteca</string>
     <string name="pref_achievements_summary">Consulta tu progreso y tus recompensas</string>
-    <string name="pref_category_novel_reader">Lector de novelas</string>
-    <string name="pref_discovery_summary">Contenido personalizado en la pantalla de inicio</string>
-    <string name="pref_discovery_title">Sugerencias para ti</string>
     <string name="pref_novel_reader_summary">Ajustes de lectura de novelas</string>
     <string name="pref_player_layout">Distribución</string>
-    <string name="pref_player_layout_summary">Organiza los controles del reproductor según la orientación</string>
     <string name="pref_player_torrents">Torrents</string>
     <string name="pref_player_torrents_summary">Reproducción experimental de torrents mediante TorrServer</string>
     <string name="pref_treasury_summary">Recompensas exclusivas que desbloqueas con tus acciones</string>
@@ -564,14 +541,12 @@
     <string name="pref_category_app_interface">Interfaz de la app</string>
     <string name="pref_episode_list_density">Densidad de la lista de episodios</string>
     <string name="pref_episode_list_density_summary">Elige cuánto espacio ocupa cada episodio en la lista</string>
-    <string name="pref_category_navigation">Navegación</string>
     <string name="pref_bottom_nav_appearance">Apariencia de la navegación inferior</string>
     <string name="pref_navigation_transition_mode_auto">Automático</string>
     <string name="pref_navigation_transition_mode_modern">Moderno</string>
     <string name="pref_navigation_transition_mode_legacy">Clásico</string>
     <string name="pref_navigation_transition_mode">Modo de transición de navegación</string>
     <string name="pref_navigation_transition_mode_summary">El modo automático usa el modo moderno y cambia al clásico cuando se activa el ahorro de batería</string>
-    <string name="pref_aurora_customization">Personalización de Aurora</string>
     <string name="aurora_change_greeting_style">Personalizar saludo</string>
     <string name="aurora_nickname_font_default">Predeterminada</string>
     <string name="aurora_nickname_font_montserrat">Montserrat</string>
@@ -598,7 +573,6 @@
     <string name="aurora_greeting_decoration_flowers">Flores</string>
     <string name="aurora_greeting_decoration">Decoración del saludo</string>
     <string name="aurora_greeting_italic">Saludo en cursiva</string>
-    <string name="pref_category_home_screen">Pantalla de inicio</string>
     <string name="pref_show_anime_section">Mostrar la sección de anime</string>
     <string name="pref_show_section_required">Debe permanecer activada al menos una sección</string>
     <string name="pref_show_manga_section">Mostrar la sección de manga</string>
@@ -643,10 +617,8 @@
     <string name="pref_font_import_summary">Cargar una fuente TTF/OTF personalizada para la app y las fichas de títulos</string>
     <string name="novel_reader_font_section_empty_imported">Todavía no hay fuentes importadas</string>
     <string name="pref_font_remove_named">Eliminar fuente: %s</string>
-    <string name="pref_category_metadata">Metadatos de anime y manga</string>
     <string name="pref_anime_metadata_source">Fuente de metadatos</string>
     <string name="pref_anime_metadata_source_summary">Fuente de las imágenes promocionales, las calificaciones y el estado del anime</string>
-    <string name="action_edit_novel_categories">Editar categorías de novelas</string>
     <string name="default_novel_category">Categoría predeterminada para novelas</string>
     <string name="novel_categories">Categorías de novelas</string>
     <string name="pref_novel_library_update_categories_details">Las novelas de las categorías excluidas no se actualizarán, aunque también estén en categorías incluidas.</string>
@@ -1030,7 +1002,6 @@
     <string name="novel_reader_book_mode_show_chapter_headings">Mostrar los títulos de los capítulos en el modo de libro</string>
     <string name="novel_reader_book_mode_show_chapter_headings_summary">Los capítulos siempre se separan con una línea fina. Puedes ocultar sus títulos para leer sin interrupciones</string>
     <string name="novel_reader_book_mode_prepare_ahead">Preparar capítulos con anticipación</string>
-    <string name="novel_reader_navigation">Navegación</string>
     <string name="novel_reader_cache_read_chapters_unlimited">Caché de capítulos sin límite</string>
     <string name="novel_reader_cache_read_chapters_unlimited_summary">Desactivar los límites de cantidad y tamaño de la caché de capítulos. Puede ocupar mucho espacio de almacenamiento</string>
     <string name="novel_reader_chapter_cache_size">Uso de la caché de capítulos</string>
@@ -1100,7 +1071,6 @@
     <string name="novel_reader_custom_css_hint">CSS que se aplica al contenido del capítulo</string>
     <string name="novel_reader_custom_js">JavaScript personalizado</string>
     <string name="novel_reader_custom_js_hint">JavaScript que se ejecuta después de cargar el capítulo</string>
-    <string name="novel_reader_advanced">Avanzado</string>
     <string name="novel_reader_tts_highlight_mode_auto">Automático</string>
     <string name="novel_reader_tts_highlight_mode_exact">Exacto cuando esté disponible</string>
     <string name="novel_reader_tts_highlight_mode_estimated">Estimado</string>
@@ -1174,8 +1144,6 @@
     <string name="pref_category_player_chrome">Controles opcionales de la interfaz</string>
     <string name="pref_show_custom_buttons">Mostrar botones personalizados</string>
     <string name="pref_show_custom_buttons_summary">Mostrar botones de acciones personalizadas en el reproductor</string>
-    <string name="pref_player_layout_editor">Editar la distribución del reproductor</string>
-    <string name="pref_player_layout_editor_summary">Configurar la posición de los controles en orientación vertical y horizontal</string>
     <string name="pref_player_subtitle_exact_match">Preferir una coincidencia exacta de subtítulos</string>
     <string name="pref_player_subtitle_exact_match_summary">Elegir primero los subtítulos cuya etiqueta de idioma coincida exactamente con la variante de idioma preferida, antes de aceptar coincidencias aproximadas</string>
     <string name="pref_player_subtitle_translation">Traducción de subtítulos</string>

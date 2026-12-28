@@ -41,7 +41,6 @@
     <string name="torrserver_disabled">TorrServer معطل أو غير متوفر</string>
     <string name="dead_torrent">التورنت غير متوفر أو لا يحتوي على ملفات</string>
     <string name="manga">مانغا</string>
-    <string name="pref_library_summary">الفئات، التحديث الشامل، عند سحب الحلقة/الفصل</string>
     <string name="series_detail">السلسلة</string>
     <string name="series_caption_label">سلسلة</string>
     <string name="series_tab_titles">حسب العناوين</string>
@@ -74,7 +73,6 @@
     <string name="series_interstitial_back_to_series">العودة إلى السلسلة</string>
     <string name="novel_series_cta_start_reading">ابدأ القراءة</string>
     <string name="novel_series_cta_continue_reading">متابعة القراءة</string>
-    <string name="pref_behavior">سلوك الفصل</string>
     <string name="download_ahead_info">لا يشتغل إلا حين يكون الفصل أو الحلقة الحاليِّة والتي تليها منزَّلين.</string>
     <string name="non_library_settings">جميع الفصول المقروءة أو المشاهدة</string>
     <string name="action_sort_last_manga_update">آخر تحديث للمنغا</string>
@@ -105,12 +103,7 @@
     <string name="download_insufficient_space">يتعذّر تنزيل الفصول بسبب انخفاض مساحة التخزين</string>
     <string name="download_queue_size_warning">تحذير: يمكن أن تؤدِّي التنزيلات كبيرة الحجم والعدد إلى إبطاء المصادر أو/و حجز التطيق. اضغط لمعرفة المزيد۔</string>
     <string name="pref_invalidate_download_cache_summary">فرض التطبيق على إعادة التحقق من الفصول التي تم تنزيلها</string>
-    <string name="label_player_settings">إعدادات المشغل</string>
-    <string name="label_player">المشغل</string>
-    <string name="action_search_player_settings">بحث في إعدادات المشغل</string>
     <string name="pref_player_settings_summary">المشغل الداخلي، الإيماءات، فك التشفير، الترجمة، التخطيط</string>
-    <string name="pref_player_internal">مشغل داخلي</string>
-    <string name="pref_player_internal_summary">التقدم، والتحكم، والإتجاه</string>
     <string name="pref_progress_mark_as_seen">في أي نسبة تحدد الحلقة كـ\"تم مشاهدتها\"</string>
     <string name="pref_progress_70">70%</string>
     <string name="pref_progress_75">75%</string>
@@ -151,9 +144,6 @@
     <string name="pref_show_custom_buttons">إظهار الأزرار المخصصة</string>
     <string name="pref_show_custom_buttons_summary">عرض أزرار الإجراءات المخصصة في المشغل</string>
     <string name="pref_player_layout">التخطيط</string>
-    <string name="pref_player_layout_summary">ترتيب عناصر تحكم المشغل حسب الاتجاه</string>
-    <string name="pref_player_layout_editor">تحرير تخطيط المشغل</string>
-    <string name="pref_player_layout_editor_summary">تكوين موضع عناصر التحكم في الوضعين الرأسي والأفقي</string>
     <string name="pref_player_layout_preview">التخطيط الحالي</string>
     <string name="pref_player_layout_slots">خانات التحكم</string>
     <string name="pref_player_layout_portrait">رأسي</string>
@@ -194,7 +184,6 @@
     <string name="pref_always_ask_on_episode_click">السؤال دائماً عن جودة الفيديو عند النقر على الحلقة</string>
     <string name="pref_external_player_preference">تفضيل مشغل الوسائط الخارجي</string>
     <string name="pref_player_gestures">إيماءات المشغل</string>
-    <string name="pref_player_gestures_summary">البحث، والنقر المزدوج، وعناصر التحكم في الوسائط</string>
     <string name="pref_category_player_sliders">أشرطة تمرير المشغل</string>
     <string name="enable_volume_brightness_gestures">تفعيل إيماءات الصوت والسطوع</string>
     <string name="pref_controls_swap_vol_brightness">تبديل الصوت والسطوع</string>
@@ -233,8 +222,6 @@
     <string name="pref_media_playpause">تشغيل/إيقاف مؤقت</string>
     <string name="pref_media_next">الوسائط التالية</string>
     <string name="pref_media_info">عند تعيين عنصر تحكم الوسائط إلى مخصص، يمكن ربطه من خلال input.conf. رموز المفاتيح هي 0x10004 للسابق، و 0x10005 للتشغيل/الإيقاف المؤقت، و 0x10006 للتالي.</string>
-    <string name="pref_player_decoder">فك الترميز</string>
-    <string name="pref_player_decoder_summary">فك ترميز الأجهزة، وتنسيق البكسل، وإزالة التشفير</string>
     <string name="pref_decoder_preset_title">إعداد فك التشفير المسبق</string>
     <string name="pref_decoder_preset_subtitle">تطبيق ملف تعريف واحد على جميع خيارات فك التشفير مرة واحدة</string>
     <string name="pref_decoder_preset_device">الجهاز</string>
@@ -262,7 +249,6 @@
     <string name="pref_motion_interpolation_auto">تلقائي</string>
     <string name="pref_motion_interpolation_always">دائماً</string>
     <string name="pref_player_subtitle">الترجمات</string>
-    <string name="pref_player_subtitle_summary">اللغات المفضلة، والقائمة البيضاء، والقائمة السوداء</string>
     <string name="pref_player_subtitle_lang">لغة الترجمة</string>
     <string name="pref_player_subtitle_lang_info">حدد اللغة الافتراضية للترجمة.</string>
     <string name="pref_player_subtitle_invalid_lang">رمز خاطء: \"%s\"</string>
@@ -273,7 +259,6 @@
     <string name="pref_player_subtitle_blacklist">قائمة الترجمات المحظورة</string>
     <string name="pref_player_subtitle_blacklist_info">إدارة الترجمات المحظورة.</string>
     <string name="pref_player_audio">الصوت</string>
-    <string name="pref_player_audio_summary">اللغات المفضلة، وضبط درجة الصوت، والقنوات الصوتية</string>
     <string name="pref_player_audio_lang">لغة الصوت</string>
     <string name="pref_player_audio_lang_info">حدد اللغة الافتراضية للصوت.</string>
     <string name="pref_player_audio_pitch_correction">تصحيح طبقة الصوت</string>
@@ -322,7 +307,6 @@
     <string name="editor_delete_file">حذف الملف</string>
     <string name="editor_delete_file_confirmation">هل ترغب في حذف ملف \"%s\"؟</string>
     <string name="pref_player_advanced">إعدادات متقدمة</string>
-    <string name="pref_player_advanced_summary">البرامج النصية، mpv.conf، input.conf</string>
     <string name="pref_mpv_user_files">استخدام ملفات MPV المستعمل</string>
     <string name="pref_mpv_user_files_summary">استخدام الملفات في مجلد mpv-config</string>
     <string name="pref_mpv_conf">قم بتحرير ملف تكوين MPV لمزيد من إعدادات مشغل الوسائط</string>
@@ -529,13 +513,10 @@
     <string name="novel_reader_color_input_hint">استخدم #RRGGBB أو #AARRGGBB</string>
     <string name="novel_reader_save_custom_theme">حفظ المظهر المخصص</string>
     <string name="novel_reader_delete_custom_theme">حذف المظهر المخصص</string>
-    <string name="pref_category_novel_reader">قارئ الروايات</string>
     <string name="pref_novel_reader_summary">إعدادات قراءة الروايات</string>
     <string name="novel_reader_display">العرض</string>
     <string name="novel_reader_theme_settings">المظهر</string>
-    <string name="novel_reader_navigation">التنقل</string>
     <string name="novel_reader_accessibility">إمكانية الوصول</string>
-    <string name="novel_reader_advanced">متقدم</string>
     <string name="novel_reader_tab_general">عام</string>
     <string name="novel_reader_tab_reading">النمط</string>
     <string name="novel_reader_tab_behavior">السلوك</string>
@@ -1123,9 +1104,6 @@
     <string name="novel_export_failed">فشل تصدير EPUB</string>
     <string name="action_bookmark_episode">العلامة المرجعية للحلقة</string>
     <string name="action_remove_bookmark_episode">بدون علامة مرجعية للحلقة</string>
-    <string name="action_edit_anime_categories">تعديل فئات الأنمي</string>
-    <string name="action_edit_manga_categories">تعديل فئات المانغا</string>
-    <string name="action_edit_novel_categories">تعديل تصنيفات الروايات</string>
     <string name="action_view_episodes">عرض الحلقات</string>
     <string name="action_previous_episode">الحلقة السابقة</string>
     <string name="action_play">تشغيل</string>
@@ -1311,7 +1289,6 @@
     <string name="extension_settings">إعدادات الامتداد</string>
     <string name="theme_cottoncandy">حلوى القطن</string>
     <string name="theme_mocha">موكا</string>
-    <string name="pref_behavior_episode">سلوك الحلقة</string>
     <string name="pref_episode_swipe_end">مرر لليمين للإجراء الأيمن</string>
     <string name="pref_episode_swipe_start">مرر لليسار للإجراء الأيسر</string>
     <string name="pref_mark_duplicate_seen_episode_seen">تعيين الحلقة المكررة المشاهدة كمشاهدة</string>
@@ -1707,7 +1684,6 @@
     <string name="aurora_mean_score">متوسط النقاط</string>
     <string name="aurora_trackers_used">المتتبعات المستخدمة</string>
     <string name="aurora_settings">الإعدادات</string>
-    <string name="aurora_back">رجوع</string>
     <string name="aurora_source_last_used">آخر استخدام</string>
     <string name="aurora_source_pinned">مثبتة</string>
     <string name="aurora_source_all">جميع المصادر</string>
@@ -1716,7 +1692,6 @@
     <string name="aurora_incognito_mode">وضع التصفح المتخفي</string>
     <string name="aurora_downloads">التنزيلات</string>
     <string name="aurora_about">حول</string>
-    <string name="aurora_help">المساعدة</string>
     <string name="aurora_statistics">الإحصائيات</string>
     <string name="aurora_achievements">الإنجازات</string>
     <string name="debug_app_update_preview">معاينة تحديث التطبيق</string>
@@ -1724,7 +1699,6 @@
     <string name="debug_updated_changelog_preview">معاينة سجل التغييرات المحدث</string>
     <string name="debug_updated_changelog_preview_summary">فتح ورقة سجل التغييرات بعد التحديث ببيانات إصدار وهمية</string>
     <string name="aurora_library">المكتبة</string>
-    <string name="aurora_categories">التصنيفات</string>
     <string name="aurora_data_storage">البيانات والتخزين</string>
     <string name="aurora_player_settings">إعدادات المشغل</string>
     <string name="aurora_download_paused">متوقف مؤقتاً</string>
@@ -1758,7 +1732,6 @@
     <string name="aurora_no_description">لا يوجد وصف</string>
     <string name="aurora_show_more">عرض المزيد</string>
     <string name="aurora_collapse">طيّ</string>
-    <string name="pref_category_metadata">البيانات الوصفية للأنمي والمانجا</string>
     <string name="pref_anime_metadata_source">مصدر البيانات الوصفية</string>
     <string name="pref_anime_metadata_source_summary">مصدر ملصقات الأنمي والتقييمات والحالة</string>
     <string name="pref_category_shikimori">تكامل Shikimori</string>
@@ -1784,7 +1757,6 @@
     <string name="pref_e_ink_auto_optimization_summary">تطبيق إعدادات القارئ منخفضة الحركة الموصى بها مرة واحدة عند التمكين</string>
     <string name="pref_e_ink_auto_optimization_applied">تم تطبيق إعدادات القارئ الموصى بها</string>
     <string name="pref_e_ink_refresh">تحديث الحبر الإلكتروني</string>
-    <string name="pref_aurora_customization">تخصيص أورورا</string>
     <string name="pref_home_recent_card_mode">الكتل الأخيرة على الصفحة الرئيسية</string>
     <string name="pref_home_recent_card_mode_summary">نمط البطاقات الأخيرة على الشاشة الرئيسية: %s</string>
     <string name="pref_home_recent_card_mode_aurora">أورورا</string>

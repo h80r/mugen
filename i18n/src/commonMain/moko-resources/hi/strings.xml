@@ -62,11 +62,9 @@
     <string name="loading">लोड हो रहा है…</string>
     <string name="app_not_available">ऐप उपलब्ध नहीं</string>
     <string name="pref_category_general">सामान्य</string>
-    <string name="pref_category_reader">पाठमाला</string>
     <string name="pref_category_downloads">डाउनलोड</string>
     <string name="pref_category_tracking">पदचिह्न</string>
     <string name="pref_category_advanced">विकसित</string>
-    <string name="pref_category_about">संबंध में</string>
     <string name="pref_library_columns">ग्रिड आकार</string>
     <string name="portrait">चित्र</string>
     <string name="landscape">लैंडस्केप</string>
@@ -369,7 +367,6 @@
     <string name="tracking_info">ट्रैकिंग सेवाओं में अध्याय की प्रगति को अद्यतन करने के लिए एकतरफा सिंक। अपने ट्रैकिंग बटन से व्यक्तिगत प्रविष्टियों के लिए ट्रैकिंग सेट अप करें।</string>
     <string name="pref_refresh_library_covers">रिफ्रेश पुस्तकालय मंगा कवर</string>
     <string name="sort_by_upload_date">अपलोड तिथि द्वारा</string>
-    <string name="label_data">डेटा</string>
     <string name="backup_restore_missing_sources">अनुपलब्ध स्रोत:</string>
     <string name="invalid_backup_file_missing_manga">बैकअप में कोई पुस्तकालय आइटम नहीं हैं।</string>
     <string name="invalid_backup_file">अमान्य बैकअप फ़ाइल</string>
@@ -422,7 +419,6 @@
     <string name="share_page_info">%1$s: %2$s, पृष्ठ %3$d</string>
     <string name="downloaded_chapters">डाउनलोड किए गए अध्याय</string>
     <string name="manga_from_library">पुस्तकालय से</string>
-    <string name="action_search_settings">खोज सेंटिंग</string>
     <string name="pref_incognito_mode_summary">इतिहास पढ़ने से रोक देता है</string>
     <string name="pref_incognito_mode">इंकॉग्निटो मोड</string>
     <string name="pref_clear_history">इतिहास मिटा दें</string>
@@ -639,14 +635,11 @@
     <string name="pref_browse_summary">स्रोत, विस्तार, वैश्विक खोज</string>
     <string name="invalid_location">अवैध स्थान: %s</string>
     <string name="action_update_category">श्रेणी अपडेट करें</string>
-    <string name="pref_appearance_summary">थीम, दिनांक और समय प्रारूप</string>
     <string name="pref_downloads_summary">स्वचालित डाउनलोड, आगे डाउनलोड करें</string>
     <string name="pref_library_update_show_tab_badge">नए अपडेट आइकन पर अपठित संख्या दिखाएं</string>
     <string name="enhanced_services_not_installed">उपलब्ध है लेकिन स्रोत स्थापित नहीं है: %s</string>
     <string name="pref_hide_in_library_items">पुस्तकालय में पहले से ही रही आइटम को छिपाएँ</string>
-    <string name="pref_library_summary">श्रेणियाँ, वैश्विक अपडेट, अध्याय स्वाइप</string>
     <string name="pref_page_rotate">फिट होने के लिए चौड़े पृष्ठों को घुमाएं</string>
-    <string name="pref_backup_summary">मैनुअल और स्वचालित बैकअप</string>
     <string name="pref_security_summary">ऐप लॉक, सुरक्षित स्क्रीन</string>
     <string name="action_set_interval">अंतराल निर्धारित करें</string>
     <string name="action_filter_interval_custom">अनुकूलित लाने का अंतराल</string>
@@ -675,7 +668,6 @@
     <string name="action_bar_up_description">ऊपर जाएं</string>
     <string name="not_selected">गैर चयनित</string>
     <string name="action_menu_overflow_description">अधिक विकल्प</string>
-    <string name="label_data_storage">डेटा और स्टोरेज</string>
     <string name="unlock_app_title">खोलना%s</string>
     <string name="action_apply">लागू करें</string>
     <string name="action_move_to_bottom_all_for_series">सीरीज को नीचे ले जाएं</string>

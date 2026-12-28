@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="confirm_exit">Paspauskite atgal dar kartą, kad išeitumėte</string>
-    <string name="pref_library_summary">Kategorijos, visuotinis atnaujinimas</string>
     <string name="pref_library_update_show_tab_badge">Rodyti neperskaitytų skyrių skaičių prie \"Naujiniai\" ikonos</string>
     <string name="manga_categories">Kategorijos</string>
     <string name="action_sort_last_seen">Paskiausiai žiurėtas</string>

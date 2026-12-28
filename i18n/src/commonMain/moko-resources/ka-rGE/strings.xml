@@ -74,11 +74,9 @@
     <string name="app_not_available">აპლიკაცია არ არის ხელმისაწვდომი</string>
     <string name="pref_category_general">ზოგადი</string>
     <string name="pref_category_library">ბიბლიოთეკა</string>
-    <string name="pref_category_reader">წამკითხველი</string>
     <string name="pref_category_downloads">გადმოწერები</string>
     <string name="pref_category_tracking">თვალყურის დევნება</string>
     <string name="pref_category_advanced">დამატებით</string>
-    <string name="pref_category_about">ინფორმაცია</string>
     <string name="theme_system">სისტემური</string>
     <string name="theme_light">მსუბუქი</string>
     <string name="theme_dark">ჩართული</string>
@@ -200,7 +198,6 @@
     <string name="restoring_backup">რეზერვის აღდგენა</string>
     <string name="restoring_backup_error">რეზერვის აღდგენა ვერ მოხერხდა</string>
     <string name="restoring_backup_canceled">აღდგენა გაუქმებულია</string>
-    <string name="label_data">მონაცემები</string>
     <string name="pref_clear_chapter_cache">თავის ქეშის გასუფთავება</string>
     <string name="used_cache">გამოყენებულია: %1$s</string>
     <string name="cache_deleted">ქეში გასუფთავებულია. წაიშალა %1$d ფაილი</string>
@@ -411,7 +408,6 @@
     <string name="pref_dual_page_split">განიერი გვერდების გაყოფა</string>
     <string name="parental_controls_info">ეს არ აღმოფხვრავს პროგრამაში NSFW (18+) შიგთავსის არაოფიციალურ, ან შესაძლო არასწორად მონიშნული გაფართოებებოიდან გამოჩენას.</string>
     <string name="action_display_show_number_of_items">საგნების რაოდენობის ჩვენება</string>
-    <string name="action_search_settings">პარამეტრების ძიება</string>
     <string name="action_start_downloading_now">დაიწყე ჩამოტვირთვა</string>
     <string name="theme_greenapple">მწვანე ვაშლი</string>
     <string name="theme_monet">დინამიური</string>

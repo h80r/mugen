@@ -46,12 +46,12 @@ jobs:
           echo "VERSION_TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: Check code format
-        run: ./gradlew spotlessCheck
+        run: tools/ci/gradle-retry-downloads.sh "$RUNNER_TEMP/spotless.log" spotlessCheck
 
       - name: Build release APKs
         run: |
           set -euo pipefail
-          ./gradlew assembleRelease -Penable-updater --console=plain 2>&1 | tee build_release.log
+          tools/ci/gradle-retry-downloads.sh build_release.log assembleRelease -Penable-updater --console=plain
           python3 tools/ci/report-release-warnings.py build_release.log --enforce
 
       - name: Upload unsigned APK artifact

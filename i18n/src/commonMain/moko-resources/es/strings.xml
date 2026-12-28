@@ -26,7 +26,6 @@
     <string name="label_recent_manga">Historial</string>
     <string name="label_sources">Fuentes</string>
     <string name="label_backup">Copia de seguridad y restauración</string>
-    <string name="label_data_storage">Datos y almacenamiento</string>
     <string name="label_stats">Estadísticas</string>
     <string name="label_migration">Migrar</string>
     <string name="label_extensions">Extensiones</string>
@@ -69,7 +68,6 @@
     <string name="action_sort_random">Al azar</string>
     <string name="action_search">Buscar</string>
     <string name="action_search_hint">Buscar…</string>
-    <string name="action_search_settings">Ajustes de búsqueda</string>
     <string name="action_global_search">Búsqueda global</string>
     <string name="action_select_all">Seleccionar todo</string>
     <string name="action_select_inverse">Invertir selección</string>
@@ -269,7 +267,6 @@
     <string name="tip_add_repo_body">Para añadir fuentes y extensiones, utiliza la función de importación (consulta los ajustes).\n\nTadami no proporciona ni verifica los repositorios y las extensiones. Tadami no controla su contenido ni su disponibilidad. Es tu responsabilidad asegurarte de que puedes acceder legalmente a su contenido, y los añades bajo tu propia responsabilidad.</string>
     <string name="tip_more_title">Más opciones</string>
     <string name="tip_more_body">Aquí encontrarás los ajustes, las descargas y los controles del tutorial. Puedes repetir esta guía en cualquier momento desde los ajustes.</string>
-    <string name="pref_tutorial_category">Tutorial</string>
     <string name="pref_tutorial_mode">Mostrar consejos para principiantes</string>
     <string name="pref_tutorial_restart_tour">Reiniciar recorrido guiado</string>
     <string name="pref_tutorial_reset_tips">Restablecer todos los consejos</string>
@@ -278,12 +275,9 @@
     <string name="pref_category_general">General</string>
     <string name="pref_category_appearance">Apariencia</string>
     <string name="pref_category_library">Biblioteca</string>
-    <string name="pref_category_reader">Visor</string>
     <string name="pref_category_downloads">Descargas</string>
     <string name="pref_category_tracking">Seguimiento</string>
     <string name="pref_category_advanced">Avanzado</string>
-    <string name="pref_category_about">Acerca de</string>
-    <string name="pref_appearance_summary">Temas de colores y formatos de fecha</string>
     <string name="pref_haptic_feedback">Respuesta háptica</string>
     <string name="pref_haptic_feedback_summary">La opción parcial mantiene la respuesta selectiva actual. La opción completa activa la vibración al tocar elementos y botones.</string>
     <string name="pref_haptic_feedback_partial">Parcial</string>
@@ -296,7 +290,6 @@
     <string name="label_library_update_pacing_empty">No hay fuentes disponibles</string>
     <string name="label_library_update_pacing_empty_search">Ninguna fuente coincide con tu búsqueda</string>
     <string name="action_timeout_settings">Ajustes de tiempo de espera</string>
-    <string name="pref_library_summary">Categorías, actualizaciones generales y acciones al deslizar el dedo</string>
     <string name="pref_reader_summary">Modos de lectura, apariencia y navegación</string>
     <string name="pref_downloads_summary">Descargas automáticas y por adelantado</string>
     <string name="pref_tracking_summary">Sincroniza tu progreso de lectura; unidireccional o mejorada</string>
@@ -320,7 +313,6 @@
     <string name="pref_discord_rpc_warning">Discord no admite oficialmente Rich Presence en dispositivos móviles. Esta función se conecta a Discord con el token de tu cuenta, lo que infringe las condiciones del servicio de Discord y puede poner en riesgo tu cuenta. Úsala bajo tu propia responsabilidad.</string>
     <string name="pref_discord_rpc_warning_confirm">Entiendo los riesgos</string>
     <string name="pref_browse_summary">Fuentes, extensiones y búsqueda global</string>
-    <string name="pref_backup_summary">Copias de seguridad manuales y automáticas, almacenamiento</string>
     <string name="pref_security_summary">Pantalla segura y desbloqueo biométrico</string>
     <string name="pref_advanced_summary">Informes de fallos y ahorro de batería</string>
     <!-- General section -->
@@ -410,7 +402,6 @@
     <string name="none">Ninguna</string>
     <string name="include">Incluir: %s</string>
     <string name="exclude">Excluir: %s</string>
-    <string name="pref_behavior">Comportamiento</string>
     <!-- This should be to the left for RTL locales -->
     <string name="pref_chapter_swipe_end">Capítulo al deslizar a la derecha</string>
     <!-- This should be to the right for RTL locales -->
@@ -803,7 +794,6 @@
     <string name="backup_restore_safety_info">Antes de restaurar, se crea automáticamente una copia de seguridad de tus datos actuales.</string>
     <string name="backup_restore_empty_preview">Este archivo no contiene datos que se puedan restaurar.</string>
     <string name="restore_creating_safety_backup">Creando una copia de seguridad de los datos actuales</string>
-    <string name="label_data">Datos</string>
     <string name="pref_storage_usage">Almacenamiento utilizado</string>
     <string name="available_disk_space_info">Disponible: %1$s / Total: %2$s</string>
     <string name="pref_clear_chapter_cache">Limpiar la caché de capítulos</string>
@@ -847,7 +837,6 @@
     <string name="pref_dump_crash_logs">Compartir los registros de fallos</string>
     <string name="pref_dump_crash_logs_summary">Guarda los registros de errores en un archivo para compartirlos con los desarrolladores</string>
     <string name="label_background_activity">Actividad en segundo plano</string>
-    <string name="label_haptic_feedback">Respuesta háptica</string>
     <string name="pref_disable_battery_optimization">Desactivar la optimización de batería</string>
     <string name="pref_disable_battery_optimization_summary">Mejora la cadencia de las actualizaciones y las copias de respaldo que se hagan en segundo plano</string>
     <string name="battery_optimization_disabled">La optimización de la batería ya está desactivada</string>
@@ -1472,7 +1461,6 @@
     <string name="suggestions_empty_search_novel">No se han encontrado coincidencias de búsqueda en esta fuente</string>
     <string name="suggestions_fallback_exhausted_novel">No hay sugerencias disponibles para esta novela</string>
     <string name="action_show_more">Mostrar más</string>
-    <string name="pref_category_epub_import">Importación de libros locales</string>
     <string name="pref_epub_import_add_to_library">Añadir los libros importados a la biblioteca</string>
     <string name="pref_epub_import_add_to_library_summary">Las novelas EPUB y FB2 importadas aparecerán automáticamente en la biblioteca. Si esta opción está desactivada, podrás añadirlas manualmente al explorar la fuente local.</string>
     <!-- Library Grouping -->

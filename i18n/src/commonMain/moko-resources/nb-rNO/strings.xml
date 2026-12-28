@@ -62,10 +62,8 @@
     <string name="loading">Laster…</string>
     <string name="app_not_available">Program ikke tilgjengelig</string>
     <string name="pref_category_general">Generelt</string>
-    <string name="pref_category_reader">Leser</string>
     <string name="pref_category_downloads">Nedlastinger</string>
     <string name="pref_category_advanced">Avansert</string>
-    <string name="pref_category_about">Om</string>
     <string name="update_never">Av</string>
     <string name="update_6hour">Hver sjette time</string>
     <string name="update_12hour">Hver tolvte time</string>
@@ -364,7 +362,6 @@
     <string name="battery_optimization_setting_activity_not_found">Kunne ikke åpne enhetens innstillinger</string>
     <string name="battery_optimization_disabled">Batterioptimalisering er allerede deaktivert</string>
     <string name="pref_disable_battery_optimization">Deaktiver batterioptimalisering</string>
-    <string name="label_data">Data</string>
     <string name="requires_app_restart">Krever omstart for å tre i kraft</string>
     <string name="label_network">Nettverk</string>
     <string name="restoring_backup_canceled">Avbrutt gjenoppretting</string>
@@ -405,7 +402,6 @@
     <string name="information_webview_outdated">Oppdater WebView-programmet for bedre kompatibilitet</string>
     <string name="chapter_settings_updated">Oppdaterte standard kapittelinnstillinger</string>
     <string name="confirm_set_chapter_settings">Er du sikker på at du vil lagre disse innstillingene som standard?</string>
-    <string name="action_search_settings">Søkeinnstillinger</string>
     <string name="notification_chapters_multiple">Kapitler %1$s</string>
     <string name="download_insufficient_space">Ikke nok lagringsplass til å laste ned kapitler</string>
     <string name="also_set_chapter_settings_for_library">Anvend også for allle oppføringer i biblioteket</string>
@@ -579,7 +575,6 @@
     <string name="empty_screen">Vel, dette er pinlig</string>
     <string name="pref_tracking_summary">Enveis fremdriftssynkronisering, forbedret synkronisering</string>
     <string name="pref_browse_summary">Kilder, utvidelser, globalt søk</string>
-    <string name="pref_backup_summary">Manuelle &amp; automatiske sikkerhetskopier</string>
     <string name="theme_lavender">Lavendel</string>
     <string name="network_not_metered">Bare på nettverk uten datamåling</string>
     <string name="ext_info_language">Språk</string>
@@ -630,8 +625,6 @@
     <string name="appwidget_updates_description">Se de nylig oppdaterte biblotekoppføringene dine</string>
     <string name="appwidget_unavailable_locked">Moduler er ikke tilgjengelig når applås er aktivert</string>
     <string name="pref_user_agent_string">Standard streng for brukeragent</string>
-    <string name="pref_appearance_summary">Tema, dato- og klokkeslettformat</string>
-    <string name="pref_library_summary">Kategorier, global oppdatering, kapittelsveip</string>
     <string name="pref_downloads_summary">Automatisk nedlasting, last ned i forkant</string>
     <string name="pref_reader_summary">Lesemodus, skjerm, navigasjon</string>
     <string name="update_already_running">En oppdatering kjører allerede</string>
@@ -741,7 +734,6 @@
     <string name="pref_storage_usage">Lagringsbruk</string>
     <string name="action_bar_up_description">Naviger opp</string>
     <string name="action_sort_tracker_score">Sporer poengsum</string>
-    <string name="label_data_storage">Data og lagring</string>
     <string name="file_null_uri_error">Ingen fil valgt</string>
     <string name="exclude_scanlators">Ekskluder skanningsoversettere</string>
     <string name="onboarding_storage_action_select">Velg en mappe</string>

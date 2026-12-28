@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">Време емитовања</string>
     <string name="action_reorganize_by">Промени редослед</string>
     <string name="relative_time_now">Сада</string>
-    <string name="pref_library_summary">Категорије, глобално ажурирање, листање поглавља</string>
     <string name="pref_library_update_show_tab_badge">Прикажи број непрочитаних на икони \"Ново\"</string>
-    <string name="label_player_settings">Подешавања плејера</string>
-    <string name="action_search_player_settings">Подешавања плејера претраге</string>
-    <string name="pref_player_internal">Интерни плејер</string>
-    <string name="pref_player_internal_summary">Напредак, контроле, оријентација</string>
     <string name="pref_progress_mark_as_seen">У ком тренутку означити епизоду као виђену</string>
     <string name="pref_preserve_watching_position">Сачувај позицију гледања на виђеним епизодама</string>
     <string name="pref_category_player_orientation">Оријентација</string>
@@ -53,7 +48,6 @@
     <string name="pref_always_use_external_player">Увек користи екстерни плејер</string>
     <string name="pref_external_player_preference">Преференција екстерног плејера</string>
     <string name="pref_player_gestures">Гестови</string>
-    <string name="pref_player_gestures_summary">Претраживање, двоструки тап, контроле медија</string>
     <string name="pref_category_player_sliders">Клизачи</string>
     <string name="enable_volume_brightness_gestures">Омогући гестове за јачину звука и осветљеност</string>
     <string name="pref_controls_swap_vol_brightness">Размените клизач јачине звука и осветљености</string>
@@ -81,8 +75,6 @@
     <string name="pref_media_playpause">Пуштање/Паузирање</string>
     <string name="pref_media_next">Следећи</string>
     <string name="pref_media_info">Када је контрола медија означена као прилагођена, може се везати преко input.conf. Кодови кључева су 0x10004 за претходно, 0x10005 за пуштање/паузирање и 0x10006 за следеће.</string>
-    <string name="pref_player_decoder">Декодер</string>
-    <string name="pref_player_decoder_summary">Хардверско декодирање, формат пиксела, дебандинг</string>
     <string name="pref_try_hw">Покушајте хардверско декодирање</string>
     <string name="pref_gpu_next_title">Омогући gpu-next</string>
     <string name="pref_gpu_next_subtitle">Нови позадински систем за рендеровање видеа</string>
@@ -94,7 +86,6 @@
     <string name="pref_use_yuv420p_title">Употребите YUV420P формат пиксела</string>
     <string name="pref_use_yuv420p_subtitle">Може исправити црне екране на неким видео кодецима, такође може побољшати перформансе на рачун квалитета</string>
     <string name="pref_player_subtitle">Титлови</string>
-    <string name="pref_player_subtitle_summary">Пожељни језици, бела листа, црна листа</string>
     <string name="pref_player_subtitle_lang">Пожељни језици</string>
     <string name="pref_player_subtitle_lang_info">Језици титла које треба преферирати на видеу са вишеструким титловима. Двословни или трословни кодови језика раде. Више вредности може бити одвојено запетом.</string>
     <string name="pref_player_subtitle_whitelist">Бела листа</string>
@@ -102,7 +93,6 @@
     <string name="pref_player_subtitle_blacklist">Црна листа</string>
     <string name="pref_player_subtitle_blacklist_info">Црна листа за титлове. Ако је црна листа дефинисана, сви титлови који садрже реч са црне листе биће филтрирани. Више вредности може бити одвојено запетом.</string>
     <string name="pref_player_audio">Аудио</string>
-    <string name="pref_player_audio_summary">Пожељни језици, корекција тона, аудио канали</string>
     <string name="pref_player_audio_lang">Пожељни језици</string>
     <string name="pref_player_audio_lang_info">Аудио језик(и) који треба изабрати по подразумеваним вредностима на видеу са вишеструким аудио токовима. Двословни или трословни кодови језика раде. Више вредности може бити одвојено запетом.</string>
     <string name="pref_player_audio_pitch_correction">Омогући корекцију висине звука</string>
@@ -115,7 +105,6 @@
     <string name="pref_player_audio_channels_reverse_stereo">Обрнути стерео</string>
     <string name="pref_player_audio_boost_cap">Ограничење појачавања звука</string>
     <string name="pref_player_advanced">Напредно</string>
-    <string name="pref_player_advanced_summary">Скрипте, mpv.conf, input.conf</string>
     <string name="pref_mpv_conf">Уреди MPV конфигурациони фајл за додатна подешавања плејера</string>
     <string name="pref_reset_mpv_conf">Ресетуј MPV конфигурациони фајл</string>
     <string name="pref_mpv_input">Уреди MPV уносни фајл за конфигурацију мапирања тастатуре</string>
@@ -254,8 +243,6 @@
     <string name="action_download_unseen">Преузми невидљиве епизоде</string>
     <string name="action_bookmark_episode">Обележи епизоду</string>
     <string name="action_remove_bookmark_episode">Уклони обележавање епизоде</string>
-    <string name="action_edit_anime_categories">Уреди аниме категорије</string>
-    <string name="action_edit_manga_categories">Уреди манга категорије</string>
     <string name="action_view_episodes">Прикажи епизоде</string>
     <string name="action_previous_episode">Претходна епизода</string>
     <string name="action_play">Пуштај</string>

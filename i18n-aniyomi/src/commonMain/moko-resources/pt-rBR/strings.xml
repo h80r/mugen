@@ -5,17 +5,8 @@
     <string name="action_sort_airing_time">No ar</string>
     <string name="action_reorganize_by">Reordenar</string>
     <string name="relative_time_now">Novo</string>
-    <string name="pref_library_summary">Categorias, atualização global, ações do capítulo</string>
     <string name="pref_library_update_show_tab_badge">Mostrar a contagem de não vistos/lidos no ícone de Atualizações</string>
     <string name="label_video_reading">Vídeo</string>
-    <string name="label_sources_browse">Fontes</string>
-    <string name="advanced_tab_system">Sistema</string>
-    <string name="advanced_tab_data_cache">Dados e cache</string>
-    <string name="advanced_tab_debugging">Depuração</string>
-    <string name="label_player_settings">Configurações do Player</string>
-    <string name="action_search_player_settings">Procurar configurações do Player</string>
-    <string name="pref_player_internal">Player interno</string>
-    <string name="pref_player_internal_summary">Progresso, controles, orientação</string>
     <string name="pref_progress_mark_as_seen">Em que ponto marcar o episódio como visto</string>
     <string name="pref_preserve_watching_position">Lembrar a posição de reprodução nos episódios vistos</string>
     <string name="pref_category_player_orientation">Orientação</string>
@@ -58,12 +49,11 @@
     <string name="pref_always_use_external_player">Sempre usar player externo</string>
     <string name="pref_external_player_preference">Preferência do player externo</string>
     <string name="pref_player_gestures">Gestos</string>
-    <string name="pref_player_gestures_summary">Busca, toque duplo, controle de mídia</string>
     <string name="pref_category_player_sliders">Sliders</string>
     <string name="enable_volume_brightness_gestures">Ativar Gestos de Volume e Brilho</string>
     <string name="pref_controls_swap_vol_brightness">Trocar slider de volume e brilho</string>
     <string name="pref_category_player_seeking">Avançar e retroceder</string>
-    <string name="enable_horizontal_seek_gesture">Ativar Gesto de Busca Horizontal</string>
+    <string name="enable_horizontal_seek_gesture">Deslizar para avançar ou retroceder</string>
     <string name="pref_show_seekbar">Mostrar a barra de progresso ao avançar ou retroceder</string>
     <string name="pref_default_intro_length">Duração padrão do pulo de abertura</string>
     <string name="pref_intro_length">Tamanho do pulo de abertura</string>
@@ -77,7 +67,7 @@
     <string name="pref_right_double_tap">Toque duplo (direita)</string>
     <string name="pref_double_tap_info">Quando um gesto de toque é colocado para Customizado, ele pode ser vinculado pelo input.conf. Os códigos são 0x10001 para esquerda, 0x10002 para centro e 0x10003 para direita.</string>
     <string name="single_action_none">Nenhum</string>
-    <string name="single_action_seek">Buscar</string>
+    <string name="single_action_seek">Avançar ou retroceder</string>
     <string name="single_action_playpause">Play/Pause</string>
     <string name="single_action_switch">Mudar episódio</string>
     <string name="single_action_custom">Customizado</string>
@@ -86,8 +76,6 @@
     <string name="pref_media_playpause">Play/Pause</string>
     <string name="pref_media_next">Próximo</string>
     <string name="pref_media_info">Quando o controle de mídia é colocado para Customizado, ele pode ser vinculado pelo input.conf. Os códigos são 0x10004 para anterior, 0x10005 para play/pause e 0x10006 para próximo.</string>
-    <string name="pref_player_decoder">Decodificador</string>
-    <string name="pref_player_decoder_summary">Decodificação por Hardware, formato de pixel, debandar</string>
     <string name="pref_try_hw">Tentar decodificação por hardware</string>
     <string name="pref_gpu_next_title">Ativar gpu-next</string>
     <string name="pref_gpu_next_subtitle">Um novo backend para renderização de vídeo</string>
@@ -99,7 +87,6 @@
     <string name="pref_use_yuv420p_title">Use o formato de pixel YUV420P</string>
     <string name="pref_use_yuv420p_subtitle">Pode arrumar telas pretas em alguns codecs de vídeo, também pode melhor performance pelo custo de qualidade</string>
     <string name="pref_player_subtitle">Legendas</string>
-    <string name="pref_player_subtitle_summary">Preferências de linguagem, whitelist, blacklist</string>
     <string name="pref_player_subtitle_lang">Preferência de linguagens</string>
     <string name="pref_player_subtitle_lang_info">Linguagem(ns) de legenda que serão selecionadas por padrão num vídeo com múltiplas legendas, códigos de linguagem de duas ou três letras funcionam. Múltiplos valores podem ser delimitados por vírgulas.</string>
     <string name="pref_player_subtitle_whitelist">Preferir legendas com estas palavras</string>
@@ -107,7 +94,6 @@
     <string name="pref_player_subtitle_blacklist">Ignorar legendas com estas palavras</string>
     <string name="pref_player_subtitle_blacklist_info">Blacklist para legendas. Se uma blacklist for definida, todas as legendas que contem uma palavra da lista serão filtradas. Múltiplos valores podem ser delimitados por vírgulas.</string>
     <string name="pref_player_audio">Áudio</string>
-    <string name="pref_player_audio_summary">Preferências de linguagem, correção de tom, canais de áudio</string>
     <string name="pref_player_audio_lang">Preferência de linguagens</string>
     <string name="pref_player_audio_lang_info">Linguagem(ns) de áudio que serão selecionadas por padrão num vídeo com múltiplas faixas de áudio, códigos de linguagem de duas ou três letras funcionam. Múltiplos valores podem ser delimitados por vírgulas.</string>
     <string name="pref_player_audio_pitch_correction">Habilitar correção de tom do áudio</string>
@@ -136,7 +122,6 @@
     <string name="pref_player_custom_button_startup">No inicio</string>
     <string name="pref_player_custom_button_id">(ID: %d)</string>
     <string name="pref_player_advanced">Avançado</string>
-    <string name="pref_player_advanced_summary">Arquivos do usuário, mpv.conf, input.conf</string>
     <string name="pref_mpv_conf">Editar o arquivo de configuração do MPV para obter mais configurações do reprodutor</string>
     <string name="pref_reset_mpv_conf">Redefinir arquivo de configuração do MPV</string>
     <string name="pref_mpv_input">Edite o arquivo de entrada MPV para configuração de mapeamento de teclado</string>
@@ -285,11 +270,9 @@
     <string name="action_download_unseen">Baixar episódios não assistidos</string>
     <string name="action_bookmark_episode">Marcar episódio</string>
     <string name="action_remove_bookmark_episode">Desmarcar episódio</string>
-    <string name="action_edit_anime_categories">Editar categorias de animes</string>
-    <string name="action_edit_manga_categories">Editar categorias de mangás</string>
     <string name="action_view_episodes">Ver episódios</string>
     <string name="action_previous_episode">Episódio anterior</string>
-    <string name="action_play">Play</string>
+    <string name="action_play">Reproduzir</string>
     <string name="action_next_episode">Próximo episódio</string>
     <string name="action_screen_fit">Modo de ajuste de tela</string>
     <string name="action_show_anime">Mostrar anime</string>
@@ -428,9 +411,9 @@
     <string name="download_speed_limit_hint">Defina como 0 para desativar o limite de velocidade.</string>
     <string name="download_ahead_info">Só funciona se o capítulo/episódio atual + o próximo já estiverem baixados.</string>
     <string name="non_library_settings">Todas as entradas lidas/assistidas</string>
-    <string name="action_sort_last_manga_update">Última atualização do mangá</string>
-    <string name="action_show_manga">Mostrar mangá</string>
-    <string name="action_display_show_continue_reading_button">Botão Continuar assistindo/lendo</string>
+    <string name="action_sort_last_manga_update">Ultima checagem de atualização</string>
+    <string name="action_show_manga">Mostrar o item</string>
+    <string name="action_display_show_continue_reading_button">Botão de continuar a leitura</string>
     <string name="pref_update_only_completely_read">Pular itens com episódios/capítulos não lidos</string>
     <string name="pref_category_delete_chapters">Excluir capítulos/episódios</string>
     <string name="pref_remove_after_marked_as_read">Ao marcar manualmente como lido/visto</string>
@@ -441,15 +424,14 @@
     <string name="pref_clear_chapter_cache">Limpar o cache de capítulos e episódios</string>
     <string name="pref_auto_clear_chapter_cache">Limpar o cache de episódios/capítulos ao abrir o aplicativo</string>
     <string name="clear_database_confirmation">Tem certeza? Os capítulos lidos, episódios assistidos e o progresso em itens que não estão na sua biblioteca serão perdidos</string>
-    <string name="pref_incognito_mode_summary">Pausa o histórico</string>
-    <string name="manga_from_library">Mangás da biblioteca</string>
-    <string name="also_set_chapter_settings_for_library">Aplicar também a todos os mangás da minha biblioteca</string>
+    <string name="pref_incognito_mode_summary">Pausa o histórico de leitura</string>
+    <string name="manga_from_library">Da biblioteca</string>
+    <string name="also_set_chapter_settings_for_library">Também aplicar a todos os itens na minha biblioteca</string>
     <string name="dialog_with_checkbox_reset">Redefinir todos os capítulos deste item</string>
     <string name="action_stop">Parar</string>
     <string name="action_continue">Continuar</string>
-    <string name="manga">Mangá</string>
-    <string name="download_insufficient_space">O download não pôde ser feito devido à pouco espaço de armazenamento</string>
-    <string name="label_player">Reprodutor</string>
+    <string name="manga">Itens da biblioteca</string>
+    <string name="download_insufficient_space">Não foi possível fazer o download dos capítulos devido ao pouco espaço de armazenamento</string>
     <string name="pref_category_intro_skip">Pular introdução</string>
     <string name="editor_unsaved_progress">Você tem alterações não salvas. Você quer mesmo voltar?</string>
     <string name="editor_save_success">Arquivo salvo</string>
@@ -461,8 +443,7 @@
     <string name="editor_edit_file">Editar nome do arquivo</string>
     <string name="editor_filename">Nome do arquivo</string>
     <string name="action_display_unseen_badge">Episódios não vistos</string>
-    <string name="pref_behavior">Comportamento do capítulo</string>
-    <string name="download_queue_size_warning">Aviso: downloads em grande volume podem tornar as fontes mais lentas e/ou bloquear o Aniyomi. Toque para saber mais.</string>
+    <string name="download_queue_size_warning">Aviso: grandes downloads em massa podem levar as fontes a ficarem lentas e/ou começarem a bloquear o mugen. Toque para saber mais.</string>
     <string name="pref_invalidate_download_cache_summary">Forçar o aplicativo a verificar novamente os capítulos e episódios baixados</string>
     <string name="pref_player_settings_summary">Reprodução, gestos, legendas, aparência do player</string>
     <string name="pref_hosters_show_failure">Mostrar servidores com falha</string>
@@ -511,7 +492,6 @@
     <string name="no_seasons_error">Nenhuma temporada encontrada</string>
     <string name="season_settings_updated">Configurações padrão da temporada atualizadas</string>
     <string name="season_settings">Configurações da temporada</string>
-    <string name="pref_behavior_episode">Comportamento do episódio</string>
     <string name="pref_mark_duplicate_seen_episode_seen">Marcar cópias do mesmo episódio como vistas</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">Depois de assistir a um episódio</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">Após buscar o novo episódio</string>
@@ -535,7 +515,6 @@
     <string name="show_episode_summaries">Resumos dos episódios</string>
     <string name="pref_hosters">Servidores de vídeo</string>
     <string name="novel_reader_accessibility">Acessibilidade</string>
-    <string name="novel_reader_advanced">Avançado</string>
     <string name="novel_reader_ai_translator_action_stop">Parar</string>
     <string name="novel_reader_ai_translator_api_connection_ok">Conexão OK</string>
     <string name="novel_reader_ai_translator_api_empty_response">Resposta vazia</string>
@@ -952,7 +931,6 @@
     <string name="novel_reader_mode_scroll">Rolagem</string>
     <string name="novel_reader_native_texture_strength">Intensidade da textura (Nativo-Rico)</string>
     <string name="novel_reader_native_texture_strength_summary">Aplica-se apenas ao Nativo-Rico. 50% = aparência atual</string>
-    <string name="novel_reader_navigation">Navegação</string>
     <string name="novel_reader_nvidia_api_key">Chave de API da NVIDIA</string>
     <string name="novel_reader_nvidia_base_url">URL base da NVIDIA</string>
     <string name="novel_reader_nvidia_model">Modelo NVIDIA</string>
@@ -1242,9 +1220,7 @@
     <string name="aurora_add_anime_to_library">Adicione alguns animes à sua biblioteca para vê-los aqui</string>
     <string name="aurora_add_extension">Adicionar extensão</string>
     <string name="aurora_anime_statistics">Estatísticas de anime</string>
-    <string name="aurora_back">Voltar</string>
     <string name="aurora_browse_sources">Conectar repositório</string>
-    <string name="aurora_categories">Categorias</string>
     <string name="aurora_quotes">Citações</string>
     <string name="aurora_change_greeting_style">Personalizar saudação</string>
     <string name="aurora_change_nickname">Alterar apelido</string>
@@ -1484,7 +1460,6 @@
     <string name="aurora_greeting_whats_next">O que vem a seguir?</string>
     <string name="aurora_greeting_yare">Yare yare~</string>
     <string name="aurora_greeting_youre_back">Você voltou!</string>
-    <string name="aurora_help">Ajuda</string>
     <string name="help_github_issues_title">GitHub Issues</string>
     <string name="tab_explore">Explorar</string>
     <string name="aurora_in_global_update">Em atualização global</string>
@@ -1895,7 +1870,6 @@
     <string name="achievement_week_warrior_title">Guerreiro da semana</string>
     <string name="achievement_yearly_devoted_desc">365 dias. Uma conquista lendária.</string>
     <string name="achievement_yearly_devoted_title">Devoto anual</string>
-    <string name="pref_aurora_customization">Personalização do Aurora</string>
     <string name="pref_aurora_dark_rim_light">Borda de luz lateral no tema escuro</string>
     <string name="pref_aurora_dark_rim_light_summary">Mostrar a borda brilhante na parte superior dos cartões Aurora no tema escuro</string>
     <string name="pref_aurora_entry_translation">Traduzir cartões de título do Aurora</string>
@@ -1917,8 +1891,6 @@
     <string name="pref_player_dubbing_dialog_player_auto">Automático</string>
     <string name="pref_player_dubbing_dialog_quality_best">Melhor disponível</string>
     <string name="pref_player_layout">Layout</string>
-    <string name="pref_player_layout_editor">Editar layout do player</string>
-    <string name="pref_player_layout_editor_summary">Configure o posicionamento dos controles no retrato e na paisagem</string>
     <string name="pref_player_layout_landscape">Paisagem</string>
     <string name="pref_player_layout_landscape_summary">Configure o layout do player no modo paisagem</string>
     <string name="pref_player_layout_portrait">Retrato</string>
@@ -1935,7 +1907,6 @@
     <string name="pref_player_layout_slot_rotate_screen">Girar tela</string>
     <string name="pref_player_layout_slot_skip_intro">Pular abertura</string>
     <string name="pref_player_layout_slots">Posições dos controles</string>
-    <string name="pref_player_layout_summary">Organize os controles do player por orientação</string>
     <string name="pref_player_subtitle_exact_match">Preferir correspondência exata de legenda</string>
     <string name="pref_player_subtitle_exact_match_summary">Escolher a legenda cujo rótulo de idioma corresponde exatamente ao idioma preferido antes de correspondências mais amplas</string>
     <string name="pref_player_subtitle_translation">Tradução de legendas</string>
@@ -2126,7 +2097,6 @@
     <string name="action_display_full_number_of_items_summary">Mostrar a contagem exata em vez de 99+, por exemplo 123.</string>
     <string name="action_display_grouped_number_of_items">Agrupar dígitos no número</string>
     <string name="action_display_grouped_number_of_items_summary">Adicionar separador de milhar, por exemplo 1234 → 1 234.</string>
-    <string name="action_edit_novel_categories">Editar categorias de novel</string>
     <string name="action_enable_auto_jump_next_chapter">Ativar salto automático para o próximo capítulo</string>
     <string name="action_enable_auto_jump_next_episode">Ativar salto automático para o próximo episódio</string>
     <string name="action_fillermark_episode">Marcar episódio como recheio</string>
@@ -2374,14 +2344,9 @@
     <string name="pref_bottom_nav_classic">Clássica</string>
     <string name="pref_category_app_interface">Interface do app</string>
     <string name="pref_category_debug">Depuração</string>
-    <string name="pref_category_home_screen">Explorar</string>
     <string name="pref_category_long_press">Toque longo</string>
-    <string name="pref_category_metadata">Metadados de anime e mangá</string>
     <string name="pref_category_motion">Movimento</string>
-    <string name="pref_category_navigation">Navegação</string>
-    <string name="pref_category_novel_reader">Leitor de novel</string>
     <string name="novel_reader_tab_text">Texto</string>
-    <string name="novel_reader_tab_translation">Tradução</string>
     <string name="novel_reader_tab_navigation">Navegação</string>
     <string name="novel_reader_tab_accessibility_tts">Acessibilidade e narração</string>
     <string name="novel_reader_tab_advanced">Avançado</string>
@@ -2643,7 +2608,7 @@
     <string name="treasury_vault_progress_description">Progresso da Tesouraria: %1$d%%</string>
     <string name="treasury_vault_reward_paths">Caminhos de recompensa</string>
     <string name="treasury_visual_effects">Efeitos visuais</string>
-    <string name="unlockable_aura_void_broadcast_red">Fusão do Núcleo</string>
+    <string name="unlockable_aura_void_broadcast_red">Aura de Fusão do Núcleo</string>
     <string name="unlockable_aura_void_broadcast_red_desc">Linhas de varredura carmesim vibrando de um sinal moribundo</string>
     <string name="unlockable_special_background_void_weeping_red">Vazio Chorando</string>
     <string name="update_use_general">Usar configuração geral</string>
@@ -2826,8 +2791,6 @@
     <string name="for_you_failed_title">Falha ao atualizar</string>
     <string name="for_you_retry">Tentar de novo</string>
     <string name="for_you_direct_open_badge">Abre direto na fonte</string>
-    <string name="pref_discovery_title">Sugestões do Para você</string>
-    <string name="pref_discovery_summary">Feed personalizado em Explorar</string>
     <string name="pref_discovery_group_general">Geral</string>
     <string name="pref_discovery_enabled">Sugestões do “Para você”</string>
     <string name="pref_discovery_enabled_summary">Chave geral: prévia em Explorar, tela do feed completo, atualização em segundo plano</string>
@@ -3166,7 +3129,7 @@
     <string name="aurora_stats_no_score">Sem nota</string>
     <string name="debug_info_app">Informações do app</string>
     <string name="debug_info_version">Versão</string>
-    <string name="debug_info_build_time">Data do build</string>
+    <string name="debug_info_build_time">Hora da compilação</string>
     <string name="debug_info_webview_version">Versão do WebView</string>
     <string name="debug_info_profile_status">Status da compilação do perfil</string>
     <string name="debug_info_model">Modelo</string>
@@ -3266,11 +3229,11 @@
     <string name="unlockable_home_badge_crystal_memory_paw">Patinha da Memória</string>
     <string name="unlockable_profile_crystal_moon_silk">Seda Lunar</string>
     <string name="crystal_relic_description">Um cristal vivo que sempre leva de volta à lembrança.</string>
-    <string name="crystal_frame_description">Três formatos suaves para o seu retrato. Orelhinhas que guardam um pouco de calor.</string>
-    <string name="crystal_paws_description">Passos leves na sua biblioteca. Um “estou aqui” baixinho entre as páginas. 🐾</string>
-    <string name="crystal_title_description">Guarde a sua luz perto do coração.</string>
-    <string name="crystal_badge_description">Uma patinha ao lado do seu nome, para que um ronronar quentinho sempre encontre você.</string>
-    <string name="crystal_silk_description">Seda, luar e tons delicados. Um pouco de suavidade para as suas lembranças.</string>
+    <string name="crystal_frame_description">Três formatos para a moldura do seu avatar. As cores seguem a paleta Crystal.</string>
+    <string name="crystal_paws_description">Algumas patinhas suaves aparecem uma de cada vez e somem devagar. Pausas longas deixam o fundo tranquilo. Funciona com o fundo que você escolheu.</string>
+    <string name="crystal_title_description">Um título opalescente com uma onda suave de luz.</string>
+    <string name="crystal_badge_description">Um camafeu de patinha num pequeno medalhão estrelado.</string>
+    <string name="crystal_silk_description">Um fundo de perfil suave e uma paleta de cores compartilhada para as lembranças Crystal.</string>
     <string name="crystal_palette_title">Paleta Crystal</string>
     <string name="crystal_palette_summary">Cores das lembranças e atmosfera do perfil. O tema do app não muda.</string>
     <string name="crystal_palette_scope">Muda o fundo do perfil, a moldura, o título, o emblema e as patinhas. Não muda o tema do app, as capas nem a cena de despedida.</string>

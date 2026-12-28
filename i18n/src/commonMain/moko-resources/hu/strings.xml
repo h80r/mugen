@@ -22,11 +22,9 @@
     <string name="action_undo">Visszavonás</string>
     <string name="loading">Betöltés…</string>
     <string name="pref_category_general">Általános</string>
-    <string name="pref_category_reader">Olvasó</string>
     <string name="pref_category_downloads">Letöltések</string>
     <string name="pref_category_tracking">Nyilvántartás</string>
     <string name="pref_category_advanced">Speciális</string>
-    <string name="pref_category_about">Névjegy</string>
     <string name="pref_library_columns">Rács mérete</string>
     <string name="portrait">Álló</string>
     <string name="landscape">Fekvő</string>
@@ -179,7 +177,6 @@
     <string name="pref_category_theme">Téma</string>
     <string name="action_move_to_bottom">Ugrás legalulra</string>
     <string name="action_move_to_top">Ugrás legfelülre</string>
-    <string name="action_search_settings">Keresési beállítások</string>
     <string name="action_sort_date_added">Hozzáadás dátuma</string>
     <string name="untrusted_extension">Nem megbízható bővítmény</string>
     <string name="ext_obsolete">Elavult</string>
@@ -203,7 +200,6 @@
     <string name="remove_from_library">Eltávolítás a könyvtárból</string>
     <string name="in_library">Könyvtárban</string>
     <string name="pref_category_reading">Olvasás</string>
-    <string name="label_data">Adat</string>
     <string name="backup_created">Biztonsági mentés létrehozva</string>
     <string name="information_empty_category">Nincsenek kategóriái. Érintse meg a plusz gombot, hogy létrehozzon egyet a könyvtára rendezéséhez.</string>
     <string name="pinned_sources">Kitűzött</string>
@@ -611,7 +607,6 @@
     <string name="action_remove_everything">Minden Eltávolitása</string>
     <string name="appwidget_updates_description">Lásd nemrég frissített mangádat</string>
     <string name="appwidget_unavailable_locked">Widget nem elérhető amikor az alkalmazás zárolva van</string>
-    <string name="pref_appearance_summary">Téma, dátum és idő formátuma</string>
     <string name="action_search_hint">Keresés…</string>
     <string name="pref_invalidate_download_cache_summary">Kényszerítse az alkalmazást a letöltött fejezetek újbóli ellenőrzésére</string>
     <string name="auto_download_while_reading">Automatikus letöltés olvasás közben</string>
@@ -629,7 +624,6 @@
     <string name="label_tracker_section">Nyilvántartók</string>
     <string name="pref_library_update_show_tab_badge">Az olvasatlanok számának megjelenítése a Frissítések ikonon</string>
     <string name="action_display_show_continue_reading_button">Olvasás folytatása gomb</string>
-    <string name="pref_library_summary">Kategóriák, globális frissítés, fejezet csúsztatás</string>
     <string name="pref_security_summary">Alkalmazás zárolás, képernyő zár</string>
     <string name="pref_advanced_summary">Összeomlás naplók kiírása, akkumulátor optimalizálások</string>
     <string name="invalid_location">Hibás hely: %s</string>
@@ -640,7 +634,6 @@
     <string name="action_not_now">Ne most</string>
     <string name="pref_downloads_summary">Automatikus letöltés, letöltés előre</string>
     <string name="pref_tracking_summary">Egyirányú haladás szinkronizálás, fejlesztett szinkronizálás</string>
-    <string name="pref_backup_summary">Manuális és automatikus biztonsági mentés</string>
     <string name="multi_lang">Több</string>
     <string name="pref_browse_summary">Források, bővítmények, globális keresés</string>
     <string name="action_copy_to_clipboard">Másolás a vágólapra</string>
@@ -716,7 +709,6 @@
     <string name="notification_updating_progress">Könyvtár frissítése ... (%s)</string>
     <string name="label_titles_section">Elemek</string>
     <string name="action_bar_up_description">Felnavigálás</string>
-    <string name="label_data_storage">Adatok és tárolás</string>
     <string name="skipped_reason_not_in_release_period">Átlépve, mert ma nem várható kiadás</string>
     <string name="file_null_uri_error">Nincs fájl kiválasztva</string>
     <string name="error_user_agent_string_invalid">Érvénytelen felhasználói ágens (user agent) szöveg</string>

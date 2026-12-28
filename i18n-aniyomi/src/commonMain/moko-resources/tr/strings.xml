@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">Yayınlama tarihi</string>
     <string name="action_reorganize_by">Yeniden sırala</string>
     <string name="relative_time_now">Şimdi</string>
-    <string name="pref_library_summary">Kategoriler, genel güncelleme, bölüm kaydırma</string>
     <string name="pref_library_update_show_tab_badge">Güncellemeler simgesinde izlenmemiş/okunmamış sayısını göster</string>
-    <string name="label_player_settings">Oynatıcı ayarları</string>
-    <string name="action_search_player_settings">Oynatıcı ayarlarında ara</string>
-    <string name="pref_player_internal">Dahili oynatıcı</string>
-    <string name="pref_player_internal_summary">İlerleme, kontroller, yönlendirme</string>
     <string name="pref_progress_mark_as_seen">Bölüm hangi noktada izlendi olarak işaretlenmeli</string>
     <string name="pref_preserve_watching_position">İzlenen bölümlerde izleme konumunu koru</string>
     <string name="pref_category_player_orientation">Yön</string>
@@ -56,7 +51,6 @@
     <string name="pref_always_use_external_player">Her zaman harici oynatıcıyı kullan</string>
     <string name="pref_external_player_preference">Harici oynatıcı tercihi</string>
     <string name="pref_player_gestures">Hareketler</string>
-    <string name="pref_player_gestures_summary">Kaydırma, çift dokunma, medya kontrolleri</string>
     <string name="pref_category_player_sliders">Kaydırıcılar</string>
     <string name="enable_volume_brightness_gestures">Ses ve Parlaklık Hareketlerini Etkinleştir</string>
     <string name="pref_controls_swap_vol_brightness">Ses ve parlaklık kaydırıcılarının yerini değiştir</string>
@@ -84,8 +78,6 @@
     <string name="pref_media_playpause">Oynat/Duraklat</string>
     <string name="pref_media_next">Sonraki</string>
     <string name="pref_media_info">Bir medya kontrolü Özel olarak ayarlandığında input.conf içerisinden atanabilir. Tuş kodları önceki için 0x10004, oynat/duraklat için 0x10005, sonraki için 0x10006 değerleridir.</string>
-    <string name="pref_player_decoder">Kod çözücü</string>
-    <string name="pref_player_decoder_summary">Donanım kod çözme, piksel biçim, bantlaşma azaltma</string>
     <string name="pref_try_hw">Donanım kod çözmeyi dene</string>
     <string name="pref_gpu_next_title">gpu-next\'i etkinleştir</string>
     <string name="pref_gpu_next_subtitle">Yeni bir video işleme arka ucu</string>
@@ -97,7 +89,6 @@
     <string name="pref_use_yuv420p_title">YUV420P piksel biçimi kullan</string>
     <string name="pref_use_yuv420p_subtitle">Bazı video kodeklerinde siyah ekran sorunlarını düzeltebilir ve ayrıca kaliteden kısarak performansı geliştirebilir</string>
     <string name="pref_player_subtitle">Alt yazılar</string>
-    <string name="pref_player_subtitle_summary">Tercih edilen diller, beyaz liste, kara liste</string>
     <string name="pref_player_subtitle_lang">Tercih edilen diller</string>
     <string name="pref_player_subtitle_lang_info">Birden fazla alt yazı içeren videolarda varsayılan olarak seçilecek alt yazı dilleri, iki -ya da üç- harfli dil kodları kullanılabilir. Birden fazla değer virgülle ayrılabilir.</string>
     <string name="pref_player_subtitle_whitelist">Beyaz liste</string>
@@ -105,7 +96,6 @@
     <string name="pref_player_subtitle_blacklist">Kara liste</string>
     <string name="pref_player_subtitle_blacklist_info">Alt yazılar için kara liste. Eğer bir kara liste ayarlanmışsa kara listeden bir kelime içeren tüm alt yazılar filtrelenecektir. Birden fazla değer virgülle ayrılabilir.</string>
     <string name="pref_player_audio">Ses</string>
-    <string name="pref_player_audio_summary">Tercih edilen diller, yükseklik düzeltme, ses kanalları</string>
     <string name="pref_player_audio_lang">Tercih edilen diller</string>
     <string name="pref_player_audio_lang_info">Birden fazla ses parçası içeren videolarda varsayılan olarak seçilecek ses dilleri. İki -ya da üç- harfli dil kodları kullanılabilir. Birden fazla değer virgülle ayrılabilir.</string>
     <string name="pref_player_audio_pitch_correction">Ses yüksekliği düzeltmeyi kullan</string>
@@ -134,7 +124,6 @@
     <string name="pref_player_custom_button_startup">Başlangıçta</string>
     <string name="pref_player_custom_button_id">(ID: %d)</string>
     <string name="pref_player_advanced">Gelişmiş</string>
-    <string name="pref_player_advanced_summary">Kullanıcı dosyaları, mpv.conf, input.conf</string>
     <string name="pref_mpv_conf">Daha fazla oynatıcı ayarı için MPV yapılandırma dosyasını düzenleyin</string>
     <string name="pref_reset_mpv_conf">MPV yapılandırma dosyasını sıfırla</string>
     <string name="pref_mpv_input">Tuş atamaları için MPV giriş dosyasını düzenle</string>
@@ -280,8 +269,6 @@
     <string name="action_download_unseen">İzlenmemiş bölümleri indir</string>
     <string name="action_bookmark_episode">Bölüme yer imi ekle</string>
     <string name="action_remove_bookmark_episode">Bölümün yer imini kaldır</string>
-    <string name="action_edit_anime_categories">Anime kategorilerini düzenle</string>
-    <string name="action_edit_manga_categories">Manga kategorilerini düzenle</string>
     <string name="action_view_episodes">Bölümleri görüntüle</string>
     <string name="action_previous_episode">Önceki bölüm</string>
     <string name="action_play">Oynat</string>
@@ -421,7 +408,6 @@
     <string name="download_speed_limit_hint">Hız sınırını devre dışı bırakmak için 0 olarak ayarlayın.</string>
     <string name="action_display_unseen_badge">Görülmemiş bölümler</string>
     <string name="manga">Manga</string>
-    <string name="pref_behavior">Manga bölüm davranışı</string>
     <string name="action_add_repo_message">%s\'ye ek depolar ekleyin. Bu, \"index.min.json\" ile biten bir URL olmalıdır.</string>
     <string name="download_ahead_info">Yalnızca manganın/animenin şu anki bölümü ve sonraki bölümü indirilmişse çalışır.</string>
     <string name="non_library_settings">Tüm okunmuş/izlenmiş girdiler</string>
@@ -480,14 +466,12 @@
     <string name="player_sheets_qualities_title">Kalite</string>
     <string name="player_sheets_chapters_title">Bölümler</string>
     <string name="type">Tür</string>
-    <string name="pref_behavior_episode">Anime bölüm davranışı</string>
     <string name="pref_mark_duplicate_seen_episode_seen">Yinelenen izlenmiş bölümü izlendi olarak işaretle</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">Bir bölüm izledikten sonra</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">Yeni bir bölüm geldiğinde</string>
     <string name="pref_player_subtitle_invalid_lang">Geçersiz kod: \"%s\"</string>
     <string name="pref_mpv_user_files">Kullanıcı MPV dosyalarını kullan</string>
     <string name="pref_mpv_user_files_summary">mpv-config dosya konumundaki dosyaları kullan</string>
-    <string name="label_player">Oynatıcı</string>
     <string name="pref_player_settings_summary">Dahili oynatıcı, hareketler, çözümleyiciler, alt yazılar</string>
     <string name="action_stop">Dur</string>
     <string name="action_continue">Devam Et</string>

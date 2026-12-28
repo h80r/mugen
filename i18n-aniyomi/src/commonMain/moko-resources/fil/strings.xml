@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">Oras ng pagpapalabas</string>
     <string name="action_reorganize_by">Muling ayusin</string>
     <string name="relative_time_now">Ngayon</string>
-    <string name="pref_library_summary">Mga kategorya, panlahatang update, pag-swipe ng kabanata</string>
     <string name="pref_library_update_show_tab_badge">Ipakita ang bilang ng di pa nakita/nabasa sa Bago</string>
-    <string name="label_player_settings">Mga setting sa player</string>
-    <string name="action_search_player_settings">Maghanap sa mga setting ng player</string>
-    <string name="pref_player_internal">Internal na player</string>
-    <string name="pref_player_internal_summary">Progress, mga kontrol, oryentasyon</string>
     <string name="pref_progress_mark_as_seen">Sa anong punto upang markahan ang episode bilang nakita</string>
     <string name="pref_preserve_watching_position">Panatilihin ang posisyon ng panonood sa mga nakitang episode</string>
     <string name="pref_category_player_orientation">Oryentasyon</string>
@@ -53,7 +48,6 @@
     <string name="pref_always_use_external_player">Palaging gumamit ng panlabas na player</string>
     <string name="pref_external_player_preference">Kagustuhan sa panlabas na player</string>
     <string name="pref_player_gestures">Mga gesture</string>
-    <string name="pref_player_gestures_summary">Pagse-seek, doubleng pag-tap, mga kontrol sa media</string>
     <string name="pref_category_player_sliders">Mga slider</string>
     <string name="enable_volume_brightness_gestures">Paganahin ang mga gesture ng Volume at Linawag</string>
     <string name="pref_controls_swap_vol_brightness">Ipagpalit ang volume at brightness slider</string>
@@ -81,8 +75,6 @@
     <string name="pref_media_playpause">Mag-play/Mag-pause</string>
     <string name="pref_media_next">Susunod</string>
     <string name="pref_media_info">Kapag ang isang tap gesture ay nakatakda sa Custom, maaari itong itakda sa pamamagitan ng input.conf. Ang mga pangunahing code ay 0x10004 para sa nakaraan, 0x10005 para sa pag-play/pag-pause, at 0x10006 para sa susunod.</string>
-    <string name="pref_player_decoder">Decoder</string>
-    <string name="pref_player_decoder_summary">Hardware decoding, pixel format, debanding</string>
     <string name="pref_try_hw">Subukan ang hardware decoding</string>
     <string name="pref_gpu_next_title">Paganahin ang gpu-next</string>
     <string name="pref_gpu_next_subtitle">Isang bagong video rendering backend</string>
@@ -94,7 +86,6 @@
     <string name="pref_use_yuv420p_title">Gamitin ang YUV420P na pixel format</string>
     <string name="pref_use_yuv420p_subtitle">Maaaring ayusin ang mga itim na screen sa ilang video codec, maaari ring mapabuti ang performance sa halaga ng kalidad</string>
     <string name="pref_player_subtitle">Mga subtitle</string>
-    <string name="pref_player_subtitle_summary">Mga napiling wika, whitelist, blacklist</string>
     <string name="pref_player_subtitle_lang">Mga napiling wika</string>
     <string name="pref_player_subtitle_lang_info">Ang (mga) subtitle na wika na pipiliin bilang default sa isang video na may maraming subtitle, gumagana ang dalawa o tatlong titik na code ng mga wika. Maaaring i-delimite ng kuwit (comma) kung marami ang value.</string>
     <string name="pref_player_subtitle_whitelist">Whitelist</string>
@@ -102,7 +93,6 @@
     <string name="pref_player_subtitle_blacklist">Blacklist</string>
     <string name="pref_player_subtitle_blacklist_info">Blacklist para sa mga subtitle. Kung tinukoy ang isang blacklist, ang lahat ng mga subtitle na naglalaman ng isang naka-blacklist na salita ay sasalain. Maaaring i-delimite ng kuwit (comma) kung marami ang value.</string>
     <string name="pref_player_audio">Tunog</string>
-    <string name="pref_player_audio_summary">Mga napiling wika, pitch correction, mga audio channel</string>
     <string name="pref_player_audio_lang">Mga napiling wika</string>
     <string name="pref_player_audio_lang_info">Ang (mga) wika ng audio na pipiliin bilang default sa isang video na may maraming audio stream, gumagana ang dalawa o tatlong titik na code ng mga wika. Maaaring i-delimite ng kuwit (comma) kung marami ang value.</string>
     <string name="pref_player_audio_pitch_correction">Paganahin ang audio pitch correction</string>
@@ -115,7 +105,6 @@
     <string name="pref_player_audio_channels_reverse_stereo">Baliktad na stereo</string>
     <string name="pref_player_audio_boost_cap">Volume boost cap</string>
     <string name="pref_player_advanced">Karagdagan</string>
-    <string name="pref_player_advanced_summary">Mga script, mpv.conf, input.conf</string>
     <string name="pref_mpv_conf">I-edit ang MPV configuration file para sa karagdagang mga setting ng player</string>
     <string name="pref_reset_mpv_conf">Ibalik sa dati ang MPV configuration file</string>
     <string name="pref_mpv_input">I-edit ang MPV input file para sa keyboard mapping configuration</string>
@@ -253,8 +242,6 @@
     <string name="action_download_unseen">Mag-download ng mga hindi nakikitang episode</string>
     <string name="action_bookmark_episode">I-bookmark ang episode</string>
     <string name="action_remove_bookmark_episode">I-unbookmark ang episode</string>
-    <string name="action_edit_anime_categories">I-edit ang mga kategorya ng anime</string>
-    <string name="action_edit_manga_categories">I-edit ang mga kategorya ng manga</string>
     <string name="action_view_episodes">Tingnan ang mga episode</string>
     <string name="action_previous_episode">Nakaraang episode</string>
     <string name="action_play">I-Play</string>

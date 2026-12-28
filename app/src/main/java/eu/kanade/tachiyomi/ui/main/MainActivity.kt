@@ -122,6 +122,7 @@ import eu.kanade.tachiyomi.ui.home.resume.LaunchResumeSession
 import eu.kanade.tachiyomi.ui.home.resume.shouldCancelLaunchResumeOnStop
 import eu.kanade.tachiyomi.ui.home.resume.shouldOfferLaunchResume
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
+import eu.kanade.tachiyomi.ui.libraryUpdateError.LibraryUpdateErrorScreen
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
 import eu.kanade.tachiyomi.ui.player.ExternalIntents
@@ -907,6 +908,11 @@ class MainActivity : BaseActivity() {
                         }
                     }
                 }
+                null
+            }
+            Constants.SHORTCUT_UPDATE_ERRORS -> {
+                navigator.popUntilRoot()
+                navigator.push(LibraryUpdateErrorScreen())
                 null
             }
             INTENT_SEARCH -> { // Used by extensions (url intent handlers)

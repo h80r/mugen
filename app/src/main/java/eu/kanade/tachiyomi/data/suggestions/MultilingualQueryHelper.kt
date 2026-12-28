@@ -256,7 +256,7 @@ object MultilingualQueryHelper {
         Injekt.get<eu.kanade.tachiyomi.ui.reader.novel.translation.GoogleTranslationService>()
     }
 
-    suspend fun translate(text: String): String? {
+    suspend fun translate(text: String, service: GoogleTranslationService = translationService): String? {
         if (text.isBlank()) return null
         val targetLang = when {
             containsCyrillic(text) -> "en"
@@ -264,7 +264,7 @@ object MultilingualQueryHelper {
             else -> return null
         }
         return try {
-            translationService.translateSingle(
+            service.translateSingle(
                 text = text,
                 sourceLanguage = "auto",
                 targetLanguage = targetLang,
@@ -360,12 +360,15 @@ object MultilingualQueryHelper {
     /**
      * Helper to get both original and translated variations of an author/artist name or genre.
      */
-    suspend fun getMultilingualVariants(text: String): List<String> {
+    suspend fun getMultilingualVariants(
+        text: String,
+        service: GoogleTranslationService = translationService,
+    ): List<String> {
         if (text.isBlank()) return emptyList()
         val cleaned = text.trim()
         val variants = mutableListOf(cleaned)
 
-        translate(cleaned)?.let { translated ->
+        translate(cleaned, service)?.let { translated ->
             if (translated.isNotBlank() && !translated.equals(cleaned, ignoreCase = true)) {
                 variants.add(translated)
             }

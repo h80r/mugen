@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pref_library_summary">Kategorier, global oppdatering, kapittelsveip</string>
     <string name="pref_library_update_show_tab_badge">Vis antall uleste på oppdateringsikonet</string>
     <string name="manga_categories">Kategorier</string>
     <string name="action_display_local_badge_manga">Lokal kilde</string>

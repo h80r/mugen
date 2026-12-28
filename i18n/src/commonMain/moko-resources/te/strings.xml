@@ -32,7 +32,6 @@
     <string name="action_select_inverse">ఎంపికలను విపరీతమును చేయుము</string>
     <string name="action_select_all">అన్నిటినీ ఎంచుకోండి</string>
     <string name="action_global_search">ప్రాపంచిక శోధన</string>
-    <string name="action_search_settings">శోధన అమరికలు</string>
     <string name="action_search">వెతకండి</string>
     <string name="action_sort_date_added">జోడించబడిన తేదీ</string>
     <string name="action_sort_latest_chapter">నూతన అధ్యాయము</string>
@@ -71,7 +70,6 @@
     <string name="action_open_in_browser">జాలసంచారకములో తెరువుము</string>
     <string name="action_newest">నూతనమైనది</string>
     <string name="action_webview_refresh">నవీకరించుము</string>
-    <string name="pref_category_reader">పాఠకము</string>
     <string name="action_start_downloading_now">దిగుమతిని ఇప్పుడు ప్రారంభించుము</string>
     <string name="pref_category_tracking">జాడ కనిపెట్టుట</string>
     <string name="action_display_comfortable_grid">తేలికపాటి వరుస</string>
@@ -114,7 +112,6 @@
     <string name="pref_category_advanced">ఆధునికము</string>
     <string name="action_display_download_badge">దిగుమతి చేసిన అధ్యాయములు</string>
     <string name="action_display_language_badge">భాష</string>
-    <string name="pref_category_about">గురించి</string>
     <string name="pref_category_theme">వీక్షణము</string>
     <string name="theme_system">పరికరమును అనుసరించుము</string>
     <string name="theme_light">ఆపుము</string>
@@ -165,7 +162,6 @@
     <string name="action_not_now">ఇప్పుడు కాదు</string>
     <string name="action_open_random_manga">ఏదైనా తెరవండి</string>
     <string name="internal_error">అంతర్గత లోపం: మరింత సమాచారం కోసం క్రాష్ లాగ్‌లను తనిఖీ చేయండి</string>
-    <string name="pref_appearance_summary">థీమ్, తేదీ మరియు సమయ ఆకృతి</string>
     <string name="channel_errors">లోపాలూ</string>
     <string name="website">జాలగూడు</string>
     <string name="username">వాడుకరి పేరు</string>

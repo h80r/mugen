@@ -55,7 +55,6 @@
     <string name="series_interstitial_back_to_series">Назад к серии</string>
     <string name="novel_series_cta_start_reading">Начать чтение</string>
     <string name="novel_series_cta_continue_reading">Продолжить чтение</string>
-    <string name="pref_library_summary">Категории, глобальное обновление, смахивание глав/эпизодов</string>
     <string name="novel_trackers_title">Трекеры новелл</string>
     <string name="novel_trackers_info">Используйте эти сервисы для отслеживания прогресса и списков чтения новелл.</string>
     <string name="novel_list_mark_chapters_read_title">Отмечать главы прочитанными в NovelList</string>
@@ -82,10 +81,6 @@
     <string name="action_display_full_number_of_items_summary">Отображает количество полностью: вместо 99+ → 123.</string>
     <string name="action_display_grouped_number_of_items">Отображение классов чисел</string>
     <string name="action_display_grouped_number_of_items_summary">Дополнительное разделение числа, например 1234 → 1 234.</string>
-    <string name="label_player_settings">Настройки проигрывателя</string>
-    <string name="action_search_player_settings">Поиск по настройкам проигрывателя</string>
-    <string name="pref_player_internal">Внутренний проигрыватель</string>
-    <string name="pref_player_internal_summary">Прогресс, управление, ориентация</string>
     <string name="pref_progress_mark_as_seen">В какой момент пометить эпизод как просмотренный</string>
     <string name="pref_preserve_watching_position">Сохранять положение времени на просмотренных эпизодах</string>
     <string name="pref_category_player_orientation">Ориентация</string>
@@ -128,7 +123,6 @@
     <string name="pref_always_use_external_player">Всегда использовать внешний проигрыватель</string>
     <string name="pref_external_player_preference">Настройка внешнего проигрывателя</string>
     <string name="pref_player_gestures">Жесты</string>
-    <string name="pref_player_gestures_summary">Перемотка, двойное касание, элементы управления медиа</string>
     <string name="pref_category_player_sliders">Ползунки</string>
     <string name="enable_volume_brightness_gestures">Включить жесты управления громкостью и яркостью</string>
     <string name="pref_controls_swap_vol_brightness">Поменять местами ползунки громкости и яркости</string>
@@ -163,8 +157,6 @@
     <string name="pref_media_playpause">Воспроизведение/Пауза</string>
     <string name="pref_media_next">Следующий</string>
     <string name="pref_media_info">Если для элементов управления медиа установлено значение «Своё», его можно привязать через input.conf. Коды клавиш: 0x10004 для предыдущего, 0x10005 для воспроизведения/паузы и 0x10006 для следующего.</string>
-    <string name="pref_player_decoder">Декодер</string>
-    <string name="pref_player_decoder_summary">Аппаратное декодирование, формат пикселей, откладка</string>
     <string name="pref_decoder_preset_title">Пресет декодера</string>
     <string name="pref_decoder_preset_subtitle">Применить один профиль ко всем настройкам декодера</string>
     <string name="pref_decoder_preset_device">Устройство</string>
@@ -201,7 +193,6 @@
     <string name="pref_match_display_refresh_rate_title">Подстраивать частоту экрана</string>
     <string name="pref_match_display_refresh_rate_subtitle">Переключает поддерживаемые экраны на кратную частоте видео герцовку (например, 24 к/с в 48/72/120 Гц) для устранения рывков</string>
     <string name="pref_player_subtitle">Субтитры</string>
-    <string name="pref_player_subtitle_summary">Предпочитаемые языки, белый и чёрный список</string>
     <string name="pref_player_subtitle_lang">Предпочитаемые языки</string>
     <string name="pref_player_subtitle_lang_info">Язык субтитров выбирается автоматически на видео со множеством субтитров, работает двух или трёхбуквенный код языка. Несколько значений можно разделить запятой.</string>
     <string name="pref_player_subtitle_whitelist">Белый список</string>
@@ -209,7 +200,6 @@
     <string name="pref_player_subtitle_blacklist">Чёрный список</string>
     <string name="pref_player_subtitle_blacklist_info">Чёрный список для субтитров. Если использован чёрный список, то все субтитры содержащие слово из списка будут отфильтрованы. Несколько значений можно разделить запятой.</string>
     <string name="pref_player_audio">Аудио</string>
-    <string name="pref_player_audio_summary">Предпочитаемые языки, коррекция тональности звука, каналы аудио</string>
     <string name="pref_player_audio_lang">Предпочитаемые языки</string>
     <string name="pref_player_audio_lang_info">Язык аудио будет выбран по умолчанию на видео со множеством аудио дорожек, работают двух или трёхбуквенные коды языков. Несколько значений можно разделить запятой.</string>
     <string name="pref_player_audio_pitch_correction">Включить коррекцию тональности звука</string>
@@ -240,7 +230,6 @@
     <string name="pref_player_custom_button_startup">При запуске</string>
     <string name="pref_player_custom_button_id">(Код: %d)</string>
     <string name="pref_player_advanced">Расширенные</string>
-    <string name="pref_player_advanced_summary">Файлы пользователя, mvp.conf, input.conf</string>
     <string name="pref_mpv_conf">Редактировать файл конфигурации MPV для дальнейших настроек проигрывателя</string>
     <string name="pref_reset_mpv_conf">Сброс файла конфигурации MPV</string>
     <string name="pref_mpv_input">Редактировать входной файл MPV для настройки отображения клавиатуры</string>
@@ -391,13 +380,10 @@
     <string name="novel_reader_theme_dark">Тёмная</string>
 
     <!-- Novel Reader Settings Screen -->
-    <string name="pref_category_novel_reader">Читалка ранобэ</string>
     <string name="pref_novel_reader_summary">Настройки чтения ранобэ</string>
     <string name="novel_reader_display">Отображение</string>
     <string name="novel_reader_theme_settings">Тема</string>
-    <string name="novel_reader_navigation">Навигация</string>
     <string name="novel_reader_accessibility">Доступность</string>
-    <string name="novel_reader_advanced">Расширенные</string>
 
     <!-- Text Align -->
     <string name="novel_reader_text_align">Выравнивание текста</string>
@@ -1023,9 +1009,6 @@
     
     <string name="action_bookmark_episode">Добавить эпизод в закладки</string>
     <string name="action_remove_bookmark_episode">Удалить эпизод из закладок</string>
-    <string name="action_edit_anime_categories">Редактировать категории аниме</string>
-    <string name="action_edit_manga_categories">Редактировать категории манги</string>
-    <string name="action_edit_novel_categories">Редактировать категории ранобэ</string>
     <string name="action_view_episodes">Просмотреть эпизоды</string>
     <string name="action_previous_episode">Предыдущий эпизод</string>
     <string name="action_play">Смотреть</string>
@@ -1278,7 +1261,6 @@
     <string name="no_seasons_error">Сезоны не найдены</string>
     <string name="season_settings_updated">Обновить стандартные настройки сезона</string>
     <string name="season_settings">Настройки сезона</string>
-    <string name="pref_behavior_episode">Поведение серии</string>
     <string name="pref_mark_duplicate_seen_episode_seen">Пометить дупликаты просмотренных серий как просмотренные</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">После просмотра серии</string>
     <string name="pref_library_season">Сезон</string>
@@ -1295,7 +1277,6 @@
     <string name="notification_background_update_failed">Ошибка в обновлении фона</string>
     <string name="show_episode_previews">Превью серии</string>
     <string name="show_episode_summaries">Итоги серии</string>
-    <string name="pref_behavior">Поведение главы</string>
     <string name="pref_auto_update_manga_on_mark_read">Обновлять прогресс, когда отмечено как Прочитано/Просмотрено</string>
     <string name="pref_clear_chapter_cache">Очистить кэш глав и серий</string>
     <string name="pref_auto_clear_chapter_cache">Очистить кэш глав/серий при запуске приложения</string>
@@ -1323,7 +1304,6 @@
     <string name="action_fillermark_episode">Пометить серию как филлер</string>
     <string name="action_remove_fillermark_episode">Снять пометку филлера с серии</string>
     <string name="pref_download_fillermarked_items">Разрешить загрузку серий помеченных как филлер</string>
-    <string name="label_player">Плеер</string>
 
     <!-- Aurora Theme Strings -->
     <!-- Home Screen -->
@@ -1718,7 +1698,6 @@
 
     <!-- Settings Screen -->
     <string name="aurora_settings">Настройки</string>
-    <string name="aurora_back">Назад</string>
 
     <!-- Browse Source Categories -->
     <string name="aurora_source_last_used">Последний использованный</string>
@@ -1732,14 +1711,12 @@
     <string name="aurora_downloads">Загрузки</string>
     <string name="aurora_about">О приложении</string>
     <string name="aurora_achievements">Достижения</string>
-    <string name="aurora_help">Помощь</string>
     <string name="aurora_statistics">Статистика</string>
     <string name="debug_app_update_preview">Предпросмотр обновления</string>
     <string name="debug_app_update_preview_summary">Открыть экран обновления с тестовыми данными</string>
     <string name="debug_updated_changelog_preview">Предпросмотр списка изменений</string>
     <string name="debug_updated_changelog_preview_summary">Открыть экран списка изменений после обновления с тестовыми данными</string>
     <string name="aurora_library">Библиотека</string>
-    <string name="aurora_categories">Категории</string>
     <string name="aurora_data_storage">Данные и хранилище</string>
     <string name="aurora_player_settings">Настройки проигрывателя</string>
     <string name="aurora_download_paused">Пауза</string>
@@ -1782,7 +1759,6 @@
 
     <!-- Original Title -->
     <!-- Metadata -->
-    <string name="pref_category_metadata">Метаданные аниме и манги</string>
     <string name="pref_anime_metadata_source">Источник метаданных</string>
     <string name="pref_anime_metadata_source_summary">Источник для постеров, рейтингов и статуса аниме</string>
 
@@ -1808,8 +1784,6 @@
     <string name="pref_e_ink_auto_optimization_applied">Рекомендуемые настройки чтения применены</string>
     <string name="pref_e_ink_refresh">Обновление E-ink</string>
     <string name="pref_category_app_interface">Интерфейс приложения</string>
-    <string name="pref_category_navigation">Навигация</string>
-    <string name="pref_category_home_screen">Главный экран</string>
     <string name="pref_category_title_screens">Экраны тайтлов</string>
     <string name="pref_show_season_tabs">Вкладки сезонов</string>
     <string name="pref_show_season_tabs_summary">Показывать переключатель сезонов на экране тайтла</string>
@@ -1819,7 +1793,6 @@
     <string name="pref_always_show_full_chapter_list_manga_summary">Разворачивать список глав полностью и скрывать кнопку «Показать все главы»</string>
     <string name="pref_always_show_full_chapter_list_novel">Всегда показывать все главы (ранобэ)</string>
     <string name="pref_always_show_full_chapter_list_novel_summary">Разворачивать список глав полностью и скрывать кнопку «Показать все главы»</string>
-    <string name="pref_aurora_customization">Аврора кастомизация</string>
     <string name="pref_home_recent_card_mode">Блоки недавние на главной</string>
     <string name="pref_home_recent_card_mode_summary">Стиль карточек в недавних блоках на главной: %s</string>
     <string name="pref_home_recent_card_mode_aurora">Аврора</string>
@@ -1872,8 +1845,6 @@
     <string name="for_you_failed_title">Не удалось обновить</string>
     <string name="for_you_retry">Повторить</string>
     <string name="for_you_direct_open_badge">Откроется сразу в источнике</string>
-    <string name="pref_discovery_title">Подборки «Для тебя»</string>
-    <string name="pref_discovery_summary">Персональная лента на главном экране</string>
     <string name="pref_discovery_group_general">Общее</string>
     <string name="pref_discovery_enabled">Подборки «Для тебя»</string>
     <string name="pref_discovery_enabled_summary">Мастер-переключатель: тизер на Home, полный экран, фоновое обновление</string>
@@ -2831,9 +2802,6 @@
     <string name="pref_show_custom_buttons_summary">Отображать пользовательские кнопки в плеере</string>
     <!-- Layout -->
     <string name="pref_player_layout">Расположение</string>
-    <string name="pref_player_layout_summary">Настройка расположения кнопок плеера по ориентации</string>
-    <string name="pref_player_layout_editor">Редактор расположения</string>
-    <string name="pref_player_layout_editor_summary">Настройте расположение кнопок для портретного и ландшафтного режимов</string>
     <string name="pref_player_layout_preview">Текущая схема</string>
     <string name="pref_player_layout_slots">Слоты кнопок</string>
     <string name="pref_player_layout_portrait">Портретная ориентация</string>

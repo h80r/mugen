@@ -45,9 +45,7 @@
     <string name="action_reset">รีเซ็ต</string>
     <string name="loading">กำลังโหลด…</string>
     <string name="pref_category_general">ทั่วไป</string>
-    <string name="pref_category_reader">ตัวอ่าน</string>
     <string name="pref_category_advanced">ขั้นสูง</string>
-    <string name="pref_category_about">เกี่ยวกับ</string>
     <string name="update_6hour">ทุก 6 ชั่วโมง</string>
     <string name="update_12hour">ทุก 12 ชั่วโมง</string>
     <string name="update_24hour">ทุกวัน</string>
@@ -369,7 +367,6 @@
     <string name="action_disable_all">ปิดใช้งานทั้งหมด</string>
     <string name="action_enable_all">เปิดใช้งานทั้งหมด</string>
     <string name="action_select_inverse">สลับการเลือก</string>
-    <string name="action_search_settings">ตั้งค่าการค้นหา</string>
     <string name="action_sort_date_added">วันที่เพิ่ม</string>
     <string name="action_sort_chapter_fetch_date">วันที่ดึงข้อมูลตอน</string>
     <string name="action_sort_latest_chapter">ตอนล่าสุด</string>
@@ -444,7 +441,6 @@
     <string name="pref_dump_crash_logs_summary">บันทึกบันทึกข้อผิดพลาดลงในแฟ้มเพื่อแบ่งปันกับผู้พัฒนา</string>
     <string name="pref_dump_crash_logs">แบ่งปันบันทึกข้อขัดข้อง</string>
     <string name="pref_refresh_library_covers">โหลดปกในคลังใหม่</string>
-    <string name="label_data">ข้อมูล</string>
     <string name="requires_app_restart">ต้องรีสตาร์ทแอปจึงจะมีผล</string>
     <string name="pref_dns_over_https">DNS ผ่าน HTTPS (DoH)</string>
     <string name="label_network">เครือข่าย</string>
@@ -625,13 +621,10 @@
     <string name="missing_storage_permission">ไม่ได้รับการอนุญาตให้ใช้งานที่จัดเก็บ</string>
     <string name="action_search_hint">ค้นหา…</string>
     <string name="skipped_reason_not_always_update">ถูกข้ามเนื่องจากเรื่องไม่จำเป็นต้องถูกอัปเดต</string>
-    <string name="pref_appearance_summary">ธีม, รูปแบบวันที่และเวลา</string>
-    <string name="pref_library_summary">หมวดหมู่, การอัปเดตคลัง, การปัดรายการตอน</string>
     <string name="pref_reader_summary">โหมดการอ่าน, การแสดงผล, การนำทาง</string>
     <string name="pref_downloads_summary">การดาวน์โหลดอัตโนมัติ, การดาวน์โหลดล่วงหน้า</string>
     <string name="pref_tracking_summary">การประมวลผลซิงก์ทางเดียง, เสริมการวิงก์</string>
     <string name="pref_browse_summary">แหล่งที่มา, ส่วนขยาย, การค้นหาทั้งหมด</string>
-    <string name="pref_backup_summary">การสำรองข้อมูลและพื้นที่เก็บข้อมูลด้วยตนเองและอัตโนมัติ</string>
     <string name="pref_security_summary">การล็อกแอป, หน้าจอความปลอดภัย</string>
     <string name="pref_advanced_summary">ดัมพ์บันทึกข้อขัดข้อง, การเพิ่มประสิทธิภาพแบตเตอรี่</string>
     <string name="crash_screen_title">เกิดความผิดพลาด!</string>
@@ -730,7 +723,6 @@
     <string name="last_auto_backup_info">สำรองข้อมูลอัตโนมัติครั้งล่าสุด: %s</string>
     <string name="pref_flash_page">แฟลชเมื่อเปลี่ยนหน้า</string>
     <string name="pref_storage_usage">การใช้พื้นที่เก็บข้อมูล</string>
-    <string name="label_data_storage">ข้อมูลและการจัดเก็บข้อมูล</string>
     <string name="action_create">สร้าง</string>
     <string name="action_apply">นำไปใช้</string>
     <string name="action_revert_to_default">ย้อนกลับไปเป็นค่าเริ่มต้น</string>

@@ -65,11 +65,9 @@
     <string name="loading">S’està carregant…</string>
     <string name="app_not_available">Aplicació no disponible</string>
     <string name="pref_category_general">General</string>
-    <string name="pref_category_reader">Lector</string>
     <string name="pref_category_downloads">Baixades</string>
     <string name="pref_category_tracking">Seguiment</string>
     <string name="pref_category_advanced">Avançat</string>
-    <string name="pref_category_about">Quant a</string>
     <string name="pref_library_columns">Elements per fila</string>
     <string name="portrait">Vertical</string>
     <string name="landscape">Horitzontal</string>
@@ -364,7 +362,6 @@
     <string name="tracking_info">La sincronització és unidireccional per a actualitzar el progrés dels capítols als serveis de seguiment externs. Configureu el seguiment d’elements individuals al seu botó de seguiment.</string>
     <string name="pref_refresh_library_covers">Refresca les portades de la biblioteca</string>
     <string name="sort_by_upload_date">Per data de pujada</string>
-    <string name="label_data">Dades</string>
     <string name="backup_restore_missing_sources">Manquen fonts:</string>
     <string name="invalid_backup_file_missing_manga">La còpia de seguretat no conté cap element de la biblioteca.</string>
     <string name="invalid_backup_file">Fitxer de còpia de seguretat invàlid:</string>
@@ -415,7 +412,6 @@
     <string name="confirm_set_chapter_settings">Esteu segur que voleu desar aquesta configuració com a configuració per defecte?</string>
     <string name="chapter_settings">Configuració dels capítols</string>
     <string name="share_page_info">%1$s: %2$s, pàgina %3$d</string>
-    <string name="action_search_settings">Configuració de la cerca</string>
     <string name="downloaded_chapters">Capítols baixats</string>
     <string name="manga_from_library">De la biblioteca</string>
     <string name="clear_history_confirmation">N’esteu segur? Es perdrà tot l’historial.</string>
@@ -611,8 +607,6 @@
     <string name="update_already_running">Ja s’està executant una actualització</string>
     <string name="theme_tidalwave">Tsunami</string>
     <string name="error_user_agent_string_blank">La cadena de l’agent d’usuari no pot estar buida</string>
-    <string name="pref_appearance_summary">Tema, formats de data i hora</string>
-    <string name="pref_library_summary">Categories, actualitzacions globals i lliscament en capítols</string>
     <string name="are_you_sure">N’esteu segur?</string>
     <string name="invalid_location">Ubicació invàlida: %s</string>
     <string name="auto_download_while_reading">Baixa automàticament mentre es llegeix</string>
@@ -621,7 +615,6 @@
     <string name="crash_screen_description">S’ha produït un error inesperat al %s. Us suggerim que compartiu el registre d’errors al nostre canal d’assistència al Discord.</string>
     <string name="missing_storage_permission">No s’han concedit permisos d’emmagatzematge</string>
     <string name="popular">Populars</string>
-    <string name="pref_backup_summary">Còpies de seguretat automàtiques i manuals i espai d’emmagatzematge</string>
     <string name="pref_reader_summary">Mode de lectura, visualització i navegació</string>
     <string name="pref_downloads_summary">Baixades automàtiques i per avançat</string>
     <string name="multi_lang">Múltiples</string>
@@ -730,7 +723,6 @@
     <string name="pref_flash_page">Centelleig en canviar de pàgina</string>
     <string name="pref_storage_usage">Ús de l’emmagatzematge</string>
     <string name="action_sort_tracker_score">Puntuació del servei de seguiment</string>
-    <string name="label_data_storage">Dades i emmagatzematge</string>
     <string name="exclude_scanlators">Exclou scanlators</string>
     <string name="selected">Seleccionat</string>
     <string name="not_selected">No seleccionat</string>

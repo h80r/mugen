@@ -64,10 +64,8 @@
     <string name="loading">正在載入…</string>
     <string name="app_not_available">應用程式無法使用</string>
     <string name="pref_category_general">一般</string>
-    <string name="pref_category_reader">閱讀</string>
     <string name="pref_category_downloads">下載</string>
     <string name="pref_category_advanced">進階</string>
-    <string name="pref_category_about">關於</string>
     <string name="portrait">直向</string>
     <string name="landscape">橫向</string>
     <string name="pref_library_update_interval">自動更新</string>
@@ -366,7 +364,6 @@
     <string name="invalid_backup_file">無效的備份檔：</string>
     <string name="backup_in_progress">備份已在進行</string>
     <string name="restore_in_progress">還原已在進行</string>
-    <string name="label_data">資料</string>
     <string name="restoring_backup_canceled">已取消還原</string>
     <string name="restoring_backup_error">還原失敗</string>
     <string name="creating_backup_error">備份失敗</string>
@@ -409,7 +406,6 @@
     <string name="pref_remove_bookmarked_chapters">允許刪除有書籤的章節</string>
     <string name="pref_category_delete_chapters">刪除章節</string>
     <string name="chapter_settings_updated">已更新章節設定預設值</string>
-    <string name="action_search_settings">搜尋設定</string>
     <string name="chapter_settings">章節設定</string>
     <string name="also_set_chapter_settings_for_library">同時套用至其餘在書櫃中的作品</string>
     <string name="confirm_set_chapter_settings">確定要將目前的選項儲存為預設值嗎？</string>
@@ -623,16 +619,13 @@
     <string name="skipped_reason_not_always_update">由於作品無須更新，因此略過</string>
     <string name="action_search_hint">搜尋…</string>
     <string name="pref_reader_summary">閱讀模式、檢視、導覽</string>
-    <string name="pref_appearance_summary">主題、日期格式</string>
     <string name="pref_downloads_summary">自動下載、預先下載</string>
     <string name="pref_tracking_summary">單向進度同步、增強式同步</string>
-    <string name="pref_backup_summary">手動與自動備份、儲存空間</string>
     <string name="pref_security_summary">上鎖應用程式、防窺畫面</string>
     <string name="pref_advanced_summary">傾印當機記錄、電池效能最佳化</string>
     <string name="crash_screen_restart_application">重新啟動應用程式</string>
     <string name="crash_screen_title">哎呀！</string>
     <string name="crash_screen_description">「%s」發生了未預期的錯誤，我們建議你將崩潰日誌分享至我們位於 Discord 上的頻道</string>
-    <string name="pref_library_summary">類別、全域更新、目錄滑動動作</string>
     <string name="pref_browse_summary">來源、擴充套件、全域搜尋</string>
     <string name="invalid_location">無效的位置：%s</string>
     <string name="unknown_title">未知的標題</string>
@@ -723,7 +716,6 @@
     <string name="pref_flash_page_summ">減少電子紙顯示器上的殘影</string>
     <string name="last_auto_backup_info">上次自動備份於：%s</string>
     <string name="pref_flash_page">翻頁時閃爍畫面</string>
-    <string name="label_data_storage">資料與儲存空間</string>
     <string name="pref_storage_usage">儲存空間使用情形</string>
     <string name="action_sort_tracker_score">歷程平臺評分</string>
     <string name="action_apply">套用</string>

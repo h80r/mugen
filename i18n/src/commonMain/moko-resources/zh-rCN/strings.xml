@@ -65,11 +65,9 @@
     <string name="action_display_download_badge">已下载的章节数</string>
     <string name="app_not_available">应用无法使用</string>
     <string name="pref_category_general">常规</string>
-    <string name="pref_category_reader">阅读</string>
     <string name="pref_category_downloads">下载</string>
     <string name="pref_category_tracking">进度记录</string>
     <string name="pref_category_advanced">高级</string>
-    <string name="pref_category_about">关于</string>
     <string name="pref_library_columns">每行数目</string>
     <string name="portrait">竖屏</string>
     <string name="landscape">横屏</string>
@@ -367,7 +365,6 @@
     <string name="pref_refresh_library_covers">刷新书架封面</string>
     <string name="tracking_info">将阅读进度上传到第三方进度记录平台。在作品页面点击“进度记录”按钮即可设置。</string>
     <string name="sort_by_upload_date">按上传日期</string>
-    <string name="label_data">数据</string>
     <string name="backup_restore_missing_sources">图源缺失：</string>
     <string name="invalid_backup_file_missing_manga">备份未包含任何作品。</string>
     <string name="invalid_backup_file">备份文件无效：</string>
@@ -418,7 +415,6 @@
     <string name="confirm_set_chapter_settings">确定要将当前设置保存为默认吗？</string>
     <string name="chapter_settings">章节设置</string>
     <string name="share_page_info">《%1$s》%2$s，第 %3$d 页</string>
-    <string name="action_search_settings">搜索设置</string>
     <string name="downloaded_chapters">已下载的章节</string>
     <string name="manga_from_library">书架中的作品</string>
     <string name="pref_incognito_mode_summary">暂停记录阅读历史</string>
@@ -628,12 +624,9 @@
     <string name="crash_screen_title">哦豁！</string>
     <string name="crash_screen_description">%s 发生了意外错误。建议你反馈时提供崩溃日志。</string>
     <string name="crash_screen_restart_application">重启应用</string>
-    <string name="pref_appearance_summary">主题 • 日期格式</string>
-    <string name="pref_library_summary">分类 • 全局更新 • 目录左右滑动</string>
     <string name="pref_downloads_summary">自动下载 • 预先下载</string>
     <string name="pref_tracking_summary">阅读进度上传 • 增强同步</string>
     <string name="pref_advanced_summary">导出崩溃日志 • 电池优化</string>
-    <string name="pref_backup_summary">手动备份 • 自动备份 • 存储空间</string>
     <string name="pref_security_summary">应用锁 • 隐私界面</string>
     <string name="pref_browse_summary">图源 • 插件 • 全局搜索</string>
     <string name="pref_reader_summary">阅读模式 • 显示 • 翻页</string>
@@ -729,7 +722,6 @@
     <string name="pref_flash_page_summ">减轻墨水屏上的残影</string>
     <string name="last_auto_backup_info">上次自动备份时间：%s</string>
     <string name="pref_flash_page">翻页时闪烁</string>
-    <string name="label_data_storage">数据与存储</string>
     <string name="pref_storage_usage">存储占用</string>
     <string name="action_create">创建</string>
     <string name="action_apply">应用</string>

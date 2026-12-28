@@ -255,11 +255,9 @@
     <string name="theme_dark">روشن</string>
     <string name="theme_light">خاموش</string>
     <string name="theme_system">تم پیش‌فرض سیستم</string>
-    <string name="pref_category_about">درباره</string>
     <string name="pref_category_advanced">پیشرفته</string>
     <string name="pref_category_tracking">ردیابی</string>
     <string name="pref_category_downloads">بارگیری ها</string>
-    <string name="pref_category_reader">کتابخوان</string>
     <string name="pref_category_library">کتابخانه</string>
     <string name="pref_category_general">عمومی</string>
     <string name="app_not_available">برنامه موجود نیست</string>
@@ -335,7 +333,6 @@
     <string name="cache_deleted">حافظه نهان پاک شد. %1$d فایل پاک شدند</string>
     <string name="used_cache">مصرف شده: %1$s</string>
     <string name="pref_clear_chapter_cache">پاک کردن حافظه پنهان قسمت‌ها</string>
-    <string name="label_data">اطلاعات</string>
     <string name="restoring_backup_canceled">بازیابی لغو شده</string>
     <string name="restoring_backup_error">بازیابی نسخه پشتیبان ناموفق بود</string>
     <string name="restoring_backup">درحال بازگرداندن نسخه پشتیبان</string>
@@ -401,7 +398,6 @@
     <string name="action_disable">غیرفعال کردن</string>
     <string name="action_sort_date_added">تاریخ اضافه شدن</string>
     <string name="updated_version">به نسخه v%1$s آپدیت شد</string>
-    <string name="action_search_settings">جست و جوی تنضیمات</string>
     <string name="downloaded_chapters">قسمت های دانلود شده</string>
     <string name="manga_from_library">مانگاهای کتابخانه</string>
     <string name="pref_incognito_mode_summary">متوقف کردن تاریخچه خواندن</string>
@@ -546,8 +542,6 @@
     <string name="pref_app_language">زبان برنامه</string>
     <string name="invalid_location">مکان نامعتبر: %s</string>
     <string name="pref_download_new_categories_details">ورودی ها در دسته بندی های حذف شده حتی اگر در دسته بندی های در نظر گرفته شده نیز باشند، دانلود نخواهند شد.</string>
-    <string name="pref_appearance_summary">قالب تم، تاریخ و زمان</string>
-    <string name="pref_library_summary">دسته‌ها، به روز رسانی سراسری</string>
     <string name="pref_reader_summary">حالت خواندن، نمایش، نوار وضعیت</string>
     <string name="pref_tracking_summary">همگام سازی پیشرفت یک طرفه، همگام سازی پیشرفته</string>
     <string name="multi_lang">چند</string>
@@ -561,7 +555,6 @@
     <string name="internal_error">خطای داخلی: برای اطلاعات بیشتر گزارش خطا را بررسی کنید</string>
     <string name="pref_downloads_summary">دانلود خودکار، دانلود از قبل</string>
     <string name="pref_browse_summary">منابع، برنامه های افزودنی، جستجوی سراسری</string>
-    <string name="pref_backup_summary">پشتیبان گیری دستی و خودکار</string>
     <string name="pref_library_update_show_tab_badge">نمایش تعداد خوانده نشده در نماد به‌روزرسانی‌ها</string>
     <string name="label_stats">آمار</string>
     <string name="label_started">من شروع کردم</string>
@@ -596,7 +589,6 @@
     <string name="action_move_to_bottom_all_for_series">مجموعه ها را به پایین منطقل کن</string>
     <string name="action_bar_up_description">برو به بالا</string>
     <string name="action_sort_tracker_score">امتیاز رهگیز</string>
-    <string name="label_data_storage">داده های و ذخیره سازی</string>
     <string name="action_ok">باشه</string>
     <string name="action_sort_next_updated">به روز رسانی مورد انتظار بعدی</string>
     <string name="download_queue_size_warning">هشدار: حجم زیاد بارگیری ممکن است باعث اهسته تر شدن سرعت ویا مسدود کردن Mihon از منبع شود. برای اطلاعات بیشتر لمس کنید.</string>

@@ -16,7 +16,6 @@
     <string name="action_sort_chapter_fetch_date">Petsa sa pagkuha sa kapitulo</string>
     <string name="action_sort_date_added">Gidugang ang petsa</string>
     <string name="action_search">Pangitaa</string>
-    <string name="action_search_settings">Mga setting sa pagpangita</string>
     <string name="action_global_search">Pangkalibutanon nga pagpangita</string>
     <string name="action_select_all">Pilia ang tanan</string>
     <string name="action_select_inverse">Pagpili inverse</string>
@@ -110,7 +109,6 @@
     <string name="pref_category_general">Heneral</string>
     <string name="pref_category_appearance">Panagway</string>
     <string name="pref_category_library">Library</string>
-    <string name="pref_category_reader">Magbabasa</string>
     <string name="pref_category_downloads">Mga pag-download</string>
     <string name="pref_category_tracking">Pagsubay</string>
     <string name="pref_category_advanced">Abante</string>
@@ -160,7 +158,6 @@
     <string name="action_open_log">Bukas nga log</string>
     <string name="action_restore">Iuli</string>
     <string name="theme_light">Off</string>
-    <string name="pref_category_about">Mahitungod sa</string>
     <string name="lock_never">Dili gayud</string>
     <string name="action_webview_forward">Sa unahan</string>
     <string name="action_start_downloading_now">Sugdi ang pag-download karon</string>
@@ -367,7 +364,6 @@
     <string name="backup_restore_missing_trackers">Ang mga tracker wala naka-log in:</string>
     <string name="restoring_backup">Pag-uli sa backup</string>
     <string name="cookies_cleared">Gilimpyohan ang mga cookies</string>
-    <string name="label_data">Data</string>
     <string name="pref_clear_chapter_cache">Hawani ang cache sa kapitulo</string>
     <string name="creating_backup_error">Napakyas ang pag-backup</string>
     <string name="delete_category_confirmation">Gusto ba nimong papason ang kategoryang \"%s\"?</string>
@@ -439,7 +435,6 @@
     <string name="label_started">Nagsugod</string>
     <string name="label_downloaded">Gi-download</string>
     <string name="label_local">Lokal</string>
-    <string name="pref_appearance_summary">Tema, format sa petsa ug panahon</string>
     <string name="action_not_now">Dili karon</string>
     <string name="information_webview_required">Gikinahanlan ang WebView alang sa Mihon</string>
     <string name="information_required_plain">*gikinahanlan</string>

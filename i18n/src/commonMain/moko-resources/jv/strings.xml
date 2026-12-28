@@ -69,7 +69,6 @@
     <string name="action_download">Donlot</string>
     <string name="action_select_inverse">Pilih kuwalik</string>
     <string name="action_select_all">Pilih kabeh</string>
-    <string name="action_search_settings">Golek setting</string>
     <string name="action_search">Golek</string>
     <string name="action_sort_date_added">Tanggal ditambahke</string>
     <string name="action_sort_latest_chapter">Bab paling anyar</string>
@@ -120,10 +119,8 @@
     <string name="chapters">Bab</string>
     <string name="information_empty_category">Sampeyan ora duwe kategori. Dhemok tombol tambah kanggo nggawe siji kategori kanggo ngatur perpustakaane sampeyan.</string>
     <string name="information_empty_library">Koleksine sampeyan kosong</string>
-    <string name="pref_category_about">Babagan</string>
     <string name="pref_category_advanced">Majeng</string>
     <string name="pref_category_tracking">Ngelacak</string>
-    <string name="pref_category_reader">Pamaca</string>
     <string name="pref_category_library">Koleksi</string>
     <string name="pref_category_appearance">Tampilan</string>
     <string name="pref_category_general">Umum</string>
@@ -308,6 +305,5 @@
     <string name="selected">Dipilih</string>
     <string name="not_selected">Gak dipilih</string>
     <string name="action_menu_overflow_description">Pilihan liane</string>
-    <string name="label_data_storage">Data lan penyimpanan</string>
     <string name="label_upcoming">Bakal muncul</string>
 </resources>

@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">Час виходу</string>
     <string name="action_reorganize_by">Змінити порядок</string>
     <string name="relative_time_now">Зараз</string>
-    <string name="pref_library_summary">Категорії, глобальне оновлення, гортання розділів</string>
     <string name="pref_library_update_show_tab_badge">Показувати кількість непрочитаних на значку оновлення</string>
-    <string name="label_player_settings">Налаштування плеєра</string>
-    <string name="action_search_player_settings">Пошук налаштувань плеєра</string>
-    <string name="pref_player_internal">Внутрішній програвач</string>
-    <string name="pref_player_internal_summary">Прогрес, контроль, орієнтація</string>
     <string name="pref_progress_mark_as_seen">В який момент позначити епізод як переглянутий</string>
     <string name="pref_preserve_watching_position">Зберігати положення перегляду на переглянутих епізодах</string>
     <string name="pref_category_player_orientation">Орієнтація</string>
@@ -56,7 +51,6 @@
     <string name="pref_always_use_external_player">Завжди використовувати зовнішній плеєр</string>
     <string name="pref_external_player_preference">Налаштування зовнішнього плеєра</string>
     <string name="pref_player_gestures">Жести</string>
-    <string name="pref_player_gestures_summary">Пошук, подвійне торкання, керування медіа</string>
     <string name="pref_category_player_sliders">Повзунки</string>
     <string name="enable_volume_brightness_gestures">Ввімкнути жести гучності та яскравості</string>
     <string name="pref_controls_swap_vol_brightness">Поміняти повзунок гучності та яскравості</string>
@@ -84,8 +78,6 @@
     <string name="pref_media_playpause">Відтворення/Пауза</string>
     <string name="pref_media_next">Далі</string>
     <string name="pref_media_info">Якщо для елемента керування медіа встановлено значення Custom, його можна прив’язати через input.conf. Ключові коди: 0x10004 для попереднього, 0x10005 для відтворення/паузи та 0x10006 для наступного.</string>
-    <string name="pref_player_decoder">Декодер</string>
-    <string name="pref_player_decoder_summary">Апаратне декодування, піксельний формат, дебандування</string>
     <string name="pref_try_hw">Спробуйте апаратне декодування</string>
     <string name="pref_gpu_next_title">Увімкнути gpu-next</string>
     <string name="pref_gpu_next_subtitle">Новий сервер обробки відео</string>
@@ -97,7 +89,6 @@
     <string name="pref_use_yuv420p_title">Використовуйте піксельний формат YUV420P</string>
     <string name="pref_use_yuv420p_subtitle">Може виправити чорні екрани на деяких відеокодеках, а також покращити продуктивність за рахунок погіршення якості</string>
     <string name="pref_player_subtitle">субтитри</string>
-    <string name="pref_player_subtitle_summary">Бажані мови, білий список, чорний список</string>
     <string name="pref_player_subtitle_lang">Бажані мови</string>
     <string name="pref_player_subtitle_lang_info">Мови субтитрів, які вибираються за замовчуванням у відео з декількома субтитрами. Дво- або трибуквені коди мов працюють. Кілька значень можна розділити комою.</string>
     <string name="pref_player_subtitle_whitelist">Білий список</string>
@@ -105,7 +96,6 @@
     <string name="pref_player_subtitle_blacklist">Чорний список</string>
     <string name="pref_player_subtitle_blacklist_info">Чорний список для субтитрів. Якщо визначено чорний список, усі субтитри, які містять слово з чорного списку, буде відфільтровано. Кілька значень можна розділити комою.</string>
     <string name="pref_player_audio">Аудіо</string>
-    <string name="pref_player_audio_summary">Бажані мови, корекція висоти, звукові канали</string>
     <string name="pref_player_audio_lang">Бажані мови</string>
     <string name="pref_player_audio_lang_info">Мова(-и) аудіо, які вибираються за замовчуванням для відео з кількома аудіопотоками. Дво- або трилітерні коди мов працюють. Кілька значень можна розділити комою.</string>
     <string name="pref_player_audio_pitch_correction">Увімкнути корекцію висоти звуку</string>
@@ -134,7 +124,6 @@
     <string name="pref_player_custom_button_startup">При запуску</string>
     <string name="pref_player_custom_button_id">(ID: %d)</string>
     <string name="pref_player_advanced">Просунутий</string>
-    <string name="pref_player_advanced_summary">Файли користувача, mpv.conf, input.conf</string>
     <string name="pref_mpv_conf">Редагувати файл конфігурації MPV для подальших налаштувань плеєра</string>
     <string name="pref_reset_mpv_conf">Скинути конфігураційний файл MPV</string>
     <string name="pref_mpv_input">Відредагуйте вхідний файл MPV для конфігурації розкладки клавіатури</string>
@@ -281,8 +270,6 @@
     <string name="action_download_unseen">Завантажити не переглянуті епізоди</string>
     <string name="action_bookmark_episode">Додати епізод до закладок</string>
     <string name="action_remove_bookmark_episode">Видалити епізод із закладок</string>
-    <string name="action_edit_anime_categories">Редагувати категорії аніме</string>
-    <string name="action_edit_manga_categories">Редагувати категорії манґи</string>
     <string name="action_view_episodes">Переглянути епізоди</string>
     <string name="action_previous_episode">Попередній епізод</string>
     <string name="action_play">Дивитися</string>
@@ -422,7 +409,6 @@
     <string name="download_speed_limit_hint">Встановіть значення 0, щоб вимкнути обмеження швидкості.</string>
     <string name="action_display_unseen_badge">Непереглянуті епізоди</string>
     <string name="manga">Манґа</string>
-    <string name="pref_behavior">Поведінка розділу</string>
     <string name="action_add_repo_message">Додайте додаткові репозиторії до %s. Це має бути URL-адреса, яка закінчується на \"index.min.json\".</string>
     <string name="download_ahead_info">Працює лише якщо поточний розділ/епізод + наступний вже завантажені.</string>
     <string name="non_library_settings">Усі прочитані/переглянуті записи</string>
@@ -480,14 +466,12 @@
     <string name="player_sheets_qualities_title">Якості</string>
     <string name="player_sheets_chapters_title">Розділи</string>
     <string name="type">Тип</string>
-    <string name="pref_behavior_episode">Поведінка епізоду</string>
     <string name="pref_mark_duplicate_seen_episode_seen">Позначити дублікат переглянутого епізоду як переглянуте</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">Після перегляду епізоду</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">Після отримання нового епізоду</string>
     <string name="pref_player_subtitle_invalid_lang">Недійсний код: \"%s\"</string>
     <string name="pref_mpv_user_files">Використовувати MPV-файли користувача</string>
     <string name="pref_mpv_user_files_summary">Використовувати файли з каталогу mpv-config</string>
-    <string name="label_player">Гравець</string>
     <string name="pref_player_settings_summary">Вбудований програвач, жести, декодери, субтитри</string>
     <string name="action_stop">Стій</string>
     <string name="action_continue">Продовжити</string>

@@ -5,11 +5,7 @@
     <string name="action_sort_airing_time">Шыққан уақыты</string>
     <string name="action_reorganize_by">Қайта реттеу</string>
     <string name="relative_time_now">Қазір</string>
-    <string name="pref_library_summary">Санаттар, ауқымды жаңарту, бөлімдерді парақтау</string>
     <string name="pref_library_update_show_tab_badge">Жаңартулар белгішесінде оқылмағандар/көрілмегендер санын көрсету</string>
-    <string name="label_player_settings">Ойнатқышты баптау</string>
-    <string name="action_search_player_settings">Ойнатқыш баптауында іздеу</string>
-    <string name="pref_player_internal">Қолданба ойнатқышы</string>
     <string name="pref_progress_mark_as_seen">Қай кезде бөлімді көрілген деп есептеу керек</string>
     <string name="pref_preserve_watching_position">Көрілген бөлімдерде де тоқтаған кезді есте сақтау</string>
     <string name="pref_category_external_player">Сыртқы ойнатқыш</string>
@@ -50,9 +46,7 @@
     <string name="download_insufficient_space">Жадта орын аз болған соң жүктелмеді</string>
     <string name="download_queue_size_warning">Ескерту: Көп жүктеулер саны дереккөздер жұмысын баяулата алады және/немесе Aniyomi бұғатталына алады. Толығырақ оқу үшін басыңыз</string>
     <string name="pref_invalidate_download_cache_summary">Қолданбаны жүктеп алынған тарауларды/бөлімдерді қайта тексеруге мәжбүрлеу</string>
-    <string name="label_player">Ойнатқыш</string>
     <string name="pref_player_settings_summary">Қолданба ойнатқышы, ымдар, декодерлер, субтитр</string>
-    <string name="pref_player_internal_summary">Прогресс, басқару батырмалары, бағдар</string>
     <string name="pref_category_player_orientation">Бағдар</string>
     <string name="rotation_video">Бейне</string>
     <string name="rotation_reverse_landscape">Кері ландшафт</string>

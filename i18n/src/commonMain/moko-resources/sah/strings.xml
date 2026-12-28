@@ -83,11 +83,9 @@
     <string name="theme_light">Араарыллыбыт</string>
     <string name="theme_system">Системнайы тутуһуҥ</string>
     <string name="pref_category_theme">Тиэмэ</string>
-    <string name="pref_category_about">Эбии туһунан</string>
     <string name="pref_category_advanced">Эбии</string>
     <string name="pref_category_tracking">Кэтээһин</string>
     <string name="pref_category_downloads">Хачайдаммыттар</string>
-    <string name="pref_category_reader">Ааҕааччы</string>
     <string name="pref_category_library">Бэбэлэтиэкэ</string>
     <string name="pref_category_general">Сүрүн</string>
     <string name="app_not_available">Эбилик кыаллыбат</string>
@@ -254,7 +252,6 @@
     <string name="cache_deleted">Кээс ыраастанна. %1$d билэ сотторуллубут этэ</string>
     <string name="used_cache">Туттуллубут: %1$s</string>
     <string name="pref_clear_chapter_cache">Түһүмэх кээһин ыраастааһын</string>
-    <string name="label_data">Билим</string>
     <string name="cookies_cleared">Куки ыраастанна</string>
     <string name="clear_database_confirmation">Эрэллэххин дуо? Ааҕыллыбыт түһүмэхтэр уонна бэбэлэтиэкэҕэ суох маанга туруга сүтүө</string>
     <string name="pref_clear_database_summary">Эн бэбэлэтиэкэҕэр суох маанга остуоруйатын сотторуу</string>
@@ -387,7 +384,6 @@
     <string name="pref_clear_history">Остуоруйаны сотторуу</string>
     <string name="clear_history_confirmation">Эрэллээххин дуо? Остуоруйа барыта сотторуллуоҕа.</string>
     <string name="clear_history_completed">Остуоруйа сотторулунна</string>
-    <string name="action_search_settings">Көрдөөһүн түстэлэ</string>
     <string name="migration_dialog_what_to_include">Киллэрэр дааннайдары талыы</string>
     <string name="spen_next_page">Аныгыскы сирэй</string>
     <string name="spen_previous_page">Иннинээҕи сирэй</string>

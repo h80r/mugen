@@ -3,7 +3,6 @@
     <string name="action_filter_started">Incumintzados</string>
     <string name="action_reorganize_by">Torra a ordinare</string>
     <string name="relative_time_now">Como</string>
-    <string name="pref_library_summary">Categorias, agiornamentos globales, iscurrimentu de capìtulos</string>
     <string name="pref_library_update_show_tab_badge">Ammustra su nùmeru de capìtulos non lèghidos in s\'icona de sos agiornamentos</string>
     <string name="pref_category_player_orientation">Orientamentu</string>
     <string name="pref_player_audio_channels">Canales àudio</string>

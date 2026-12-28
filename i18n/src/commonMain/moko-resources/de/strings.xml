@@ -58,11 +58,9 @@
     <string name="loading">Wird geladen…</string>
     <string name="app_not_available">App nicht verfügbar</string>
     <string name="pref_category_general">Allgemein</string>
-    <string name="pref_category_reader">Leser</string>
     <string name="pref_category_downloads">Downloads</string>
     <string name="pref_category_tracking">Tracking</string>
     <string name="pref_category_advanced">Erweitert</string>
-    <string name="pref_category_about">Über</string>
     <string name="pref_library_columns">Elemente pro Zeile</string>
     <string name="portrait">Hochformat</string>
     <string name="landscape">Querformat</string>
@@ -367,7 +365,6 @@
     <string name="tracking_info">Einweg-Synchronisation zum Aktualisieren der Kapitelfortschritte in den externen Trackingdiensten. Richte Tracking für einzelne Einträge über deren jeweiligen Trackingbutton ein.</string>
     <string name="pref_refresh_library_covers">Bibliothekscover aktualisieren</string>
     <string name="sort_by_upload_date">Nach Uploaddatum</string>
-    <string name="label_data">Daten</string>
     <string name="backup_restore_missing_sources">Fehlende Quellen:</string>
     <string name="invalid_backup_file_missing_manga">Datensicherung beinhaltet keinerlei Bibliothekseinträge.</string>
     <string name="invalid_backup_file">Ungültige Sicherungsdatei:</string>
@@ -418,7 +415,6 @@
     <string name="confirm_set_chapter_settings">Bist du sicher, dass du diese Einstellungen als Standard speichern willst?</string>
     <string name="chapter_settings">Kapiteleinstellungen</string>
     <string name="share_page_info">%1$s: %2$s, Seite %3$d</string>
-    <string name="action_search_settings">Einstellungen durchsuchen</string>
     <string name="downloaded_chapters">Heruntergeladene Kapitel</string>
     <string name="manga_from_library">Aus der Bibliothek</string>
     <string name="pref_incognito_mode_summary">Leseverlauf pausieren</string>
@@ -625,16 +621,13 @@
     <string name="missing_storage_permission">Speicherberechtigungen nicht erteilt</string>
     <string name="skipped_reason_not_always_update">Übersprungen, da die Serie keine Aktualisierung benötigt</string>
     <string name="action_search_hint">Suchen…</string>
-    <string name="pref_appearance_summary">Thema, Datums- und Zeitformat</string>
     <string name="pref_reader_summary">Lesemodus, Anzeige, Navigation</string>
     <string name="pref_downloads_summary">Automatische Downloads, im Voraus herunterladen</string>
-    <string name="pref_library_summary">Kategorien, globale Aktualisierungen, Kapitelaktionen</string>
     <string name="crash_screen_restart_application">App neustarten</string>
     <string name="pref_tracking_summary">Einweg-Synchronisation, erweiterte Synchronisation</string>
     <string name="pref_browse_summary">Quellen, Erweiterungen, globale Suche</string>
     <string name="crash_screen_title">Ups!</string>
     <string name="pref_advanced_summary">Absturzprotokolle ausgeben, Akkuverbrauch-Optimierung</string>
-    <string name="pref_backup_summary">Manuelle und automatische Datensicherungen, Speicherplatz</string>
     <string name="crash_screen_description">%s ist auf einen unerwarteten Fehler gestoßen. Wir empfehlen dir, die Absturzprotokolle in unseren Support-Kanal auf Discord zu teilen.</string>
     <string name="pref_security_summary">App-Sperre, sicherer Bildschirm</string>
     <string name="unknown_title">Unbekannter Titel</string>
@@ -729,7 +722,6 @@
     <string name="pref_flash_page_summ">Reduziert Ghosting auf E-Papier-Displays</string>
     <string name="last_auto_backup_info">Zuletzt automatisch gesichert: %s</string>
     <string name="pref_flash_page">Bei Umblättern aufleuchten</string>
-    <string name="label_data_storage">Daten und Speicher</string>
     <string name="action_create">Erstellen</string>
     <string name="action_apply">Anwenden</string>
     <string name="action_revert_to_default">Auf Standard zurücksetzen</string>
@@ -847,7 +839,6 @@
     <string name="artist">Illustrator</string>
     <string name="pref_mark_duplicate_read_chapter_read">Doppeltes gelesenes Kapitel als gelesen markieren</string>
     <string name="action_display_unread_badge">Ungelesene Kapitel</string>
-    <string name="pref_behavior">Verhalten</string>
     <string name="pref_mark_duplicate_read_chapter_read_new">Nach dem Abrufen eines neuen Kapitels</string>
     <string name="pref_mark_duplicate_read_chapter_read_existing">Nach dem Lesen eines Kapitels</string>
 </resources>

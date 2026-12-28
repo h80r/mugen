@@ -120,6 +120,18 @@ class TranslationQueueMigrationTest {
     }
 
     private fun createLegacyTables(driver: JdbcSqliteDriver) {
+        // Migration 33 indexes these two, which every real database already has by version 31
+        driver.execute(
+            null,
+            "CREATE TABLE novels_categories (_id INTEGER PRIMARY KEY, novel_id INTEGER, category_id INTEGER)",
+            0,
+        )
+        driver.execute(
+            null,
+            "CREATE TABLE novel_chapters (_id INTEGER PRIMARY KEY, novel_id INTEGER, " +
+                "date_fetch INTEGER, date_upload INTEGER)",
+            0,
+        )
         driver.execute(
             null,
             """

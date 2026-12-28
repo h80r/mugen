@@ -55,10 +55,8 @@
     <string name="loading">Ładowanie…</string>
     <string name="app_not_available">Aplikacja niedostępna</string>
     <string name="pref_category_general">Ogólne</string>
-    <string name="pref_category_reader">Czytnik</string>
     <string name="pref_category_downloads">Pobieranie</string>
     <string name="pref_category_advanced">Zaawansowane</string>
-    <string name="pref_category_about">O aplikacji</string>
     <string name="pref_library_columns">Rozmiar siatki</string>
     <string name="remove_from_library">Usuń z biblioteki</string>
     <string name="display_mode_chapter">Rozdział %1$s</string>
@@ -369,7 +367,6 @@
     <string name="creating_backup_error">Tworzenie kopii zapasowej zakończone niepowodzeniem</string>
     <string name="pref_category_reading">Czytane</string>
     <string name="sort_by_upload_date">Po dacie dodania</string>
-    <string name="label_data">Dane</string>
     <string name="backup_restore_missing_sources">Brakujące źródła:</string>
     <string name="invalid_backup_file_missing_manga">Kopia zapasowa nie zawiera żadnych wpisów.</string>
     <string name="invalid_backup_file">Nieprawidłowy plik kopii zapasowej:</string>
@@ -403,7 +400,6 @@
     <string name="pref_category_reading_mode">Tryb czytania</string>
     <string name="pref_category_theme">Motyw</string>
     <string name="action_sort_date_added">Po dacie dodania</string>
-    <string name="action_search_settings">Ustawienia szukania</string>
     <string name="spen_next_page">Następna strona</string>
     <string name="spen_previous_page">Poprzednia strona</string>
     <string name="channel_errors">Błędy</string>
@@ -638,10 +634,8 @@
     <string name="pref_tracking_summary">Jednokierunkowa synchronizacja postępu, ulepszona synchronizacja</string>
     <string name="pref_browse_summary">Źródła, rozszerzenia, globalne wyszukiwanie</string>
     <string name="pref_security_summary">Blokada aplikacji, bezpieczny ekran</string>
-    <string name="pref_appearance_summary">Tło, data &amp; format czasu</string>
     <string name="pref_advanced_summary">Zrzuć logi, optymalizacje baterii</string>
     <string name="missing_storage_permission">Nie przyznano uprawnień do przechowywania</string>
-    <string name="pref_backup_summary">Manualna &amp; automatyczna kopia</string>
     <string name="label_read_duration">Czas odczytu</string>
     <string name="label_titles_section">Wpisy</string>
     <string name="label_titles_in_global_update">W globalnej aktualizacji</string>
@@ -659,7 +653,6 @@
     <string name="label_total_chapters">Razem</string>
     <string name="action_search_hint">Szukaj…</string>
     <string name="action_open_random_manga">Otwórz losową pozycję</string>
-    <string name="pref_library_summary">Kategorie, aktualizacja globalna, przesunięcie rozdziału</string>
     <string name="pref_invalidate_download_cache">Odbuduj indeks pobierania</string>
     <string name="fdroid_warning">Kompilacje F-Droid nie są oficjalnie obsługiwane.
 \nNaciśnij, aby dowiedzieć się więcej.</string>
@@ -754,7 +747,6 @@
     <string name="file_null_uri_error">Nie wybrano pliku</string>
     <string name="not_selected">Nie zaznaczone</string>
     <string name="action_sort_tracker_score">Serwisy śledzące</string>
-    <string name="label_data_storage">Dane i pamięć</string>
     <string name="pref_onboarding_guide">Szybka konfiguracja</string>
     <string name="onboarding_permission_ignore_battery_opts_description">Unikaj przerywania długich operacji takich jak pobieranie rozdziałów, aktualizacje bibliotek lub przywracanie kopii zapasowej.</string>
     <string name="onboarding_permission_notifications_description">Otrzymuj powiadomienia ze swojej biblioteki i więcej.</string>

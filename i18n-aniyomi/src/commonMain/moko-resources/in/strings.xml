@@ -5,12 +5,7 @@
     <string name="action_sort_airing_time">Waktu tayang</string>
     <string name="action_reorganize_by">Atur ulang</string>
     <string name="relative_time_now">Sekarang</string>
-    <string name="pref_library_summary">Kategori, pembaruan global, geser chapter</string>
     <string name="pref_library_update_show_tab_badge">Tampilkan jumlah yang belum dilihat/dibaca pada ikon Pembaruan</string>
-    <string name="label_player_settings">Pengaturan pemutar</string>
-    <string name="action_search_player_settings">Cari pengaturan pemutar</string>
-    <string name="pref_player_internal">Pemutar internal</string>
-    <string name="pref_player_internal_summary">Kemajuan, kontrol, orientasi</string>
     <string name="pref_progress_mark_as_seen">kapan menandai episode telah dilihat</string>
     <string name="pref_preserve_watching_position">Posisi menonton episode terlihat</string>
     <string name="pref_category_player_orientation">Orientasi/arah</string>
@@ -53,7 +48,6 @@
     <string name="pref_always_use_external_player">Selalu gunakan pemutaran eksternal</string>
     <string name="pref_external_player_preference">Pemilihan pemutaran eksternal</string>
     <string name="pref_player_gestures">Gestur</string>
-    <string name="pref_player_gestures_summary">Mencari, ketuk dua kali, kontrol media</string>
     <string name="pref_category_player_sliders">Penggeser</string>
     <string name="enable_volume_brightness_gestures">Ubah volume dan gestur kecerahan</string>
     <string name="pref_controls_swap_vol_brightness">Tukar penggeser volume dan kecerahan</string>
@@ -81,8 +75,6 @@
     <string name="pref_media_playpause">Putar/Jeda</string>
     <string name="pref_media_next">Selanjutnya</string>
     <string name="pref_media_info">Bila kontrol media diatur ke Kustom, kontrol tersebut dapat dihubungkan melalui input.conf. Kode kuncinya adalah 0x10004 untuk sebelumnya, 0x10005 untuk putar/jeda, dan 0x10006 untuk berikutnya.</string>
-    <string name="pref_player_decoder">Dekoder</string>
-    <string name="pref_player_decoder_summary">Dekode perangkat keras, format piksel, debanding</string>
     <string name="pref_try_hw">Coba dekoding hardware</string>
     <string name="pref_gpu_next_title">Aktifkan gpu-next</string>
     <string name="pref_gpu_next_subtitle">Backend rendering video baru</string>
@@ -94,7 +86,6 @@
     <string name="pref_use_yuv420p_title">Gunakan format piksel YUV420P</string>
     <string name="pref_use_yuv420p_subtitle">Mungkin memperbaiki layar hitam pada beberapa codec video, juga dapat meningkatkan kinerja dengan mengorbankan kualitas</string>
     <string name="pref_player_subtitle">Subtitel</string>
-    <string name="pref_player_subtitle_summary">Bahasa pilihan, daftar putih, daftar hitam</string>
     <string name="pref_player_subtitle_lang">Bahasa pilihan</string>
     <string name="pref_player_subtitle_lang_info">Bahasa subtitel akan dipilih secara default pada video dengan beberapa subtitel. Kode bahasa dua atau tiga huruf berfungsi. Beberapa nilai dapat dibatasi dengan koma.</string>
     <string name="pref_player_subtitle_whitelist">Daftar putih</string>
@@ -102,7 +93,6 @@
     <string name="pref_player_subtitle_blacklist">Daftar hitam</string>
     <string name="pref_player_subtitle_blacklist_info">Daftar hitam untuk subtitel. Jika daftar hitam ditetapkan, semua subtitel yang berisi kata yang masuk daftar hitam akan disaring. Beberapa nilai dapat dibatasi dengan koma.</string>
     <string name="pref_player_audio">Suara</string>
-    <string name="pref_player_audio_summary">Bahasa pilihan, koreksi nada, saluran audio</string>
     <string name="pref_player_audio_lang">Bahasa pilihan</string>
     <string name="pref_player_audio_lang_info">Bahasa audio akan dipilih secara default pada video dengan beberapa aliran audio. Kode bahasa dua atau tiga huruf berfungsi. Beberapa nilai dapat dibatasi dengan koma.</string>
     <string name="pref_player_audio_pitch_correction">Aktifkan koreksi nada audio</string>
@@ -131,7 +121,6 @@
     <string name="pref_player_custom_button_startup">Saat memulai</string>
     <string name="pref_player_custom_button_id">(ID: %d)</string>
     <string name="pref_player_advanced">Lanjutan</string>
-    <string name="pref_player_advanced_summary">Berkas pengguna, mpv.conf, input.conf</string>
     <string name="pref_mpv_conf">ubah konfigurasi MPV file untuk lebih lanjut di pengaturan pemutaran</string>
     <string name="pref_reset_mpv_conf">Setel ulang file konfigurasi MPV</string>
     <string name="pref_mpv_input">Edit file input MPV untuk konfigurasi pemetaan keyboard</string>
@@ -272,8 +261,6 @@
     <string name="action_download_unseen">Unduh episode yang belum dilihat</string>
     <string name="action_bookmark_episode">tandai episode</string>
     <string name="action_remove_bookmark_episode">hapus tanda di episode</string>
-    <string name="action_edit_anime_categories">Ubah kategori anime</string>
-    <string name="action_edit_manga_categories">ubah kategori manga</string>
     <string name="action_view_episodes">Lihat Episode</string>
     <string name="action_previous_episode">Episode sebelumnya</string>
     <string name="action_play">Putar</string>
@@ -418,7 +405,6 @@
     <string name="non_library_settings">Semua entri telah dibaca/ditonton</string>
     <string name="action_add_repo_message">Tambahkan repo ke %s. Ini harus berupa URL yang diakhiri dengan \"index.min.json\".</string>
     <string name="action_sort_last_manga_update">Pembaruan manga terakhir</string>
-    <string name="pref_behavior">Perilaku bab</string>
     <string name="manga">Komik</string>
     <string name="action_show_manga">Tampilkan manga</string>
     <string name="action_display_show_continue_reading_button">Tombol Lanjutkan untuk menonton/membaca</string>
@@ -484,10 +470,8 @@
     <string name="player_hoster_tap_to_load">Ketuk untuk memuat video</string>
     <string name="player_hoster_failed">Gagal memuat video</string>
     <string name="player_sheets_qualities_title">Kualitas</string>
-    <string name="label_player">Player</string>
     <string name="player_sheets_chapters_title">Bab</string>
     <string name="type">Jenis</string>
-    <string name="pref_behavior_episode">Perilaku episode</string>
     <string name="pref_mark_duplicate_seen_episode_seen">Tandai episode yang sudah ditonton sebagai sudah ditonton</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">Setelah menonton episode</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">Setelah mengambil episode baru</string>
