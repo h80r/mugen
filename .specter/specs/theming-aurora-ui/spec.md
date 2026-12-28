@@ -125,3 +125,16 @@ Where blur is unavailable, the system SHALL use an opaque container for Aurora p
 - GIVEN a device below API 31, E-Ink mode, or battery saver on
 - WHEN an Aurora panel or dialog opens
 - THEN its background is opaque and the content behind cannot be read through it
+
+### Requirement: Home hub welcome empty state uses media-appropriate wording
+The system SHALL show reading-appropriate wording ("read"/"ler") on the Home hub empty-state welcome card for the manga and novel sections, and watching-appropriate wording ("watch"/"assistir") only for the anime section.
+
+#### Scenario: Manga and Novel empty state does not say "watch"
+- GIVEN a user has no manga (or no novel) in their library
+- WHEN the Home > Manga (or Home > Novel) empty-state welcome card renders
+- THEN its title reads "Comece a ler" / "Start reading", not "Comece a assistir" / "Start watching", and its subtitle does not mention watching
+
+#### Scenario: Anime empty state keeps watching wording
+- GIVEN a user has no anime in their library
+- WHEN the Home > Anime empty-state welcome card renders
+- THEN its title and subtitle retain the existing watching-appropriate wording, unaffected by the manga/novel change

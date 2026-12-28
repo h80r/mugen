@@ -1516,7 +1516,6 @@
     <string name="aurora_no_new_chapters">Nenhum capítulo novo</string>
     <string name="aurora_no_new_episodes">Nenhum episódio novo</string>
     <string name="aurora_nothing_to_continue">Nada para continuar assistindo</string>
-    <string name="aurora_open_source">Código aberto</string>
     <string name="aurora_pinned_badge">FIXADO</string>
     <string name="aurora_pinned_sources">Fontes fixadas</string>
     <string name="aurora_play">Reproduzir</string>
@@ -1567,6 +1566,7 @@
     <string name="aurora_welcome_back">Bem-vindo de volta</string>
     <string name="aurora_welcome_subtitle">Adicione fontes e encontre algo interessante</string>
     <string name="aurora_welcome_title">Comece a assistir</string>
+    <string name="aurora_welcome_title_reading">Comece a ler</string>
     <string name="achievement_achievement_collector_desc">50 conquistas</string>
     <string name="achievement_achievement_collector_title">Colecionador de conquistas</string>
     <string name="achievement_achievement_hunter_desc">25 conquistas</string>

@@ -1412,7 +1412,6 @@
     <string name="aurora_greeting_decoration_flowers">زهور</string>
     <string name="aurora_greeting_italic">تحية مائلة</string>
     <string name="aurora_recently_watched">شوهد مؤخراً</string>
-    <string name="aurora_open_source">مفتوح المصدر</string>
     <string name="aurora_episode_progress">الحلقة %s</string>
     <string name="aurora_tap_to_change">اضغط للتغيير</string>
     <string name="aurora_nothing_to_continue">لا يوجد شيء لمتابعة المشاهدة</string>
@@ -1704,6 +1703,7 @@
     <string name="aurora_download_paused">متوقف مؤقتاً</string>
     <string name="aurora_download_pending">%d معلق</string>
     <string name="aurora_welcome_title">ابدأ المشاهدة</string>
+    <string name="aurora_welcome_title_reading">ابدأ القراءة</string>
     <string name="aurora_welcome_subtitle">أضف مصادر وابحث عن شيء مثير للاهتمام</string>
     <string name="aurora_browse_sources">ربط المستودع</string>
     <string name="aurora_add_extension">إضافة إضافة</string>

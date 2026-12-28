@@ -58,6 +58,7 @@ import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.ui.model.HomeHeroCtaMode
 import eu.kanade.domain.ui.model.HomeHeroMode
 import eu.kanade.domain.ui.model.HomeHubRecentCardMode
@@ -813,7 +814,11 @@ private fun HomeHubScreen(
         ) {
             if (showWelcome) {
                 item(key = "welcome", contentType = "home_hub_welcome") {
-                    WelcomeSection(onBrowseClick = onBrowseClick, onExtensionClick = onExtensionClick)
+                    WelcomeSection(
+                        section = section,
+                        onBrowseClick = onBrowseClick,
+                        onExtensionClick = onExtensionClick,
+                    )
                 }
                 // Онбординг не должен лишать discovery: тизер под приветственным блоком.
                 if (shouldShowForYouSection(state.discoveryEnabled)) {
@@ -1186,7 +1191,11 @@ private fun HomeHubScreen(
 }
 
 @Composable
-private fun WelcomeSection(onBrowseClick: () -> Unit, onExtensionClick: () -> Unit) {
+private fun WelcomeSection(
+    section: HomeHubSection,
+    onBrowseClick: () -> Unit,
+    onExtensionClick: () -> Unit,
+) {
     val colors = AuroraTheme.colors
     val appHaptics = LocalAppHaptics.current
     val auroraAdaptiveSpec = rememberAuroraAdaptiveSpec()
@@ -1206,7 +1215,7 @@ private fun WelcomeSection(onBrowseClick: () -> Unit, onExtensionClick: () -> Un
             Icon(Icons.Outlined.VideoLibrary, null, tint = colors.accent, modifier = Modifier.size(80.dp))
             Spacer(Modifier.height(24.dp))
             Text(
-                stringResource(AYMR.strings.aurora_welcome_title),
+                stringResource(resolveWelcomeTitle(section)),
                 color = colors.textPrimary,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
@@ -1274,6 +1283,13 @@ internal data class HomeHubFilteredContent(
     val discoveryPool: List<HomeHubDiscoveryItem> = emptyList(),
     val isFiltering: Boolean,
 )
+
+internal fun resolveWelcomeTitle(section: HomeHubSection): StringResource = when (section) {
+    HomeHubSection.Anime -> AYMR.strings.aurora_welcome_title
+    HomeHubSection.Manga,
+    HomeHubSection.Novel,
+    -> AYMR.strings.aurora_welcome_title_reading
+}
 
 internal fun resolveHomeHubFilteredContent(
     hero: HomeHubHero?,

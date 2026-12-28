@@ -1442,6 +1442,7 @@
     <string name="aurora_welcome_back">Qué bueno verte de nuevo</string>
     <string name="aurora_welcome_subtitle">Agrega fuentes y encuentra algo interesante</string>
     <string name="aurora_welcome_title">Empieza a ver</string>
+    <string name="aurora_welcome_title_reading">Empieza a leer</string>
     <string name="for_you_added_snackbar">Se agregó «%1$s» a la biblioteca</string>
     <string name="for_you_all_picks">Todas las recomendaciones</string>
     <string name="for_you_collage_reroll">Mezclar recomendaciones</string>
@@ -2762,7 +2763,6 @@
     <string name="aurora_details">Detalles</string>
     <string name="aurora_view_all">Ver todo</string>
     <string name="aurora_nickname_font_size">Tamaño del apodo: %s</string>
-    <string name="aurora_open_source">Abrir fuente</string>
     <string name="aurora_tap_to_change">Toca para cambiar</string>
     <string name="aurora_nothing_to_continue">No hay nada para seguir viendo</string>
     <string name="aurora_add_anime_to_library">Añade anime a tu biblioteca para verlo aquí</string>

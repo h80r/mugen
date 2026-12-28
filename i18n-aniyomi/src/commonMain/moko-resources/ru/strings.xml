@@ -1381,7 +1381,6 @@
     <string name="aurora_greeting_decoration_flowers">Цветочки</string>
     <string name="aurora_greeting_italic">Курсив для приветствия</string>
     <string name="aurora_recently_watched">Недавно просмотренные</string>
-    <string name="aurora_open_source">Открыть источник</string>
     <string name="aurora_episode_progress">Эпизод %s</string>
     <string name="aurora_tap_to_change">Нажмите для изменения</string>
     <string name="aurora_nothing_to_continue">Нечего продолжать</string>
@@ -1724,6 +1723,7 @@
     
     <!-- Welcome Screen -->
     <string name="aurora_welcome_title">Начните смотреть</string>
+    <string name="aurora_welcome_title_reading">Начните читать</string>
     <string name="aurora_welcome_subtitle">Добавьте источники и найдите что-нибудь интересное</string>
     <string name="aurora_browse_sources">Включить репозиторий</string>
     <string name="aurora_add_extension">Добавить расширение</string>
