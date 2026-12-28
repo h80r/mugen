@@ -1776,6 +1776,12 @@
     <string name="aurora_nickname_effect_cloud">Cloud</string>
     <string name="aurora_nickname_effect_ribbon">Ribbon</string>
     <string name="aurora_nickname_effect_sakura">Sakura</string>
+    <string name="aurora_nickname_effect_aurora_crown">Aurora Crown</string>
+    <string name="aurora_nickname_effect_glitch_rune">Glitch Rune</string>
+    <string name="aurora_nickname_effect_cipher">Cipher Sigil</string>
+    <string name="aurora_nickname_effect_trinity_prism">Trinity Prism</string>
+    <string name="aurora_nickname_effect_shadow_crown">Shadow Crown</string>
+    <string name="aurora_nickname_effect_rank_sigils">Rank Sigils</string>
     <string name="aurora_nickname_apply">Apply</string>
     <string name="aurora_nickname_cancel">Cancel</string>
     <string name="aurora_change_greeting_style">Customize Greeting</string>
