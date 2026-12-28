@@ -1141,7 +1141,7 @@ data object AnimeLibraryTab : Tab {
                             }
                         },
                         onGlobalSearchClicked = {
-                            navigator.push(GlobalNovelSearchScreen(novelState.searchQuery ?: ""))
+                            navigator.push(GlobalNovelSearchScreen(novelState.searchQuery?.trim().orEmpty()))
                         },
                         onContinueReadingClicked = { item: eu.kanade.presentation.library.novel.NovelLibraryItem ->
                             if (!continueActionGuard.inFlight) {

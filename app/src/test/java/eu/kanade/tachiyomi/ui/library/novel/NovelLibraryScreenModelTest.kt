@@ -170,6 +170,52 @@ class NovelLibraryScreenModelTest {
     }
 
     @Test
+    fun `search keeps spaces in the live query`() = runTest(testDispatcher) {
+        val screenModel = trackedNovelLibraryScreenModel(
+            getLibraryNovel = getLibraryNovel,
+            chapterRepository = chapterRepository,
+            basePreferences = basePreferences,
+            libraryPreferences = libraryPreferences,
+            hasDownloadedChapters = { false },
+            downloadedIdsDispatcher = testDispatcher,
+        )
+
+        screenModel.search("Second ")
+        screenModel.state.value.searchQuery shouldBe "Second "
+
+        screenModel.search("Second Story")
+        screenModel.state.value.searchQuery shouldBe "Second Story"
+    }
+
+    @Test
+    fun `search ignores outer spaces when filtering and treats blank input as no search`() = runTest(testDispatcher) {
+        val first = libraryNovel(id = 1L, title = "First Novel")
+        val second = libraryNovel(id = 2L, title = "The Second")
+        libraryFlow.value = listOf(first, second)
+
+        val screenModel = trackedNovelLibraryScreenModel(
+            getLibraryNovel = getLibraryNovel,
+            chapterRepository = chapterRepository,
+            basePreferences = basePreferences,
+            libraryPreferences = libraryPreferences,
+            hasDownloadedChapters = { false },
+            downloadedIdsDispatcher = testDispatcher,
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        listOf("Second ", "id:2 ").forEach { query ->
+            screenModel.search(query)
+            testDispatcher.scheduler.advanceUntilIdle()
+            screenModel.state.value.items.shouldContainExactly(libraryNovelItem(id = 2L, title = "The Second"))
+        }
+
+        screenModel.search("   ")
+        testDispatcher.scheduler.advanceUntilIdle()
+        screenModel.state.value.searchQuery shouldBe null
+        screenModel.state.value.items.size shouldBe 2
+    }
+
+    @Test
     fun `search waits for debounce before filtering items`() = runTest(testDispatcher) {
         val first = libraryNovel(id = 1L, title = "First Novel")
         val second = libraryNovel(id = 2L, title = "Second Story")

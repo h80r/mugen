@@ -320,7 +320,10 @@ class NovelLibraryScreenModel(
 
                         combine(
                             baseLibraryFlow,
-                            state.map { it.searchQuery }.distinctUntilChanged().leadingDebounce(searchDebounceMillis),
+                            // The live query keeps spaces for the text field; matching ignores the outer ones.
+                            state.map { it.searchQuery?.trim() }
+                                .distinctUntilChanged()
+                                .leadingDebounce(searchDebounceMillis),
                         ) { baseLibrary, searchQuery ->
                             val librarySearchQuery = searchQuery?.let(::LibrarySearchQuery)
                             // F4: with no active query the per-category lists are unchanged -
@@ -454,7 +457,7 @@ class NovelLibraryScreenModel(
 
     fun search(query: String?) {
         mutableState.update { current ->
-            current.copy(searchQuery = query?.trim().orEmpty().ifBlank { null })
+            current.copy(searchQuery = query?.ifBlank { null })
         }
     }
 
