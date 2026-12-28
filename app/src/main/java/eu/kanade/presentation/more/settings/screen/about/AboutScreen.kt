@@ -21,7 +21,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +42,7 @@ import eu.kanade.presentation.more.settings.SettingsScaffold
 import eu.kanade.presentation.more.settings.SettingsUiStyle
 import eu.kanade.presentation.more.settings.canScroll
 import eu.kanade.presentation.more.settings.rememberResolvedSettingsUiStyle
+import eu.kanade.presentation.more.settings.screen.resolveSearchableSettingsBackPress
 import eu.kanade.presentation.more.settings.settingsAccentColor
 import eu.kanade.presentation.more.settings.settingsCardContainerColor
 import eu.kanade.presentation.more.settings.settingsTitleColor
@@ -70,6 +70,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.domain.release.service.AppUpdatePreferences
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.LinkIcon
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.padding
@@ -120,9 +121,12 @@ object AboutScreen : Screen() {
 
         Box(modifier = Modifier.fillMaxSize()) {
             SettingsScaffold(
-                title = stringResource(MR.strings.pref_category_about),
+                title = stringResource(AYMR.strings.settings_about_and_help),
                 uiStyle = uiStyle,
-                onBackPressed = if (handleBack != null) handleBack::invoke else null,
+                onBackPressed = resolveSearchableSettingsBackPress(
+                    handleBack = handleBack,
+                    navigatorPop = { navigator.pop() },
+                ),
                 topBarCanScroll = { state.canScroll() },
             ) { contentPadding ->
                 ScrollbarLazyColumn(
@@ -225,6 +229,17 @@ object AboutScreen : Screen() {
                                 onPreferenceClick = { uriHandler.openUri(RELEASE_URL) },
                             )
                         }
+                    }
+
+                    item {
+                        TextPreferenceWidget(
+                            modifier = itemModifier,
+                            title = stringResource(AYMR.strings.help_github_issues_title),
+                            subtitle = "https://github.com/h80r/mugen/issues",
+                            onPreferenceClick = {
+                                uriHandler.openUri("https://github.com/h80r/mugen/issues")
+                            },
+                        )
                     }
 
                     item {

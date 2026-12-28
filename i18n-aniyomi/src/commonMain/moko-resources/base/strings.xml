@@ -101,19 +101,19 @@
     <string name="pref_library_update_show_tab_badge">Show unseen/unread count on Updates icon</string>
     <string name="pref_aurora_library_immersive_mode">Immersive mode</string>
     <string name="pref_aurora_library_immersive_mode_summary">Hide the top chrome and bottom navigation while scrolling, but keep categories visible.</string>
-    <string name="pref_disable_home_header_scroll_hide">Pin home header</string>
+    <string name="pref_disable_home_header_scroll_hide">Pin the Explore header</string>
     <string name="pref_disable_home_header_scroll_hide_summary">Keep the home screen greeting header always visible and prevent it from hiding when scrolling.</string>
-    <string name="pref_aurora_library_swipe_switches_categories">Swipe switches categories</string>
+    <string name="pref_aurora_library_swipe_switches_categories">Swipe to change category</string>
     <string name="pref_aurora_library_swipe_switches_categories_summary">Use horizontal swipes on the library to switch between categories. Past the last or first category, the swipe moves to the next or previous section (anime/manga/novels).</string>
     <string name="action_display_full_number_of_items">Show full number in library categories</string>
     <string name="action_display_full_number_of_items_summary">Show the exact count instead of 99+, for example 123.</string>
     <string name="action_display_grouped_number_of_items">Group digits in the number</string>
     <string name="action_display_grouped_number_of_items_summary">Add a thousands separator, for example 1234 → 1 234.</string>
     <string name="pref_category_delete_chapters">Delete chapters/episodes</string>
-    <string name="pref_remove_after_marked_as_read">After manually marked as read/watched</string>
+    <string name="pref_remove_after_marked_as_read">When manually marked as read/seen</string>
     <string name="pref_remove_after_read">After reading/watching automatically delete</string>
-    <string name="pref_remove_bookmarked_chapters">Allow deleting bookmarked chapters/episodes</string>
-    <string name="pref_auto_update_manga_sync">Update progress after reading/watching</string>
+    <string name="pref_remove_bookmarked_chapters">Also delete bookmarked ones</string>
+    <string name="pref_auto_update_manga_sync">Send progress to the tracker after reading or watching</string>
     <string name="pref_auto_update_manga_on_mark_read">Update progress when marked as read/watched</string>
     <string name="pref_clear_chapter_cache">Clear chapter and episode cache</string>
     <string name="pref_auto_clear_chapter_cache">Clear episode/chapter cache on app launch</string>
@@ -127,16 +127,8 @@
     <string name="download_queue_size_warning">Warning: large bulk downloads may lead to sources becoming slower and/or blocking Aniyomi. Tap to learn more.</string>
     <string name="pref_invalidate_download_cache_summary">Force app to recheck downloaded chapters and episodes</string>
     <!-- Settings IA - domain groups -->
-    <string name="pref_category_reading_domain">Reading</string>
-    <string name="pref_reading_domain_summary">Manga, novel, and video reader settings</string>
     <string name="label_video_reading">Video</string>
     <string name="label_sources_browse">Sources</string>
-    <string name="pref_category_library_data">Library &amp; Data</string>
-    <string name="pref_library_data_summary">Library, downloads, storage &amp; backup</string>
-    <string name="pref_category_connections">Connections</string>
-    <string name="pref_connections_summary">Tracking, sources &amp; browsing</string>
-    <string name="pref_category_system">System</string>
-    <string name="pref_system_summary">Security, advanced settings, about</string>
     <!-- Advanced settings tabs -->
     <string name="advanced_tab_system">System</string>
     <string name="advanced_tab_data_cache">Data &amp; cache</string>
@@ -145,7 +137,7 @@
     <string name="label_player_settings">Player settings</string>
     <string name="label_player">Player</string>
     <string name="action_search_player_settings">Search player settings</string>
-    <string name="pref_player_settings_summary">Internal player, gestures, decoders, subtitles, layout</string>
+    <string name="pref_player_settings_summary">Playback, gestures, subtitles, player look</string>
     <!-- Player settings - internal player -->
     <string name="pref_player_internal">Internal player</string>
     <string name="pref_player_internal_summary">Progress, controls, orientation, layout</string>
@@ -171,9 +163,9 @@
     <string name="pref_controls_display_volume_percentage">Display volume as percentage</string>
     <string name="pref_remember_brightness">Remember and switch to the last used brightness</string>
     <string name="pref_remember_volume">Remember and switch to the last used volume</string>
-    <string name="pref_hosters">Hosters</string>
-    <string name="pref_hosters_show_failure">Display failed hosters</string>
-    <string name="pref_hosters_show_empty">Display empty hosters</string>
+    <string name="pref_hosters">Video servers</string>
+    <string name="pref_hosters_show_failure">Show servers that failed</string>
+    <string name="pref_hosters_show_empty">Show servers with no video</string>
     <string name="pref_hoster_source_filter">Source filter</string>
     <string name="pref_hoster_source_all">All sources</string>
     <string name="pref_hoster_source_cdn_only">CDN only ([C] prefix)</string>
@@ -182,7 +174,7 @@
     <string name="pref_player_hide_controls">Hide player controls when opening the player</string>
     <string name="pref_show_system_bar">Show system status bar with controls</string>
     <string name="pref_reduce_motion">Reduce player animation</string>
-    <string name="pref_player_time_to_disappear">Hide player controls time</string>
+    <string name="pref_player_time_to_disappear">Time until the controls hide</string>
     <string name="pref_player_time_to_disappear_summary">%1$s ms</string>
     <string name="pref_panel_opacity">Panel opacity</string>
     <string name="pref_category_player_chrome">Optional chrome</string>
@@ -219,8 +211,8 @@
     <string name="pref_category_intro_skip">Intro skip</string>
     <string name="pref_enable_intro_skip">Enable intro skip</string>
     <string name="pref_enable_auto_skip_ani_skip">Enable auto skip</string>
-    <string name="pref_enable_netflix_style_aniskip">Enable Netflix style</string>
-    <string name="pref_waiting_time_aniskip">Button timeout</string>
+    <string name="pref_enable_netflix_style_aniskip">Show a countdown button to skip the opening</string>
+    <string name="pref_waiting_time_aniskip">Countdown time</string>
     <string name="pref_waiting_time_aniskip_5">5 seconds</string>
     <string name="pref_waiting_time_aniskip_6">6 seconds</string>
     <string name="pref_waiting_time_aniskip_7">7 seconds</string>
@@ -234,7 +226,7 @@
     <string name="pref_enable_pip">Enable the use of PiP mode</string>
     <string name="pref_pip_episode_toasts">Show episode toasts when switching episodes in PiP mode</string>
     <string name="pref_pip_on_exit">Automatically switch to PiP mode on exiting the player</string>
-    <string name="pref_pip_replace_with_previous">Replaces the "Skip 10 seconds" option with "Previous episode"</string>
+    <string name="pref_pip_replace_with_previous">In PiP, replace \"Skip 10 seconds\" with \"Previous episode\"</string>
     <string name="pref_category_external_player">External player</string>
     <string name="pref_always_use_external_player">Always use external player</string>
     <string name="pref_always_ask_on_episode_click">Always ask video quality on episode click</string>
@@ -245,21 +237,21 @@
     <string name="pref_category_player_sliders">Sliders</string>
     <string name="enable_volume_brightness_gestures">Enable Volume and Brightness Gestures</string>
     <string name="pref_controls_swap_vol_brightness">Swap volume and brightness slider</string>
-    <string name="pref_category_player_seeking">Seeking</string>
+    <string name="pref_category_player_seeking">Skipping</string>
     <string name="enable_horizontal_seek_gesture">Enable Horizontal Seek Gesture</string>
     <string name="enable_horizontal_seek_gesture_summary">Swipe left or right to rewind or fast-forward</string>
-    <string name="pref_show_seekbar">Show seekbar when seeking</string>
+    <string name="pref_show_seekbar">Show the progress bar while skipping</string>
     <string name="pref_default_intro_length">Default skip intro length</string>
     <string name="pref_intro_length">Skip intro length</string>
-    <string name="pref_skip_length">Double tap to skip length</string>
+    <string name="pref_skip_length">How far a double tap skips</string>
     <string name="pref_skip_30" translatable="false">30s</string>
     <string name="pref_skip_20" translatable="false">20s</string>
     <string name="pref_skip_10" translatable="false">10s</string>
     <string name="pref_skip_5" translatable="false">5s</string>
     <string name="pref_skip_3" translatable="false">3s</string>
     <string name="pref_skip_disable">Disable</string>
-    <string name="pref_player_smooth_seek">Enable precise seeking</string>
-    <string name="pref_player_smooth_seek_summary">When enabled, seeking will not focus on keyframes, leading to slower but precise seeking</string>
+    <string name="pref_player_smooth_seek">Precise skipping</string>
+    <string name="pref_player_smooth_seek_summary">Stops at the exact point, but is slower</string>
     <string name="pref_category_double_tap">Double tap</string>
     <string name="pref_left_double_tap">Double tap (left)</string>
     <string name="pref_center_double_tap">Double tap (center)</string>
@@ -294,7 +286,7 @@
     <string name="pref_try_hw">Try hardware decoding</string>
     <string name="pref_gpu_next_title">Enable gpu-next</string>
     <string name="pref_gpu_next_subtitle">A new video rendering backend</string>
-    <string name="pref_debanding_title">Debanding</string>
+    <string name="pref_debanding_title">Reduce color banding (debanding)</string>
     <string name="pref_debanding_none">None</string>
     <string name="pref_debanding_cpu">CPU</string>
     <string name="pref_debanding_gpu">GPU</string>
@@ -328,9 +320,9 @@
     <string name="pref_player_subtitle_invalid_lang">Invalid code: \"%s\"</string>
     <string name="pref_player_subtitle_exact_match">Prefer exact subtitle match</string>
     <string name="pref_player_subtitle_exact_match_summary">Pick the subtitle whose language label matches the preferred locale exactly before looser matches</string>
-    <string name="pref_player_subtitle_whitelist">Whitelist</string>
+    <string name="pref_player_subtitle_whitelist">Prefer subtitles with these words</string>
     <string name="pref_player_subtitle_whitelist_info">Whitelist for subtitles. If a whitelist is defined, the first subtitle that contains a whitelisted word will be used. Multiple values can be delimited by a comma.</string>
-    <string name="pref_player_subtitle_blacklist">Blacklist</string>
+    <string name="pref_player_subtitle_blacklist">Ignore subtitles with these words</string>
     <string name="pref_player_subtitle_blacklist_info">Blacklist for subtitles. If a blacklist is defined, all subtitles that contains a blacklisted word will be filtered out. Multiple values can be delimited by a comma.</string>
     <!-- Player settings - Audio -->
     <string name="pref_player_audio">Audio</string>
@@ -631,7 +623,7 @@
 
     <!-- Novel Reader Settings Screen -->
     <string name="pref_category_novel_reader">Novel Reader</string>
-    <string name="pref_novel_reader_summary">Novel reading settings</string>
+    <string name="pref_novel_reader_summary">Text, theme, navigation, narration</string>
     <string name="novel_reader_tab_text">Text</string>
     <string name="novel_reader_tab_translation">Translation</string>
     <string name="novel_reader_tab_navigation">Navigation</string>
@@ -770,7 +762,7 @@
     <string name="novel_reader_renderer_disabled_page_mode_summary">Unavailable while Page mode is enabled.</string>
     <string name="novel_reader_renderer_disabled_webview_summary">Unavailable while the chapter is currently opened in WebView.</string>
     <string name="novel_reader_renderer_disabled_bionic_summary">Unavailable while Bionic reading is enabled.</string>
-    <string name="novel_reader_settings_surface_strategy">Settings availability</string>
+    <string name="novel_reader_settings_surface_strategy">Quick dialog and global settings</string>
     <string name="novel_reader_quick_dialog_global_policy_summary">Detailed source-alignment and chapter-cache policies stay in global settings; this quick dialog is reserved for frequently changed in-reader controls.</string>
     <string name="novel_reader_global_settings_quick_dialog_summary">Global settings keep long-lived defaults like source alignment and chapter cache; the in-reader quick dialog focuses on adjustments you change while reading.</string>
     <string name="novel_reader_auto_scroll">Auto-scroll</string>
@@ -829,8 +821,8 @@
     <string name="novel_reader_book_mode_prepare_book_summary">Download and prepare the remaining chapters so the whole book can be read offline</string>
     <string name="novel_reader_book_mode_section_failed">This chapter could not be loaded</string>
     <string name="novel_reader_book_mode_section_retry">Retry</string>
-    <string name="pref_auto_compile_local_epub_book">(Experimental) Auto-compile local EPUB/FB2 books</string>
-    <string name="pref_auto_compile_local_epub_book_summary">When disabled, imported local files remain as individual chapters</string>
+    <string name="pref_auto_compile_local_epub_book">Join EPUB/FB2 chapters into one book (experimental)</string>
+    <string name="pref_auto_compile_local_epub_book_summary">When off, chapters stay separate</string>
     <string name="novel_book_make">Make book (experimental)</string>
     <string name="novel_book_rebuild">Rebuild book (experimental)</string>
     <string name="novel_book_building">Compiling book…</string>
@@ -1390,7 +1382,7 @@
     <string name="pref_start_screen">Start Screen</string>
     <string name="pref_launch_resume_card">Resume card on launch</string>
     <string name="pref_launch_resume_card_summary">Shows the last title read or watched for 5 seconds</string>
-    <string name="pref_library_start_media_type">Media type when opening Titles</string>
+    <string name="pref_library_start_media_type">Section shown when opening Titles</string>
     <string name="pref_library_start_media_type_last_seen">Last seen</string>
     <string name="pref_show_anime_section">Show anime section</string>
     <string name="pref_show_manga_section">Show manga section</string>
@@ -1522,12 +1514,12 @@
     <string name="pref_hide_in_manga_library_items">Hide manga entries already in library</string>
     <string name="pref_hide_in_anime_library_items">Hide anime entries already in library</string>
     <string name="pref_hide_in_novel_library_items">Hide novel entries already in library</string>
-    <string name="pref_title_carousel_enabled">Swipe between titles in source browser</string>
+    <string name="pref_title_carousel_enabled">Swipe from title to title when browsing a source</string>
     <string name="action_order_by_episode_number">By episode number</string>
     <string name="action_start_download_externally">Use external downloader</string>
     <string name="action_start_download_internally">Use internal downloader</string>
     <string name="pref_nav_bar_show_tab">Show %s on the bar</string>
-    <string name="pref_nav_bar_show_tab_summary">When off, it is listed in More</string>
+    <string name="pref_nav_bar_show_tab_summary">When off, the tab is in More</string>
     <string name="pref_category_motion">Motion</string>
     <string name="pref_navigation_transition_mode">Navigation transition mode</string>
     <string name="pref_navigation_transition_mode_summary">Auto uses Modern and falls back to Legacy in Battery Saver</string>
@@ -1699,15 +1691,15 @@
     <string name="theme_cottoncandy">Cotton Candy</string>
     <string name="theme_mocha">Mocha</string>
     <string name="pref_behavior_episode">Episode behavior</string>
-    <string name="pref_episode_swipe_end">Episode on swipe to right</string>
-    <string name="pref_episode_swipe_start">Episode on swipe to left</string>
-    <string name="pref_mark_duplicate_seen_episode_seen">Mark duplicate seen episode as seen</string>
+    <string name="pref_episode_swipe_end">Action when swiping an episode right</string>
+    <string name="pref_episode_swipe_start">Action when swiping an episode left</string>
+    <string name="pref_mark_duplicate_seen_episode_seen">Mark other copies of an episode as seen</string>
     <string name="pref_mark_duplicate_seen_episode_seen_existing">After watching an episode</string>
     <string name="pref_mark_duplicate_seen_episode_seen_new">After fetching new episode</string>
     <string name="pref_library_season">Season</string>
-    <string name="pref_update_seasons_refresh">Update seasons with episodes on refresh</string>
-    <string name="pref_update_seasons_update">Update seasons with episodes on library update</string>
-    <string name="pref_category_hide_hidden">Hide hidden categories from categories and storage screen</string>
+    <string name="pref_update_seasons_refresh">Include seasons when refreshing the anime page</string>
+    <string name="pref_update_seasons_update">Include seasons when updating the library</string>
+    <string name="pref_category_hide_hidden">Do not list hidden categories in Categories and Storage</string>
     <string name="pref_update_anime_release_grace_period">Expected anime release grace period</string>
     <string name="data_saver_exclude">Exclude from data saver</string>
     <string name="data_saver_stop_exclude">Stop excluding from data saver</string>
@@ -1750,7 +1742,7 @@
     <string name="notification_background_update_failed">Failed to update background</string>
     <string name="action_fillermark_episode">Fillermark episode</string>
     <string name="action_remove_fillermark_episode">Unfillermark episode</string>
-    <string name="pref_download_fillermarked_items">Allow downloading of fillermarked episodes</string>
+    <string name="pref_download_fillermarked_items">Also download episodes marked as filler</string>
     <string name="show_episode_previews">Episode thumbnails</string>
     <string name="show_episode_summaries">Episode summaries</string>
 
@@ -2148,7 +2140,6 @@
 
     <!-- Settings Screen -->
     <string name="aurora_settings">Settings</string>
-    <string name="aurora_customize_experience">Customize your experience</string>
     <string name="aurora_back">Back</string>
 
     <!-- Browse Source Categories -->
@@ -2231,8 +2222,6 @@
     <string name="pref_aurora_entry_translation_summary">Translate the title and description into the current app language for selected source languages</string>
     <string name="pref_aurora_entry_translation_source_languages">Source languages</string>
     <string name="pref_aurora_entry_translation_source_languages_summary">Only translate when the source language is one of: %s</string>
-    <string name="pref_show_achievement_notifications">Achievement notifications</string>
-    <string name="pref_show_achievement_notifications_summary">Show popup when unlocking achievements</string>
     <string name="pref_animated_aurora_background">Animated Aurora background</string>
     <string name="pref_animated_aurora_background_summary">Show soft animated color glows on Aurora screens</string>
     <string name="pref_aurora_dark_rim_light">Rim light border in dark theme</string>
@@ -3219,7 +3208,7 @@
     <string name="shikimori_import_tab_anime">Anime</string>
     <string name="shikimori_import_tab_manga">Manga</string>
     <string name="shikimori_import_tab_ranobe">Ranobe</string>
-    <string name="shikimori_import_not_logged_in">Log in to Shikimori in Tracking settings first</string>
+    <string name="shikimori_import_not_logged_in">First sign in to Shikimori in Trackers</string>
     <string name="shikimori_import_empty_anime">No anime entries found in your Shikimori list</string>
     <string name="shikimori_import_empty_manga">No manga entries found in your Shikimori list</string>
     <string name="shikimori_import_empty_ranobe">No ranobe entries found in your Shikimori list</string>
@@ -3240,7 +3229,7 @@
     <!-- AniList import -->
     <string name="anilist_import_title">Import from AniList</string>
     <string name="anilist_import_summary">Import your AniList anime and manga lists into the library</string>
-    <string name="anilist_import_not_logged_in">Log in to AniList in Tracking settings first</string>
+    <string name="anilist_import_not_logged_in">First sign in to AniList in Trackers</string>
     <string name="anilist_import_empty_anime">Your AniList anime list is empty</string>
     <string name="anilist_import_empty_manga">Your AniList manga list is empty</string>
     <string name="anilist_import_report">Added %1$d, already in library %2$d, failed %3$d, AniList bound %4$d</string>
@@ -3852,4 +3841,64 @@
     <string name="launch_resume_continue_episode_short">Continue Ep. %1$s</string>
     <string name="launch_resume_start_episode_short">Start Ep. %1$s</string>
     <string name="launch_resume_dismiss">Dismiss</string>
+    <string name="more_search_hint">Search screens and settings</string>
+    <string name="more_mode_on">On</string>
+    <string name="more_mode_off">Off</string>
+    <string name="more_incognito_info_title">What incognito mode does</string>
+    <string name="more_incognito_info_history">While it is on, what you read and watch is not saved: no history and no progress, for manga, novels and videos.</string>
+    <string name="more_incognito_info_trackers">Your trackers are not updated either.</string>
+    <string name="more_incognito_info_extensions">You can also set a single extension to incognito in its settings. In that case, titles in your library are still recorded.</string>
+    <string name="settings_card_read_and_watch">Read and watch</string>
+    <string name="settings_card_sources_and_accounts">Sources and accounts</string>
+    <string name="settings_card_data">Data</string>
+    <string name="settings_card_app">App</string>
+    <string name="settings_translation_and_dictionary">Translation and dictionary</string>
+    <string name="settings_group_selected_text">Selected text</string>
+    <string name="settings_tab_paged">Paged</string>
+    <string name="settings_tab_performance">Performance</string>
+    <string name="settings_tab_playback">Playback</string>
+    <string name="settings_tab_subtitles_and_audio">Subtitles and audio</string>
+    <string name="settings_tab_options">Options</string>
+    <string name="settings_categories_summary">Create, order and hide categories, default categories</string>
+    <string name="settings_content">Content</string>
+    <string name="settings_content_summary">What Titles shows and how it opens, chapter and episode swipes</string>
+    <string name="settings_automatic_update">Automatic update</string>
+    <string name="settings_automatic_update_summary">Frequency, categories, pacing, covers</string>
+    <string name="settings_group_display">Display</string>
+    <string name="settings_group_opening">Opening</string>
+    <string name="settings_group_chapters_and_episodes">Chapters and episodes</string>
+    <string name="settings_tab_on_title_page">On the title page</string>
+    <string name="settings_tab_fine_tuning">Fine tuning</string>
+    <string name="settings_suggestions_summary">“For You” feed and suggestions on title pages</string>
+    <string name="settings_theme_and_fonts">Theme and fonts</string>
+    <string name="settings_theme_and_fonts_summary">Theme, pure black, E-Ink profile, app fonts</string>
+    <string name="settings_bar_and_explore">Bar and Explore screen</string>
+    <string name="settings_bar_and_explore_summary">Tabs on the bar, Explore header and greeting</string>
+    <string name="settings_group_bar">Bar</string>
+    <string name="settings_group_explore">Explore screen</string>
+    <string name="settings_group_greeting">Greeting</string>
+    <string name="settings_title_screens_summary">Style, buttons and lists on the page of each title</string>
+    <string name="settings_cosmetics_summary">Visual effects, tabs, profile titles and frames</string>
+    <string name="settings_language_and_general">Language and general</string>
+    <string name="settings_language_and_general_summary">Language, start screen, dates, tips</string>
+    <string name="settings_group_tips">Tips</string>
+    <string name="settings_sources_and_extensions">Sources and extensions</string>
+    <string name="settings_group_browsing">Browsing</string>
+    <string name="settings_backup_and_cloud">Backup and cloud</string>
+    <string name="settings_backup_and_cloud_summary">Create, restore, automatic backup, Google Drive</string>
+    <string name="settings_storage_summary">Location, space used, cache</string>
+    <string name="settings_group_location">Location</string>
+    <string name="settings_group_usage_and_cache">Usage and cache</string>
+    <string name="settings_import_and_export">Import and export</string>
+    <string name="settings_import_and_export_summary">Local books, lists from other services, library list</string>
+    <string name="settings_group_local_books">Local books</string>
+    <string name="settings_group_logs_and_debugging">Logs and debugging</string>
+    <string name="settings_group_databases">Databases</string>
+    <string name="settings_about_and_help">About and help</string>
+    <string name="settings_translation_and_dictionary_summary">AI translator, Google Translate, subtitles, dictionaries</string>
+    <string name="settings_storage_by_title">Space used by title</string>
+    <string name="import_step_sources">Step 1 · Sources</string>
+    <string name="import_select_status">Select at least one status</string>
+    <string name="import_select_source">Select at least one source</string>
+    <string name="import_selection_count">Statuses: %1$d · Sources: %2$d</string>
 </resources>

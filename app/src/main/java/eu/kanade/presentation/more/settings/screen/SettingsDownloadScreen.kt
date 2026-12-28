@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.domain.base.BasePreferences
@@ -32,17 +33,21 @@ import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.SettingsUiStyle
 import eu.kanade.presentation.more.settings.widget.DiscreteSliderPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
+import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
+import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
+import eu.kanade.tachiyomi.data.download.novel.NovelDownloadCache
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toPersistentMap
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.category.novel.interactor.GetNovelCategories
-import tachiyomi.domain.category.novel.model.NovelCategory
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -69,6 +74,7 @@ object SettingsDownloadScreen : SearchableSettings {
         val allAnimeCategories by getAnimeCategories.subscribe().collectAsStateWithLifecycle(initialValue = emptyList())
         val getNovelCategories = remember { Injekt.get<GetNovelCategories>() }
         val allNovelCategories by getNovelCategories.subscribe().collectAsStateWithLifecycle(initialValue = emptyList())
+        val context = LocalContext.current
         val downloadPreferences = remember { Injekt.get<DownloadPreferences>() }
         val basePreferences = remember { Injekt.get<BasePreferences>() }
         val speedLimit by downloadPreferences.downloadSpeedLimit().collectAsStateWithLifecycle()
@@ -146,6 +152,16 @@ object SettingsDownloadScreen : SearchableSettings {
                 title = stringResource(AYMR.strings.novel_download_throttle_title),
                 subtitle = stringResource(AYMR.strings.novel_download_throttle_summary),
                 onClick = { showNovelThrottleDialog = true },
+            ),
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(MR.strings.pref_invalidate_download_cache),
+                subtitle = stringResource(AYMR.strings.pref_invalidate_download_cache_summary),
+                onClick = {
+                    Injekt.get<MangaDownloadCache>().invalidateCache()
+                    Injekt.get<AnimeDownloadCache>().invalidateCache()
+                    Injekt.get<NovelDownloadCache>().invalidateAll()
+                    context.toast(MR.strings.download_cache_invalidated)
+                },
             ),
             getDeleteChaptersGroup(
                 downloadPreferences = downloadPreferences,
@@ -595,18 +611,5 @@ object SettingsDownloadScreen : SearchableSettings {
                 },
             )
         }
-    }
-}
-
-private fun List<NovelCategory>.toCategoryList(): List<Category> {
-    return map {
-        Category(
-            id = it.id,
-            name = it.name,
-            order = it.order,
-            flags = it.flags,
-            hidden = it.hidden,
-            hiddenFromHomeHub = false,
-        )
     }
 }

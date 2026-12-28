@@ -7,20 +7,30 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -32,18 +42,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeState
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AuroraBackground
@@ -221,6 +233,7 @@ internal fun AuroraTopBarLayout(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
+            .windowInsetsPadding(ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -302,6 +315,53 @@ internal fun AuroraTopBarIconButton(
     }
 }
 
+/** A top bar button with a [count] on its corner. [contentDescription] must already say the count. */
+@Composable
+internal fun AuroraTopBarCountButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    count: Int,
+    contentDescription: String,
+) {
+    val colors = AuroraTheme.colors
+    BadgedBox(
+        badge = {
+            Badge(
+                modifier = Modifier.clearAndSetSemantics {},
+                containerColor = colors.accent,
+                contentColor = colors.textOnAccent,
+            ) {
+                Text(text = if (count > MAX_BADGE_COUNT) "$MAX_BADGE_COUNT+" else count.toString())
+            }
+        },
+    ) {
+        AuroraTopBarIconButton(
+            onClick = onClick,
+            icon = icon,
+            contentDescription = contentDescription,
+        )
+    }
+}
+
+private const val MAX_BADGE_COUNT = 99
+
+/** A title that shrinks to stay on one line beside the top bar buttons. */
+@Composable
+internal fun AuroraTabTitleText(title: String, modifier: Modifier = Modifier) {
+    BasicText(
+        text = title,
+        modifier = modifier,
+        style = LocalTextStyle.current.copy(
+            color = AuroraTheme.colors.textPrimary,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold,
+        ),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 22.sp),
+    )
+}
+
 @Composable
 internal fun AuroraTopBarTitleText(
     title: String,
@@ -321,4 +381,21 @@ internal fun AuroraTopBarTitleText(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** For the title slot of [AuroraTopBarLayout], when there is more to say than the title. */
+@Composable
+internal fun AuroraTopBarTitleWithSubtitle(title: String, subtitle: String?) {
+    Column {
+        AuroraTabTitleText(title = title)
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = AuroraTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }

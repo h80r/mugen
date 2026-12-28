@@ -1813,8 +1813,6 @@ class PlayerViewModel @JvmOverloads constructor(
     private val eventChannel = Channel<Event>()
     val eventFlow = eventChannel.receiveAsFlow()
 
-    private val incognitoMode: Boolean by lazy { getIncognitoState.await(currentAnime.value?.source) }
-
     private fun shouldPauseHistory(): Boolean {
         return getIncognitoState.shouldPauseHistory(
             currentAnime.value?.source,
@@ -2955,8 +2953,7 @@ class PlayerViewModel @JvmOverloads constructor(
         episodePosition = seconds
 
         val progress = playerPreferences.progressPreference().get()
-        val shouldTrack = !incognitoMode || hasTrackers
-        val reachedCompletion = !currentEp.seen && seconds >= totalSeconds * progress && shouldTrack
+        val reachedCompletion = !currentEp.seen && seconds >= totalSeconds * progress && !shouldPauseHistory()
         if (reachedCompletion) {
             viewModelScope.launchNonCancellable {
                 updateEpisodeProgressOnComplete(currentEp)
@@ -3143,10 +3140,10 @@ class PlayerViewModel @JvmOverloads constructor(
 
     /**
      * Saves this [episode] progress (last second seen and whether it's seen).
-     * If incognito mode isn't on or has at least 1 tracker
+     * Only if incognito mode isn't on, whether or not the anime has trackers.
      */
     private suspend fun saveEpisodeProgress(episode: Episode) {
-        if (!shouldPauseHistory() || hasTrackers) {
+        if (!shouldPauseHistory()) {
             updateEpisode.await(
                 EpisodeUpdate(
                     id = episode.id!!,
@@ -3321,7 +3318,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private fun updateTrackEpisodeSeen(episode: Episode) {
-        if (incognitoMode || !hasTrackers) return
+        if (shouldPauseHistory() || !hasTrackers) return
         if (!trackPreferences.autoUpdateTrack().get()) return
 
         val anime = currentAnime.value ?: return

@@ -38,7 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.resolveAuroraMoreCardBorderColor
-import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
+import eu.kanade.presentation.more.settings.screen.SettingsStorageScreen
 import eu.kanade.presentation.theme.AuroraSurfaceLevel
 import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.theme.resolveAuroraElevation
@@ -86,7 +86,7 @@ internal class StorageStep : OnboardingStep {
         val isTvBox = isTvBox(LocalContext.current)
         val colors = AuroraTheme.colors
 
-        val pickStorageLocation = SettingsDataScreen.storageLocationPicker(storagePref)
+        val pickStorageLocation = SettingsStorageScreen.storageLocationPicker(storagePref)
 
         // Reactive Compose State collection to fix real-time folder selection updates!
         val currentPath by storagePref.collectAsState()
@@ -216,7 +216,7 @@ internal class StorageStep : OnboardingStep {
                             } else {
                                 stringResource(
                                     MR.strings.onboarding_storage_selected_folder,
-                                    SettingsDataScreen.storageLocationText(storagePref),
+                                    SettingsStorageScreen.storageLocationText(storagePref),
                                 )
                             },
                             style = MaterialTheme.typography.bodyMedium,
@@ -283,7 +283,7 @@ internal class StorageStep : OnboardingStep {
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     appHaptics.tap()
-                    handler.openUri(SettingsDataScreen.HELP_URL)
+                    handler.openUri(SettingsStorageScreen.HELP_URL)
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.textPrimary.copy(alpha = 0.05f),

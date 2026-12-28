@@ -1,44 +1,35 @@
 package eu.kanade.presentation.more.settings.screen
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
-import androidx.compose.material.icons.filled.ViewModule
-import androidx.compose.material.icons.outlined.Audiotrack
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.FormatQuote
-import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.GetApp
+import androidx.compose.material.icons.outlined.ImportExport
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.Recommend
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.VideoSettings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsAdvancedScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsAudioScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsDecoderScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsPlayerScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsSubtitleScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsTorrentScreen
-import eu.kanade.presentation.more.settings.screen.player.custombutton.PlayerSettingsCustomButtonScreen
-import eu.kanade.presentation.more.settings.screen.player.editor.PlayerSettingsEditorScreen
-import eu.kanade.presentation.more.settings.screen.player.layout.PlayerSettingsLayoutMainScreen
-import eu.kanade.tachiyomi.ui.setting.PlayerSettingsScreen
+import eu.kanade.presentation.more.settings.screen.player.SettingsVideoScreen
+import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -68,41 +59,40 @@ internal fun SettingsNavigationItem.subtitleText(): String? {
     }
 }
 
-internal fun mainSettingsNavigationItems(): List<SettingsNavigationItem> = listOf(
-    SettingsNavigationItem(
-        key = "reading",
-        titleRes = AYMR.strings.pref_category_reading_domain,
-        icon = Icons.AutoMirrored.Outlined.ChromeReaderMode,
-        screen = SettingsReadingScreen,
+/** The cards of the Settings root. Each lists its screens, which are the only way in from Settings. */
+internal enum class SettingsCard(
+    val titleRes: StringResource,
+    val icon: ImageVector,
+    val items: List<SettingsNavigationItem>,
+) {
+    ReadAndWatch(
+        AYMR.strings.settings_card_read_and_watch,
+        Icons.AutoMirrored.Outlined.ChromeReaderMode,
+        readAndWatchItems(),
     ),
-    SettingsNavigationItem(
-        key = "library_data",
-        titleRes = AYMR.strings.pref_category_library_data,
-        icon = Icons.Outlined.Storage,
-        screen = SettingsLibraryDataScreen,
+    Library(MR.strings.pref_category_library, Icons.Outlined.CollectionsBookmark, libraryItems()),
+    Appearance(MR.strings.pref_category_appearance, Icons.Outlined.Palette, appearanceItems()),
+    SourcesAndAccounts(
+        AYMR.strings.settings_card_sources_and_accounts,
+        Icons.Outlined.Dns,
+        sourcesAndAccountsItems(),
     ),
-    SettingsNavigationItem(
-        key = "appearance",
-        titleRes = MR.strings.pref_category_appearance,
-        subtitleRes = MR.strings.pref_appearance_summary,
-        icon = Icons.Outlined.Palette,
-        screen = SettingsAppearanceScreen,
-    ),
-    SettingsNavigationItem(
-        key = "connections",
-        titleRes = AYMR.strings.pref_category_connections,
-        icon = Icons.Outlined.Explore,
-        screen = SettingsConnectionsScreen,
-    ),
-    SettingsNavigationItem(
-        key = "system",
-        titleRes = AYMR.strings.pref_category_system,
-        icon = Icons.Outlined.Code,
-        screen = SettingsSystemScreen,
-    ),
-)
+    Data(AYMR.strings.settings_card_data, Icons.Outlined.Storage, dataItems()),
+    App(AYMR.strings.settings_card_app, Icons.Outlined.Tune, appItems()),
+    ;
 
-internal fun readingSettingsNavigationItems(): List<SettingsNavigationItem> = listOf(
+    companion object {
+        /** The card that lists [screen], or null for screens that are not on a card, such as the search. */
+        fun of(screen: VoyagerScreen): SettingsCard? = entries.find { card -> card.items.any { it.opens(screen) } }
+    }
+}
+
+internal fun SettingsNavigationItem.opens(other: VoyagerScreen): Boolean {
+    val target = if (other is SettingsPartScreen) other.whole else other
+    return screen::class == target::class
+}
+
+private fun readAndWatchItems(): List<SettingsNavigationItem> = listOf(
     SettingsNavigationItem(
         key = "reading_manga",
         titleRes = AYMR.strings.label_manga,
@@ -118,34 +108,42 @@ internal fun readingSettingsNavigationItems(): List<SettingsNavigationItem> = li
         screen = SettingsNovelReaderScreen,
     ),
     SettingsNavigationItem(
-        key = "ai_translator",
-        titleRes = AYMR.strings.ai_translation_title,
-        icon = Icons.Outlined.AutoAwesome,
-        screen = eu.kanade.presentation.more.settings.translation.AiTranslationSettingsScreen(),
-    ),
-    SettingsNavigationItem(
         key = "reading_video",
         titleRes = AYMR.strings.label_video_reading,
         subtitleRes = AYMR.strings.pref_player_settings_summary,
         icon = Icons.Outlined.VideoSettings,
-        screen = PlayerSettingsScreen(mainSettings = true),
+        screen = SettingsVideoScreen,
+    ),
+    SettingsNavigationItem(
+        key = "translation",
+        titleRes = AYMR.strings.settings_translation_and_dictionary,
+        subtitleRes = AYMR.strings.settings_translation_and_dictionary_summary,
+        icon = Icons.Outlined.Translate,
+        screen = SettingsTranslationScreen,
     ),
 )
 
-internal fun libraryDataSettingsNavigationItems(): List<SettingsNavigationItem> = listOf(
+private fun libraryItems(): List<SettingsNavigationItem> = listOf(
     SettingsNavigationItem(
-        key = "library",
-        titleRes = MR.strings.pref_category_library,
-        subtitleRes = AYMR.strings.pref_library_summary,
-        icon = Icons.Outlined.CollectionsBookmark,
-        screen = SettingsLibraryScreen,
+        key = "categories",
+        titleRes = AYMR.strings.general_categories,
+        subtitleRes = AYMR.strings.settings_categories_summary,
+        icon = Icons.AutoMirrored.Outlined.Label,
+        screen = CategoriesTab,
     ),
     SettingsNavigationItem(
-        key = "discovery",
-        titleRes = AYMR.strings.pref_discovery_title,
-        subtitleRes = AYMR.strings.pref_discovery_summary,
-        icon = Icons.Outlined.AutoAwesome,
-        screen = SettingsDiscoveryScreen,
+        key = "content",
+        titleRes = AYMR.strings.settings_content,
+        subtitleRes = AYMR.strings.settings_content_summary,
+        icon = Icons.Outlined.CollectionsBookmark,
+        screen = SettingsContentScreen,
+    ),
+    SettingsNavigationItem(
+        key = "library_update",
+        titleRes = AYMR.strings.settings_automatic_update,
+        subtitleRes = AYMR.strings.settings_automatic_update_summary,
+        icon = Icons.Outlined.Update,
+        screen = SettingsLibraryUpdateScreen,
     ),
     SettingsNavigationItem(
         key = "downloads",
@@ -155,15 +153,53 @@ internal fun libraryDataSettingsNavigationItems(): List<SettingsNavigationItem> 
         screen = SettingsDownloadScreen,
     ),
     SettingsNavigationItem(
-        key = "data_storage",
-        titleRes = MR.strings.label_data_storage,
-        subtitleRes = MR.strings.pref_backup_summary,
-        icon = Icons.Outlined.Storage,
-        screen = SettingsDataScreen,
+        key = "suggestions",
+        titleRes = MR.strings.pref_entry_suggestions,
+        subtitleRes = AYMR.strings.settings_suggestions_summary,
+        icon = Icons.Outlined.Recommend,
+        screen = SettingsDiscoveryScreen,
     ),
 )
 
-internal fun connectionsSettingsNavigationItems(): List<SettingsNavigationItem> = listOf(
+private fun appearanceItems(): List<SettingsNavigationItem> = listOf(
+    SettingsNavigationItem(
+        key = "theme",
+        titleRes = AYMR.strings.settings_theme_and_fonts,
+        subtitleRes = AYMR.strings.settings_theme_and_fonts_summary,
+        icon = Icons.Outlined.Palette,
+        screen = SettingsThemeScreen,
+    ),
+    SettingsNavigationItem(
+        key = "bar_and_explore",
+        titleRes = AYMR.strings.settings_bar_and_explore,
+        subtitleRes = AYMR.strings.settings_bar_and_explore_summary,
+        icon = Icons.Outlined.Explore,
+        screen = SettingsExploreScreen,
+    ),
+    SettingsNavigationItem(
+        key = "title_screens",
+        titleRes = AYMR.strings.pref_category_title_screens,
+        subtitleRes = AYMR.strings.settings_title_screens_summary,
+        icon = Icons.AutoMirrored.Outlined.Article,
+        screen = SettingsTitleScreensScreen,
+    ),
+    SettingsNavigationItem(
+        key = "cosmetics",
+        titleRes = AYMR.strings.pref_cosmetics_title,
+        subtitleRes = AYMR.strings.settings_cosmetics_summary,
+        icon = Icons.Outlined.AutoAwesome,
+        screen = SettingsCosmeticsScreen,
+    ),
+)
+
+private fun sourcesAndAccountsItems(): List<SettingsNavigationItem> = listOf(
+    SettingsNavigationItem(
+        key = "sources",
+        titleRes = AYMR.strings.settings_sources_and_extensions,
+        subtitleRes = MR.strings.pref_browse_summary,
+        icon = Icons.Outlined.Dns,
+        screen = SettingsBrowseScreen,
+    ),
     SettingsNavigationItem(
         key = "tracking",
         titleRes = MR.strings.pref_category_tracking,
@@ -171,16 +207,40 @@ internal fun connectionsSettingsNavigationItems(): List<SettingsNavigationItem> 
         icon = Icons.Outlined.Sync,
         screen = SettingsTrackingScreen,
     ),
+)
+
+private fun dataItems(): List<SettingsNavigationItem> = listOf(
     SettingsNavigationItem(
-        key = "browse",
-        titleRes = AYMR.strings.label_sources_browse,
-        subtitleRes = MR.strings.pref_browse_summary,
-        icon = Icons.Outlined.Dns,
-        screen = SettingsBrowseScreen,
+        key = "backup",
+        titleRes = AYMR.strings.settings_backup_and_cloud,
+        subtitleRes = AYMR.strings.settings_backup_and_cloud_summary,
+        icon = Icons.Outlined.CloudUpload,
+        screen = SettingsBackupScreen,
+    ),
+    SettingsNavigationItem(
+        key = "storage",
+        titleRes = AYMR.strings.label_storage,
+        subtitleRes = AYMR.strings.settings_storage_summary,
+        icon = Icons.Outlined.Storage,
+        screen = SettingsStorageScreen,
+    ),
+    SettingsNavigationItem(
+        key = "import_export",
+        titleRes = AYMR.strings.settings_import_and_export,
+        subtitleRes = AYMR.strings.settings_import_and_export_summary,
+        icon = Icons.Outlined.ImportExport,
+        screen = SettingsImportExportScreen,
     ),
 )
 
-internal fun systemSettingsNavigationItems(): List<SettingsNavigationItem> = listOf(
+private fun appItems(): List<SettingsNavigationItem> = listOf(
+    SettingsNavigationItem(
+        key = "general",
+        titleRes = AYMR.strings.settings_language_and_general,
+        subtitleRes = AYMR.strings.settings_language_and_general_summary,
+        icon = Icons.Outlined.Language,
+        screen = SettingsGeneralScreen,
+    ),
     SettingsNavigationItem(
         key = "security",
         titleRes = MR.strings.pref_category_security,
@@ -197,82 +257,9 @@ internal fun systemSettingsNavigationItems(): List<SettingsNavigationItem> = lis
     ),
     SettingsNavigationItem(
         key = "about",
-        titleRes = MR.strings.pref_category_about,
+        titleRes = AYMR.strings.settings_about_and_help,
         subtitleType = SettingsSubtitleType.AppVersion,
         icon = Icons.Outlined.Info,
         screen = AboutScreen,
-    ),
-)
-
-internal fun playerSettingsNavigationItems(): List<SettingsNavigationItem> = listOf(
-    SettingsNavigationItem(
-        key = "player_internal",
-        titleRes = AYMR.strings.pref_player_internal,
-        subtitleRes = AYMR.strings.pref_player_internal_summary,
-        icon = Icons.Outlined.PlayCircleOutline,
-        screen = PlayerSettingsPlayerScreen,
-    ),
-    SettingsNavigationItem(
-        key = "player_layout",
-        titleRes = AYMR.strings.pref_player_layout,
-        subtitleRes = AYMR.strings.pref_player_layout_summary,
-        icon = Icons.Filled.ViewModule,
-        screen = PlayerSettingsLayoutMainScreen,
-    ),
-    SettingsNavigationItem(
-        key = "player_gestures",
-        titleRes = AYMR.strings.pref_player_gestures,
-        subtitleRes = AYMR.strings.pref_player_gestures_summary,
-        icon = Icons.Outlined.Gesture,
-        screen = PlayerSettingsGesturesScreen,
-    ),
-    SettingsNavigationItem(
-        key = "player_decoder",
-        titleRes = AYMR.strings.pref_player_decoder,
-        subtitleRes = AYMR.strings.pref_player_decoder_summary,
-        icon = Icons.Outlined.Memory,
-        screen = PlayerSettingsDecoderScreen,
-    ),
-    SettingsNavigationItem(
-        key = "player_subtitle",
-        titleRes = AYMR.strings.pref_player_subtitle,
-        subtitleRes = AYMR.strings.pref_player_subtitle_summary,
-        icon = Icons.Outlined.Subtitles,
-        screen = PlayerSettingsSubtitleScreen,
-    ),
-    SettingsNavigationItem(
-        key = "player_audio",
-        titleRes = AYMR.strings.pref_player_audio,
-        subtitleRes = AYMR.strings.pref_player_audio_summary,
-        icon = Icons.Outlined.Audiotrack,
-        screen = PlayerSettingsAudioScreen,
-    ),
-    SettingsNavigationItem(
-        key = "player_custom_button",
-        titleRes = AYMR.strings.pref_player_custom_button,
-        subtitleRes = AYMR.strings.pref_player_custom_button_summary,
-        icon = Icons.Outlined.Terminal,
-        screen = PlayerSettingsCustomButtonScreen,
-    ),
-    SettingsNavigationItem(
-        key = "player_editor",
-        titleRes = AYMR.strings.pref_player_editor,
-        subtitleRes = AYMR.strings.pref_player_editor_summary,
-        icon = Icons.Outlined.EditNote,
-        screen = PlayerSettingsEditorScreen,
-    ),
-    SettingsNavigationItem(
-        key = "player_torrents",
-        titleRes = AYMR.strings.pref_player_torrents,
-        subtitleRes = AYMR.strings.pref_player_torrents_summary,
-        icon = Icons.Outlined.PlayCircleOutline,
-        screen = PlayerSettingsTorrentScreen,
-    ),
-    SettingsNavigationItem(
-        key = "player_advanced",
-        titleRes = AYMR.strings.pref_player_advanced,
-        subtitleRes = AYMR.strings.pref_player_advanced_summary,
-        icon = Icons.Outlined.Security,
-        screen = PlayerSettingsAdvancedScreen,
     ),
 )

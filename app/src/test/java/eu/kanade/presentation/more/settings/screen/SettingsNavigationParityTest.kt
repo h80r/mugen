@@ -1,80 +1,63 @@
 package eu.kanade.presentation.more.settings.screen
 
+import eu.kanade.tachiyomi.ui.category.CategoryOptionsScreen
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldBeUnique
 import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
 class SettingsNavigationParityTest {
 
     @Test
-    fun `main settings navigation contains the five domain groups`() {
-        val keys = mainSettingsNavigationItems().map { it.key }
-
-        keys shouldContainExactly listOf(
-            "reading",
-            "library_data",
-            "appearance",
-            "connections",
-            "system",
+    fun `settings root has the six cards and none is empty`() {
+        SettingsCard.entries.map { it.name } shouldContainExactly listOf(
+            "ReadAndWatch",
+            "Library",
+            "Appearance",
+            "SourcesAndAccounts",
+            "Data",
+            "App",
         )
+        SettingsCard.entries.filter { it.items.isEmpty() }.shouldBeEmpty()
     }
 
     @Test
-    fun `main settings navigation keys remain unique`() {
-        val keys = mainSettingsNavigationItems().map { it.key }
+    fun `every screen is on exactly one card`() {
+        val items = SettingsCard.entries.flatMap { it.items }
 
-        keys.distinct().size shouldBe keys.size
+        items.map { it.key }.shouldBeUnique()
+        items.map { it.screen::class }.shouldBeUnique()
     }
 
     @Test
-    fun `player settings navigation keys remain unique`() {
-        val keys = playerSettingsNavigationItems().map { it.key }
-
-        keys.distinct().size shouldBe keys.size
+    fun `a screen is traced back to its card`() {
+        SettingsCard.of(SettingsTrackingScreen) shouldBe SettingsCard.SourcesAndAccounts
+        SettingsCard.of(SettingsBackupScreen) shouldBe SettingsCard.Data
+        SettingsCard.of(SettingsSearchScreen()) shouldBe null
     }
 
     @Test
-    fun `settings search route list includes every domain leaf`() {
-        val routeClasses = settingsSearchRouteScreens(includePlayerSettings = false).map { it::class.simpleName }
+    fun `search covers every card item and every tab`() {
+        val routes = settingsSearchRouteScreens()
+        val screens = SettingsCard.entries.flatMap { it.items }.map { it.screen }
 
-        routeClasses shouldContainExactly listOf(
-            "SettingsAppearanceScreen",
-            "SettingsLibraryScreen",
-            "SettingsReaderScreen",
-            "SettingsDiscoveryScreen",
-            "SettingsDownloadScreen",
-            "SettingsTrackingScreen",
-            "SettingsBrowseScreen",
-            "SettingsDataScreen",
-            "SettingsSecurityScreen",
-            "SettingsNovelReaderTabScreen",
-            "SettingsNovelReaderTabScreen",
-            "SettingsNovelReaderTabScreen",
-            "SettingsNovelReaderTabScreen",
-            "SettingsNovelReaderTabScreen",
-            "SettingsAdvancedTabScreen",
-            "SettingsAdvancedTabScreen",
-            "SettingsAdvancedTabScreen",
-        )
+        screens.filterNot { it in routes }.shouldBeEmpty()
+        screens.filterIsInstance<TabbedSettings>().forEach { screen ->
+            routes.filterIsInstance<SettingsTabScreen>().filter { it.settings == screen }.map { it.tab } shouldBe
+                screen.tabs().indices.toList()
+        }
     }
 
     @Test
-    fun `settings search route list with player appends player routes`() {
-        val routeClasses = settingsSearchRouteScreens(includePlayerSettings = true).map { it::class.simpleName }
+    fun `a tab opened by the search belongs to the card of its screen`() {
+        SettingsCard.of(SettingsTabScreen(SettingsNovelReaderScreen, tab = 1)) shouldBe SettingsCard.ReadAndWatch
+        SettingsCard.of(CategoryOptionsScreen) shouldBe SettingsCard.Library
+    }
 
-        routeClasses shouldHaveSize 27
-        routeClasses.takeLast(10) shouldContainExactly listOf(
-            "PlayerSettingsPlayerScreen",
-            "PlayerSettingsLayoutMainScreen",
-            "PlayerSettingsLayoutScreen",
-            "PlayerSettingsLayoutScreen",
-            "PlayerSettingsGesturesScreen",
-            "PlayerSettingsDecoderScreen",
-            "PlayerSettingsSubtitleScreen",
-            "PlayerSettingsAudioScreen",
-            "PlayerSettingsTorrentScreen",
-            "PlayerSettingsAdvancedScreen",
-        )
+    @Test
+    fun `search ignores case and accents`() {
+        normalizeForSearch(" Histórico ") shouldBe "historico"
+        normalizeForSearch("ATUALIZAÇÕES") shouldBe normalizeForSearch("atualizacoes")
     }
 }

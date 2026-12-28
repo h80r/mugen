@@ -6,41 +6,36 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
+import dev.h80r.mugen.BuildConfig
 import dev.h80r.mugen.R
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.more.MoreEntry
 import eu.kanade.presentation.more.MoreScreenAurora
-import eu.kanade.presentation.more.settings.screen.HelpScreen
+import eu.kanade.presentation.more.resolveMoreLayout
+import eu.kanade.presentation.more.settings.screen.SettingsSearchScreen
 import eu.kanade.presentation.util.Tab
 import eu.kanade.presentation.util.rememberNavBarLayout
-import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
-import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
-import eu.kanade.tachiyomi.ui.category.CategoriesTab
-import eu.kanade.tachiyomi.ui.download.DownloadsTab
+import eu.kanade.tachiyomi.ui.browse.BrowseTab
+import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.ui.home.HomeHubScreen
-import eu.kanade.tachiyomi.ui.home.HomeHubTab
 import eu.kanade.tachiyomi.ui.library.novel.quotes.NovelQuotesLibraryScreen
-import eu.kanade.tachiyomi.ui.libraryUpdateError.LibraryUpdateErrorScreen
-import eu.kanade.tachiyomi.ui.more.DebugAppUpdatePreviewScreen
-import eu.kanade.tachiyomi.ui.more.DebugUpdatedChangelogPreviewScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.stats.StatsTab
-import kotlinx.coroutines.flow.MutableStateFlow
+import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
@@ -69,37 +64,42 @@ data object MoreTab : Tab {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val screenModel = rememberScreenModel { MoreScreenModel() }
-        val downloadQueueState by screenModel.downloadQueueState.collectAsStateWithLifecycle(DownloadQueueState.Stopped)
-
         val navBarLayout = rememberNavBarLayout()
 
         val downloadedOnly by screenModel.downloadedOnlyFlow.collectAsStateWithLifecycle()
         val incognitoMode by screenModel.incognitoModeFlow.collectAsStateWithLifecycle()
 
         MoreScreenAurora(
-            moreTabs = navBarLayout.moreTabs,
-            onTabClick = { tab -> navigator.push(if (tab == HomeHubTab) HomeHubScreen else tab) },
-            downloadQueueStateProvider = { downloadQueueState },
+            layout = remember(navBarLayout) { resolveMoreLayout(navBarLayout, BuildConfig.DEBUG) },
             downloadedOnly = downloadedOnly,
-            onDownloadedOnlyChange = { screenModel.toggleDownloadedOnly() },
             incognitoMode = incognitoMode,
-            onIncognitoModeChange = { screenModel.toggleIncognitoMode() },
-            onDownloadClick = { navigator.push(DownloadsTab) },
-            onCategoriesClick = { navigator.push(CategoriesTab) },
-            onQuotesClick = { navigator.push(NovelQuotesLibraryScreen()) },
-            onSettingsClick = { navigator.push(SettingsScreen()) },
-            onHelpClick = { navigator.push(HelpScreen) },
-            onDebugAppUpdatePreviewClick = { navigator.push(DebugAppUpdatePreviewScreen()) },
-            onDebugUpdatedChangelogPreviewClick = { navigator.push(DebugUpdatedChangelogPreviewScreen()) },
-            onStatsClick = { navigator.push(StatsTab) },
-            onLibraryUpdateErrorsClick = { navigator.push(LibraryUpdateErrorScreen()) },
+            onSearchClick = { navigator.push(SettingsSearchScreen()) },
+            onEntryClick = { entry ->
+                when (entry) {
+                    MoreEntry.DownloadedOnly -> screenModel.toggleDownloadedOnly()
+                    MoreEntry.Incognito -> screenModel.toggleIncognitoMode()
+                    else -> entry.route()?.let(navigator::push)
+                }
+            },
         )
     }
 }
 
+/** The screen [this] opens, or null for the modes, which are switched in place. */
+internal fun MoreEntry.route(): Screen? = when (this) {
+    MoreEntry.History -> HistoriesTab
+    MoreEntry.Updates -> UpdatesTab
+    MoreEntry.Stats -> StatsTab
+    MoreEntry.Quotes -> NovelQuotesLibraryScreen()
+    MoreEntry.Explore -> HomeHubScreen
+    MoreEntry.Sources -> BrowseTab
+    MoreEntry.DownloadedOnly, MoreEntry.Incognito -> null
+    MoreEntry.Settings -> SettingsScreen()
+    MoreEntry.DebugAppUpdatePreview -> DebugAppUpdatePreviewScreen()
+    MoreEntry.DebugUpdatedChangelogPreview -> DebugUpdatedChangelogPreviewScreen()
+}
+
 class MoreScreenModel(
-    private val downloadManager: MangaDownloadManager = Injekt.get(),
-    private val animeDownloadManager: AnimeDownloadManager = Injekt.get(),
     private val preferences: BasePreferences = Injekt.get(),
 ) : ScreenModel {
 
@@ -119,46 +119,4 @@ class MoreScreenModel(
     fun toggleIncognitoMode() {
         preferences.incognitoMode().set(!getIncognitoMode())
     }
-
-    private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(
-        DownloadQueueState.Stopped,
-    )
-    val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
-
-    init {
-        // Handle running/paused status change and queue progress updating
-        screenModelScope.launchIO {
-            combine(
-                downloadManager.isDownloaderRunning,
-                downloadManager.queueState,
-            ) { isRunningManga, mangaDownloadQueue -> Pair(isRunningManga, mangaDownloadQueue.size) }
-                .collectLatest { (isDownloadingManga, mangaDownloadQueueSize) ->
-                    combine(
-                        animeDownloadManager.isDownloaderRunning,
-                        animeDownloadManager.queueState,
-                    ) { isRunningAnime, animeDownloadQueue ->
-                        Pair(
-                            isRunningAnime,
-                            animeDownloadQueue.size,
-                        )
-                    }
-                        .collectLatest { (isDownloadingAnime, animeDownloadQueueSize) ->
-                            val isDownloading = isDownloadingAnime || isDownloadingManga
-                            val downloadQueueSize = mangaDownloadQueueSize + animeDownloadQueueSize
-                            val pendingDownloadExists = downloadQueueSize != 0
-                            _downloadQueueState.value = when {
-                                !pendingDownloadExists -> DownloadQueueState.Stopped
-                                !isDownloading -> DownloadQueueState.Paused(downloadQueueSize)
-                                else -> DownloadQueueState.Downloading(downloadQueueSize)
-                            }
-                        }
-                }
-        }
-    }
-}
-
-sealed interface DownloadQueueState {
-    data object Stopped : DownloadQueueState
-    data class Paused(val pending: Int) : DownloadQueueState
-    data class Downloading(val pending: Int) : DownloadQueueState
 }

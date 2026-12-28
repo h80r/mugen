@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Star
@@ -46,7 +45,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -64,8 +62,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -99,13 +95,16 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
-import eu.kanade.presentation.components.AuroraBackground
 import eu.kanade.presentation.components.auroraMenuRimLightBrush
+import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenu
 import eu.kanade.presentation.entries.components.aurora.AuroraGlassCtaSurface
 import eu.kanade.presentation.entries.components.aurora.AuroraHeroCtaMode
+import eu.kanade.presentation.more.settings.AuroraTopBarIconButton
+import eu.kanade.presentation.more.settings.AuroraTopBarLayout
+import eu.kanade.presentation.more.settings.AuroraTopBarTitleWithSubtitle
+import eu.kanade.presentation.more.settings.SettingsAuroraBackground
 import eu.kanade.presentation.theme.AuroraColors
 import eu.kanade.presentation.theme.AuroraTheme
-import eu.kanade.presentation.theme.auroraHeaderIconSurface
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderPreferences
@@ -166,7 +165,6 @@ private val HistoryCardShape = RoundedCornerShape(16.dp)
 private val HistorySheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 private val HistoryPillShape = RoundedCornerShape(999.dp)
 private val HistoryDialogShape = RoundedCornerShape(28.dp)
-private val HistoryIconCircleSize = 40.dp
 
 private fun dictionaryChipContentColor(colors: AuroraColors, selected: Boolean): Color {
     return if (selected) {
@@ -410,19 +408,22 @@ private fun NovelDictionaryHistoryScreenContent(onBack: () -> Unit) {
     val overlayOpen = showReview || detailEntry != null
     val hazeState = remember { HazeState() }
 
-    AuroraBackground {
+    SettingsAuroraBackground {
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            titleContentColor = colors.textPrimary,
-                            navigationIconContentColor = colors.textPrimary,
-                            actionIconContentColor = colors.textPrimary,
-                        ),
-                        title = {
+                    AuroraTopBarLayout(
+                        title = stringResource(AYMR.strings.novel_reader_dictionary_history),
+                        onNavigateUp = {
+                            if (searchActive) {
+                                searchActive = false
+                                searchQuery = ""
+                            } else {
+                                onBack()
+                            }
+                        },
+                        titleContent = {
                             if (searchActive) {
                                 TextField(
                                     value = searchQuery,
@@ -459,136 +460,93 @@ private fun NovelDictionaryHistoryScreenContent(onBack: () -> Unit) {
                                     ),
                                 )
                             } else {
-                                Column {
-                                    Text(
-                                        text = stringResource(AYMR.strings.novel_reader_dictionary_history),
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.textPrimary,
-                                    )
-                                    if (allEntries.isNotEmpty()) {
-                                        Text(
-                                            text = stringResource(
-                                                AYMR.strings.novel_reader_dictionary_history_stats,
-                                                allEntries.size.toString(),
-                                                todayCount.toString(),
-                                            ),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = colors.textSecondary,
+                                AuroraTopBarTitleWithSubtitle(
+                                    title = stringResource(AYMR.strings.novel_reader_dictionary_history),
+                                    subtitle = if (allEntries.isNotEmpty()) {
+                                        stringResource(
+                                            AYMR.strings.novel_reader_dictionary_history_stats,
+                                            allEntries.size.toString(),
+                                            todayCount.toString(),
                                         )
-                                    }
-                                }
-                            }
-                        },
-                        navigationIcon = {
-                            AuroraIconCircleButton(
-                                hazeState = hazeState,
-                                onClick = {
-                                    if (searchActive) {
-                                        searchActive = false
-                                        searchQuery = ""
                                     } else {
-                                        onBack()
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = null,
-                                    tint = colors.textPrimary,
+                                        null
+                                    },
                                 )
                             }
                         },
                         actions = {
-                            // Explicit gaps so circular glass backgrounds never overlap.
-                            Row(
-                                modifier = Modifier.padding(end = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                AuroraIconCircleButton(
-                                    hazeState = hazeState,
-                                    onClick = {
-                                        if (searchActive) searchQuery = "" else searchActive = true
-                                    },
+                            AuroraTopBarIconButton(
+                                onClick = {
+                                    if (searchActive) searchQuery = "" else searchActive = true
+                                },
+                                icon = if (searchActive) Icons.Outlined.Close else Icons.Outlined.Search,
+                                contentDescription = stringResource(
+                                    AYMR.strings.novel_reader_dictionary_history_search_hint,
+                                ),
+                            )
+                            Box {
+                                AuroraTopBarIconButton(
+                                    onClick = { menuExpanded = true },
+                                    icon = Icons.Outlined.MoreVert,
+                                    contentDescription = stringResource(MR.strings.action_menu),
+                                )
+                                AuroraEntryDropdownMenu(
+                                    expanded = menuExpanded,
+                                    onDismissRequest = { menuExpanded = false },
                                 ) {
-                                    Icon(
-                                        imageVector = if (searchActive) Icons.Outlined.Close else Icons.Outlined.Search,
-                                        contentDescription = stringResource(
-                                            AYMR.strings.novel_reader_dictionary_history_search_hint,
-                                        ),
-                                        tint = colors.textPrimary,
+                                    Text(
+                                        text = stringResource(AYMR.strings.novel_reader_dictionary_history_sort),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     )
-                                }
-                                Box {
-                                    AuroraIconCircleButton(
-                                        hazeState = hazeState,
-                                        onClick = { menuExpanded = true },
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.MoreVert,
-                                            contentDescription = null,
-                                            tint = colors.textPrimary,
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = menuExpanded,
-                                        onDismissRequest = { menuExpanded = false },
-                                    ) {
-                                        Text(
-                                            text = stringResource(AYMR.strings.novel_reader_dictionary_history_sort),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = colors.textSecondary,
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                        )
-                                        HistorySort.entries.forEach { sort ->
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        text = sortLabel(sort),
-                                                        color = if (sortMode ==
-                                                            sort
-                                                        ) {
-                                                            colors.accent
-                                                        } else {
-                                                            colors.textPrimary
-                                                        },
-                                                        fontWeight = if (sortMode == sort) {
-                                                            FontWeight.SemiBold
-                                                        } else {
-                                                            FontWeight.Normal
-                                                        },
-                                                    )
-                                                },
-                                                onClick = {
-                                                    sortMode = sort
-                                                    menuExpanded = false
-                                                },
-                                            )
-                                        }
-                                        HorizontalDivider(color = colors.divider.copy(alpha = 0.6f))
+                                    HistorySort.entries.forEach { sort ->
                                         DropdownMenuItem(
                                             text = {
                                                 Text(
-                                                    text = stringResource(
-                                                        AYMR.strings.novel_reader_dictionary_history_clear,
-                                                    ),
-                                                    color = colors.error,
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Delete,
-                                                    contentDescription = null,
-                                                    tint = colors.error,
+                                                    text = sortLabel(sort),
+                                                    color = if (sortMode ==
+                                                        sort
+                                                    ) {
+                                                        colors.accent
+                                                    } else {
+                                                        colors.textPrimary
+                                                    },
+                                                    fontWeight = if (sortMode == sort) {
+                                                        FontWeight.SemiBold
+                                                    } else {
+                                                        FontWeight.Normal
+                                                    },
                                                 )
                                             },
                                             onClick = {
+                                                sortMode = sort
                                                 menuExpanded = false
-                                                showClearConfirm = true
                                             },
                                         )
                                     }
+                                    HorizontalDivider(color = colors.divider.copy(alpha = 0.6f))
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = stringResource(
+                                                    AYMR.strings.novel_reader_dictionary_history_clear,
+                                                ),
+                                                color = colors.error,
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Delete,
+                                                contentDescription = null,
+                                                tint = colors.error,
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            showClearConfirm = true
+                                        },
+                                    )
                                 }
                             }
                         },
@@ -778,30 +736,6 @@ private fun NovelDictionaryHistoryScreenContent(onBack: () -> Unit) {
             onCopy = { copyTerm(entry) },
             onPronounce = { pronounce(entry.term, entry.language) },
         )
-    }
-}
-
-@Composable
-private fun AuroraIconCircleButton(
-    @Suppress("UNUSED_PARAMETER") hazeState: HazeState,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val colors = AuroraTheme.colors
-    // Shared Aurora header icon surface (Lens) — see AuroraHeaderIconStyle.kt.
-    Box(
-        modifier = modifier
-            .auroraHeaderIconSurface(colors)
-            .size(HistoryIconCircleSize)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
     }
 }
 

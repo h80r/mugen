@@ -10,26 +10,6 @@ import org.junit.jupiter.api.Test
 class SettingsAppearanceGreetingExpansionTest {
 
     @Test
-    fun `toggleGreetingSettingsExpanded switches false to true`() {
-        toggleGreetingSettingsExpanded(false) shouldBe true
-    }
-
-    @Test
-    fun `toggleGreetingSettingsExpanded switches true to false`() {
-        toggleGreetingSettingsExpanded(true) shouldBe false
-    }
-
-    @Test
-    fun `toggleAuroraCustomizationExpanded switches false to true`() {
-        toggleAuroraCustomizationExpanded(false) shouldBe true
-    }
-
-    @Test
-    fun `toggleAuroraCustomizationExpanded switches true to false`() {
-        toggleAuroraCustomizationExpanded(true) shouldBe false
-    }
-
-    @Test
     fun `font reset action disabled when both appearance fonts use defaults`() {
         shouldEnableAppearanceFontsReset(
             appUiFontId = UiPreferences.DEFAULT_APP_UI_FONT_ID,

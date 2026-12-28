@@ -40,7 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +68,8 @@ import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.discovery.service.DiscoveryPreferences
+import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AuroraFrostCancel
 import eu.kanade.presentation.components.AuroraFrostConfirm
 import eu.kanade.presentation.components.AuroraFrostDialog
@@ -96,6 +97,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.domain.discovery.model.DiscoveryMediaType
@@ -108,6 +110,7 @@ import tachiyomi.presentation.core.util.LocalAppHaptics
 import tachiyomi.presentation.core.util.collectAsStateWithLifecycle
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
 import tachiyomi.core.common.i18n.stringResource as contextStringResource
 
 private fun countGenreCsvEntries(csv: String): Int {
@@ -157,23 +160,25 @@ internal fun changeDiscoveryProviderSetting(
  * Настройки ленты «Для тебя» (discovery). Правило адаптивных тумблеров:
  * мастер-выключатель серит все группы; выключенный ряд серит свои подустановки.
  */
-object SettingsDiscoveryScreen : SearchableSettings {
+object SettingsDiscoveryScreen : TabbedSettings {
+
+    override val titleRes get() = MR.strings.pref_entry_suggestions
+
+    override fun tabs() = listOf(
+        SettingsTab(AYMR.strings.aurora_for_you) { getForYouPreferences() },
+        SettingsTab(AYMR.strings.settings_tab_on_title_page) { getTitlePagePreferences() },
+        SettingsTab(AYMR.strings.settings_tab_fine_tuning) { getFineTuningPreferences() },
+    )
 
     @Composable
-    override fun Content() {
+    override fun VoyagerScreen.RememberSession() {
         val context = LocalContext.current
         rememberScreenModel { SettingsDiscoverySessionScreenModel(context.applicationContext) }
-        super.Content()
     }
 
-    @ReadOnlyComposable
     @Composable
-    override fun getTitleRes() = AYMR.strings.pref_discovery_title
-
-    @Composable
-    override fun getPreferences(): List<Preference> {
+    private fun getForYouPreferences(): List<Preference> {
         val context = LocalContext.current
-        val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
         val colors = eu.kanade.presentation.theme.AuroraTheme.colors
         val repository = remember { Injekt.get<DiscoveryRepository>() }
@@ -181,7 +186,6 @@ object SettingsDiscoveryScreen : SearchableSettings {
         var showBlacklistDialog by remember { mutableStateOf(false) }
         var showStatusDialog by remember { mutableStateOf(false) }
         var showGenreDialog by remember { mutableStateOf(false) }
-        var showResetTasteDialog by remember { mutableStateOf(false) }
         var blacklistTags by remember { mutableStateOf<List<Pair<DiscoveryMediaType, String>>>(emptyList()) }
         val reloadBlacklist: suspend () -> Unit = {
             blacklistTags = DiscoveryMediaType.entries.flatMap { media ->
@@ -189,56 +193,10 @@ object SettingsDiscoveryScreen : SearchableSettings {
             }
         }
 
-        // Taste Learning Engine: сводка выученного профиля для настроек.
-        var tasteSignalCount by remember { mutableStateOf(0) }
-        var tasteTopGenres by remember { mutableStateOf<List<Pair<String, Double>>>(emptyList()) }
-        val reloadTaste: suspend () -> Unit = {
-            val (count, topGenres) = withContext(Dispatchers.IO) {
-                val allSignals = coroutineScope {
-                    DiscoveryMediaType.entries.map { media ->
-                        async { repository.getSignals(media) }
-                    }.awaitAll().flatten()
-                }
-                val count = allSignals.count { it.signalType.weight != 0.0 }
-                val topGenres = eu.kanade.tachiyomi.data.discovery.foldLearnedTasteProfile(allSignals)
-                    .genres.filter { it.second > 0.0 }
-                    .take(5)
-                count to topGenres
-            }
-            tasteSignalCount = count
-            tasteTopGenres = topGenres
-        }
-        LaunchedEffect(Unit) { reloadTaste() }
-
-        // «Просмотренные» (consumed): список с per-title undo — вернуть тайтл в ленту.
-        var showConsumedDialog by remember { mutableStateOf(false) }
-        var consumedSignals by remember {
-            mutableStateOf<List<tachiyomi.domain.discovery.model.DiscoverySignal>>(emptyList())
-        }
-        val reloadConsumed: suspend () -> Unit = {
-            consumedSignals = DiscoveryMediaType.entries
-                .flatMap { repository.getSignals(it) }
-                .filter { it.signalType.excludesFromFeed }
-                .sortedByDescending { it.createdAt }
-        }
-
         val discoveryPreferences = remember { Injekt.get<DiscoveryPreferences>() }
-        val sourcePreferences = remember { Injekt.get<eu.kanade.domain.source.service.SourcePreferences>() }
-
         val enabled by discoveryPreferences.discoveryEnabled().collectAsStateWithLifecycle()
-        val rowLike by discoveryPreferences.rowLikeEnabled().collectAsStateWithLifecycle()
-        val rowTaste by discoveryPreferences.rowTasteEnabled().collectAsStateWithLifecycle()
-        val rowTrend by discoveryPreferences.rowTrendEnabled().collectAsStateWithLifecycle()
-        val rowSource by discoveryPreferences.rowSourceEnabled().collectAsStateWithLifecycle()
-        val seedCompleted by discoveryPreferences.seedCompleted().collectAsStateWithLifecycle()
-        val seedActive14 by discoveryPreferences.seedActive14().collectAsStateWithLifecycle()
-        val homeHeroMode by discoveryPreferences.homeHeroMode().collectAsStateWithLifecycle()
-        val externalProviders by discoveryPreferences.externalProvidersEnabled().collectAsStateWithLifecycle()
         val releaseStatusCsv by discoveryPreferences.releaseStatusFilter().collectAsStateWithLifecycle()
         val genreCountsByMedia = rememberActiveGenreFilterCounts(discoveryPreferences)
-        val isCollageMode = homeHeroMode == "collage"
-        // Auto резолвится в Stage при включённом «Для тебя» — stage-поднастройки видны и в авто-режиме.
-        val isStageMode = homeHeroMode == "stage" || (homeHeroMode == "auto" && enabled)
 
         if (showResetHiddenDialog) {
             AuroraFrostDialog(
@@ -267,38 +225,6 @@ object SettingsDiscoveryScreen : SearchableSettings {
             ) {
                 Text(
                     stringResource(AYMR.strings.pref_discovery_clear_hidden_dialog_message),
-                    color = colors.textSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                )
-            }
-        }
-
-        if (showResetTasteDialog) {
-            AuroraFrostDialog(
-                onDismiss = { showResetTasteDialog = false },
-                title = stringResource(AYMR.strings.pref_discovery_taste_reset),
-                footer = {
-                    AuroraFrostCancel(
-                        label = stringResource(MR.strings.action_cancel),
-                        onClick = { showResetTasteDialog = false },
-                    )
-                    AuroraFrostConfirm(
-                        label = stringResource(MR.strings.action_ok),
-                        onClick = {
-                            showResetTasteDialog = false
-                            scope.launchIO {
-                                // Сброс только выученного вкуса: consumed-исключения, кэш ленты,
-                                // hidden и блэклист не трогаются — «вкусы» и «лента» независимы.
-                                repository.clearTaste(null)
-                                reloadTaste()
-                            }
-                        },
-                    )
-                },
-            ) {
-                Text(
-                    stringResource(AYMR.strings.pref_discovery_taste_reset_confirm),
                     color = colors.textSecondary,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
@@ -352,81 +278,6 @@ object SettingsDiscoveryScreen : SearchableSettings {
                                     "$tag · ${media.key}",
                                     color = colors.textPrimary,
                                     fontSize = 13.sp,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    Icons.Outlined.Close,
-                                    contentDescription = null,
-                                    tint = colors.textSecondary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // «Просмотренные»: список consumed-тайтлов с per-title undo и общим возвратом.
-        if (showConsumedDialog) {
-            AuroraFrostDialog(
-                onDismiss = { showConsumedDialog = false },
-                title = stringResource(AYMR.strings.pref_discovery_consumed_title),
-                footer = {
-                    AuroraFrostCancel(
-                        label = stringResource(MR.strings.action_cancel),
-                        onClick = { showConsumedDialog = false },
-                    )
-                    AuroraFrostConfirm(
-                        label = stringResource(AYMR.strings.pref_discovery_consumed_reset),
-                        onClick = {
-                            scope.launchIO {
-                                consumedSignals.forEach {
-                                    repository.clearConsumedSignal(it.mediaType, it.cleanTitle, it.identityKey)
-                                }
-                                reloadConsumed()
-                                reloadTaste()
-                            }
-                            showConsumedDialog = false
-                        },
-                        enabled = consumedSignals.isNotEmpty(),
-                    )
-                },
-            ) {
-                if (consumedSignals.isEmpty()) {
-                    Text(
-                        stringResource(AYMR.strings.pref_discovery_consumed_empty),
-                        color = colors.textSecondary,
-                        fontSize = 13.sp,
-                    )
-                } else {
-                    Column {
-                        consumedSignals.forEach { signal ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .clickable {
-                                        scope.launchIO {
-                                            // Undo consumed: тайтл снова может попасть в ленту.
-                                            repository.clearConsumedSignal(
-                                                signal.mediaType,
-                                                signal.cleanTitle,
-                                                signal.identityKey,
-                                            )
-                                            reloadConsumed()
-                                            reloadTaste()
-                                        }
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "${signal.title} · ${signal.mediaType.key}",
-                                    color = colors.textPrimary,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
                                 Icon(
@@ -552,230 +403,7 @@ object SettingsDiscoveryScreen : SearchableSettings {
                             enabled = enabled,
                         ),
                     )
-                    if (isCollageMode || isStageMode) {
-                        // Значения (интервалы и скорости) общие с коллажом — переиспользуем строки,
-                        // различаются только префы и заголовки.
-                        add(
-                            Preference.PreferenceItem.ListPreference(
-                                preference = if (isStageMode) {
-                                    discoveryPreferences.stageRotationIntervalHours()
-                                } else {
-                                    discoveryPreferences.collageRotationIntervalHours()
-                                },
-                                entries = persistentMapOf(
-                                    0 to stringResource(AYMR.strings.pref_collage_rotation_interval_0),
-                                    1 to stringResource(AYMR.strings.pref_collage_rotation_interval_1),
-                                    2 to stringResource(AYMR.strings.pref_collage_rotation_interval_2),
-                                    4 to stringResource(AYMR.strings.pref_collage_rotation_interval_4),
-                                    6 to stringResource(AYMR.strings.pref_collage_rotation_interval_6),
-                                    12 to stringResource(AYMR.strings.pref_collage_rotation_interval_12),
-                                    24 to stringResource(AYMR.strings.pref_collage_rotation_interval_24),
-                                ),
-                                title = if (isStageMode) {
-                                    stringResource(AYMR.strings.pref_stage_rotation_interval)
-                                } else {
-                                    stringResource(AYMR.strings.pref_collage_rotation_interval)
-                                },
-                                subtitleProvider = { value, entries -> entries[value] },
-                                enabled = enabled,
-                            ),
-                        )
-                        add(
-                            Preference.PreferenceItem.ListPreference(
-                                preference = if (isStageMode) {
-                                    discoveryPreferences.stageAnimationSpeed()
-                                } else {
-                                    discoveryPreferences.collageAnimationSpeed()
-                                },
-                                entries = persistentMapOf(
-                                    "fast" to stringResource(AYMR.strings.pref_collage_animation_speed_fast),
-                                    "normal" to stringResource(AYMR.strings.pref_collage_animation_speed_normal),
-                                    "smooth" to stringResource(AYMR.strings.pref_collage_animation_speed_smooth),
-                                ),
-                                title = if (isStageMode) {
-                                    stringResource(AYMR.strings.pref_stage_animation_speed)
-                                } else {
-                                    stringResource(AYMR.strings.pref_collage_animation_speed)
-                                },
-                                subtitleProvider = { value, entries -> entries[value] },
-                                enabled = enabled,
-                            ),
-                        )
-                    }
                 }.toPersistentList(),
-            ),
-            Preference.PreferenceGroup(
-                title = stringResource(AYMR.strings.pref_discovery_group_like),
-                preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = discoveryPreferences.rowLikeEnabled(),
-                        title = stringResource(AYMR.strings.pref_discovery_row_like),
-                        subtitle = stringResource(AYMR.strings.pref_discovery_row_like_summary),
-                        // Ряд «Похоже» чисто внешний: без внешних провайдеров он не строится.
-                        enabled = enabled && externalProviders,
-                    ),
-                    Preference.PreferenceItem.ListPreference(
-                        preference = discoveryPreferences.seedCount(),
-                        entries = persistentMapOf(
-                            1 to "1",
-                            2 to "2",
-                            3 to "3",
-                            4 to "4",
-                            5 to "5",
-                        ),
-                        title = stringResource(AYMR.strings.pref_discovery_seed_count),
-                        subtitleProvider = { value, _ ->
-                            stringResource(AYMR.strings.pref_discovery_seed_count_summary, value)
-                        },
-                        enabled = enabled && rowLike && externalProviders,
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = discoveryPreferences.seedCompleted(),
-                        title = stringResource(AYMR.strings.pref_discovery_seed_completed),
-                        enabled = enabled && rowLike && externalProviders,
-                    ),
-                    Preference.PreferenceItem.ListPreference(
-                        preference = discoveryPreferences.seedCompletedDays(),
-                        entries = persistentMapOf(
-                            7 to stringResource(AYMR.strings.pref_discovery_days_7),
-                            14 to stringResource(AYMR.strings.pref_discovery_days_14),
-                            30 to stringResource(AYMR.strings.pref_discovery_days_30),
-                            60 to stringResource(AYMR.strings.pref_discovery_days_60),
-                            90 to stringResource(AYMR.strings.pref_discovery_days_90),
-                            180 to stringResource(AYMR.strings.pref_discovery_days_180),
-                        ),
-                        title = stringResource(AYMR.strings.pref_discovery_seed_completed_days),
-                        subtitleProvider = { value, entries -> entries[value] },
-                        enabled = enabled && rowLike && externalProviders && seedCompleted,
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = discoveryPreferences.seedActive14(),
-                        title = stringResource(AYMR.strings.pref_discovery_seed_active14),
-                        enabled = enabled && rowLike && externalProviders,
-                    ),
-                    Preference.PreferenceItem.ListPreference(
-                        preference = discoveryPreferences.seedActiveDays(),
-                        entries = persistentMapOf(
-                            7 to stringResource(AYMR.strings.pref_discovery_days_7),
-                            14 to stringResource(AYMR.strings.pref_discovery_days_14),
-                            30 to stringResource(AYMR.strings.pref_discovery_days_30),
-                            60 to stringResource(AYMR.strings.pref_discovery_days_60),
-                        ),
-                        title = stringResource(AYMR.strings.pref_discovery_seed_active_days),
-                        subtitleProvider = { value, entries -> entries[value] },
-                        enabled = enabled && rowLike && externalProviders && seedActive14,
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = discoveryPreferences.seedAdded(),
-                        title = stringResource(AYMR.strings.pref_discovery_seed_added),
-                        enabled = enabled && rowLike && externalProviders,
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = sourcePreferences.suggestionsUseShikimori(),
-                        title = stringResource(AYMR.strings.pref_discovery_provider_shikimori),
-                        subtitle = stringResource(AYMR.strings.pref_discovery_provider_shikimori_summary),
-                        enabled = enabled && rowLike && externalProviders,
-                        onValueChanged = { value ->
-                            changeDiscoveryProviderSetting(
-                                context,
-                                sourcePreferences.suggestionsUseShikimori(),
-                                DiscoveryProviderSetting.SHIKIMORI,
-                                value,
-                                refreshImmediately = false,
-                            )
-                        },
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = sourcePreferences.suggestionsUseMangaUpdatesNovel(),
-                        title = stringResource(AYMR.strings.pref_discovery_provider_mangaupdates),
-                        subtitle = stringResource(AYMR.strings.pref_discovery_provider_mangaupdates_summary),
-                        enabled = enabled && rowLike && externalProviders,
-                        onValueChanged = { value ->
-                            changeDiscoveryProviderSetting(
-                                context,
-                                sourcePreferences.suggestionsUseMangaUpdatesNovel(),
-                                DiscoveryProviderSetting.MANGA_UPDATES,
-                                value,
-                                refreshImmediately = false,
-                            )
-                        },
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = sourcePreferences.suggestionsUseNovelUpdates(),
-                        title = stringResource(AYMR.strings.pref_discovery_provider_novelupdates),
-                        subtitle = stringResource(AYMR.strings.pref_discovery_provider_novelupdates_summary),
-                        enabled = enabled && rowLike && externalProviders,
-                        onValueChanged = { value ->
-                            changeDiscoveryProviderSetting(
-                                context,
-                                sourcePreferences.suggestionsUseNovelUpdates(),
-                                DiscoveryProviderSetting.NOVEL_UPDATES,
-                                value,
-                                refreshImmediately = false,
-                            )
-                        },
-                    ),
-                ),
-            ),
-            Preference.PreferenceGroup(
-                title = stringResource(AYMR.strings.pref_discovery_group_trend),
-                preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = discoveryPreferences.rowTrendEnabled(),
-                        title = stringResource(AYMR.strings.pref_discovery_row_trend),
-                        // Ряд трендов чисто внешний: без внешних провайдеров он не строится.
-                        enabled = enabled && externalProviders,
-                    ),
-                    Preference.PreferenceItem.ListPreference(
-                        preference = discoveryPreferences.trendSeason(),
-                        entries = persistentMapOf(
-                            "current" to stringResource(AYMR.strings.pref_discovery_trend_season_current),
-                            "next" to stringResource(AYMR.strings.pref_discovery_trend_season_next),
-                            "both" to stringResource(AYMR.strings.pref_discovery_trend_season_both),
-                        ),
-                        title = stringResource(AYMR.strings.pref_discovery_trend_season),
-                        subtitleProvider = { value, entries ->
-                            entries[value]?.let {
-                                context.contextStringResource(AYMR.strings.pref_discovery_trend_season_summary, it)
-                            }
-                        },
-                        enabled = enabled && rowTrend && externalProviders,
-                    ),
-                    Preference.PreferenceItem.ListPreference(
-                        preference = discoveryPreferences.trendSort(),
-                        entries = persistentMapOf(
-                            "popularity" to stringResource(AYMR.strings.pref_discovery_trend_sort_popularity),
-                            "score" to stringResource(AYMR.strings.pref_discovery_trend_sort_score),
-                        ),
-                        title = stringResource(AYMR.strings.pref_discovery_trend_sort),
-                        subtitleProvider = { value, entries -> entries[value] },
-                        enabled = enabled && rowTrend && externalProviders,
-                    ),
-                ),
-            ),
-            Preference.PreferenceGroup(
-                title = stringResource(AYMR.strings.pref_discovery_group_signals),
-                preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = discoveryPreferences.rowTasteEnabled(),
-                        title = stringResource(AYMR.strings.pref_discovery_row_taste),
-                        subtitle = stringResource(AYMR.strings.pref_discovery_row_taste_summary),
-                        enabled = enabled,
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = discoveryPreferences.rowSourceEnabled(),
-                        title = stringResource(AYMR.strings.pref_discovery_row_source),
-                        subtitle = stringResource(AYMR.strings.pref_discovery_row_source_summary),
-                        enabled = enabled,
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(AYMR.strings.pref_discovery_sources_title),
-                        subtitle = stringResource(AYMR.strings.pref_discovery_sources_summary),
-                        icon = Icons.Outlined.Tune,
-                        onClick = { navigator.push(DiscoverySourcesScreen(deferRefreshToParentSession = true)) },
-                        enabled = enabled,
-                    ),
-                ),
             ),
             // V0+V1: новая группа «Фильтры контента» — сразу после «Сигналы и ряды»:
             // статус выпуска + перенесённый сюда блэклист тегов (заметность).
@@ -857,50 +485,6 @@ object SettingsDiscoveryScreen : SearchableSettings {
                 ),
             ),
             Preference.PreferenceGroup(
-                title = stringResource(AYMR.strings.pref_discovery_group_updates),
-                preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.ListPreference(
-                        preference = discoveryPreferences.refreshIntervalHours(),
-                        entries = persistentMapOf(
-                            2 to stringResource(AYMR.strings.pref_discovery_interval_2),
-                            6 to stringResource(AYMR.strings.pref_discovery_interval_6),
-                            12 to stringResource(AYMR.strings.pref_discovery_interval_12),
-                            24 to stringResource(AYMR.strings.pref_discovery_interval_24),
-                            48 to stringResource(AYMR.strings.pref_discovery_interval_48),
-                            168 to stringResource(AYMR.strings.pref_discovery_interval_weekly),
-                        ),
-                        title = stringResource(AYMR.strings.pref_discovery_refresh_interval),
-                        subtitleProvider = { value, entries -> entries[value] },
-                        enabled = enabled,
-                        onValueChanged = {
-                            DiscoveryUpdateJob.setupTask(context)
-                            true
-                        },
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = discoveryPreferences.refreshAfterLibrary(),
-                        title = stringResource(AYMR.strings.pref_discovery_refresh_after_library),
-                        subtitle = stringResource(AYMR.strings.pref_discovery_refresh_after_library_summary),
-                        enabled = enabled,
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = discoveryPreferences.refreshWifiOnly(),
-                        title = stringResource(AYMR.strings.pref_discovery_wifi_only),
-                        enabled = enabled,
-                        onValueChanged = {
-                            DiscoveryUpdateJob.setupTask(context)
-                            true
-                        },
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = discoveryPreferences.eagerRefill(),
-                        title = stringResource(AYMR.strings.pref_discovery_eager_refill),
-                        subtitle = stringResource(AYMR.strings.pref_discovery_eager_refill_summary),
-                        enabled = enabled,
-                    ),
-                ),
-            ),
-            Preference.PreferenceGroup(
                 title = stringResource(AYMR.strings.pref_discovery_group_display),
                 preferenceItems = persistentListOf(
                     Preference.PreferenceItem.ListPreference(
@@ -937,49 +521,532 @@ object SettingsDiscoveryScreen : SearchableSettings {
                     // V0: блэклист тегов переехал в группу «Фильтры контента» выше.
                 ),
             ),
-            // Taste Learning Engine: выученный профиль вкуса и его сброс.
-            // Профиль строится из лайков/добавлений/скрытий в ленте «Для вас».
-            Preference.PreferenceGroup(
-                title = stringResource(AYMR.strings.pref_discovery_taste_title),
-                preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(AYMR.strings.pref_discovery_taste_title),
-                        subtitle = run {
-                            val signals = tasteSignalCount
-                            if (signals == 0) {
-                                stringResource(AYMR.strings.pref_discovery_taste_empty)
-                            } else {
-                                val topSuffix = tasteTopGenres.takeIf { it.isNotEmpty() }
-                                    ?.joinToString { it.first }
-                                    ?.let { " · $it" }
-                                    .orEmpty()
-                                stringResource(AYMR.strings.pref_discovery_taste_signal_count, signals) + topSuffix
-                            }
-                        },
-                        icon = Icons.Outlined.AutoAwesome,
-                        enabled = enabled,
-                        onClick = {},
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(AYMR.strings.pref_discovery_consumed_title),
-                        subtitle = stringResource(AYMR.strings.pref_discovery_consumed_summary),
-                        icon = Icons.Outlined.TaskAlt,
-                        enabled = enabled,
-                        onClick = {
-                            showConsumedDialog = true
-                            scope.launchIO { reloadConsumed() }
-                        },
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(AYMR.strings.pref_discovery_taste_reset),
-                        subtitle = stringResource(AYMR.strings.pref_discovery_taste_summary),
-                        icon = Icons.Outlined.RestartAlt,
-                        enabled = enabled,
-                        onClick = { showResetTasteDialog = true },
-                    ),
-                ),
+        )
+    }
+
+    @Composable
+    private fun getTitlePagePreferences(): List<Preference> {
+        val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
+        val uiPreferences = remember { Injekt.get<UiPreferences>() }
+
+        val suggestionsEnabledPref = sourcePreferences.entrySuggestionsEnabled()
+        val suggestionsEnabled by suggestionsEnabledPref.collectAsStateWithLifecycle()
+
+        val suggestionsInlinePref = uiPreferences.entrySuggestionsExpandInline()
+        val suggestionsInline by suggestionsInlinePref.collectAsStateWithLifecycle()
+
+        return listOf(
+            Preference.PreferenceItem.SwitchPreference(
+                preference = suggestionsEnabledPref,
+                title = stringResource(MR.strings.pref_entry_suggestions),
+                subtitle = stringResource(MR.strings.pref_entry_suggestions_summary),
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = suggestionsInlinePref,
+                title = stringResource(MR.strings.pref_entry_suggestions_inline),
+                subtitle = stringResource(MR.strings.pref_entry_suggestions_inline_summary),
+                enabled = suggestionsEnabled,
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = uiPreferences.entrySuggestionsInOverflow(),
+                title = stringResource(MR.strings.pref_entry_suggestions_overflow),
+                subtitle = stringResource(MR.strings.pref_entry_suggestions_overflow_summary),
+                enabled = suggestionsEnabled && !suggestionsInline,
             ),
         )
+    }
+
+    @Composable
+    private fun getFineTuningPreferences(): List<Preference> {
+        val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
+        val scope = rememberCoroutineScope()
+        val colors = eu.kanade.presentation.theme.AuroraTheme.colors
+        val repository = remember { Injekt.get<DiscoveryRepository>() }
+        var showResetTasteDialog by remember { mutableStateOf(false) }
+
+        // Taste Learning Engine: сводка выученного профиля для настроек.
+        var tasteSignalCount by remember { mutableStateOf(0) }
+        var tasteTopGenres by remember { mutableStateOf<List<Pair<String, Double>>>(emptyList()) }
+        val reloadTaste: suspend () -> Unit = {
+            val (count, topGenres) = withContext(Dispatchers.IO) {
+                val allSignals = coroutineScope {
+                    DiscoveryMediaType.entries.map { media ->
+                        async { repository.getSignals(media) }
+                    }.awaitAll().flatten()
+                }
+                val count = allSignals.count { it.signalType.weight != 0.0 }
+                val topGenres = eu.kanade.tachiyomi.data.discovery.foldLearnedTasteProfile(allSignals)
+                    .genres.filter { it.second > 0.0 }
+                    .take(5)
+                count to topGenres
+            }
+            tasteSignalCount = count
+            tasteTopGenres = topGenres
+        }
+        LaunchedEffect(Unit) { reloadTaste() }
+
+        // «Просмотренные» (consumed): список с per-title undo — вернуть тайтл в ленту.
+        var showConsumedDialog by remember { mutableStateOf(false) }
+        var consumedSignals by remember {
+            mutableStateOf<List<tachiyomi.domain.discovery.model.DiscoverySignal>>(emptyList())
+        }
+        val reloadConsumed: suspend () -> Unit = {
+            consumedSignals = DiscoveryMediaType.entries
+                .flatMap { repository.getSignals(it) }
+                .filter { it.signalType.excludesFromFeed }
+                .sortedByDescending { it.createdAt }
+        }
+
+        val discoveryPreferences = remember { Injekt.get<DiscoveryPreferences>() }
+        val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
+
+        val enabled by discoveryPreferences.discoveryEnabled().collectAsStateWithLifecycle()
+        val rowLike by discoveryPreferences.rowLikeEnabled().collectAsStateWithLifecycle()
+        val rowTrend by discoveryPreferences.rowTrendEnabled().collectAsStateWithLifecycle()
+        val seedCompleted by discoveryPreferences.seedCompleted().collectAsStateWithLifecycle()
+        val seedActive14 by discoveryPreferences.seedActive14().collectAsStateWithLifecycle()
+        val homeHeroMode by discoveryPreferences.homeHeroMode().collectAsStateWithLifecycle()
+        val externalProviders by discoveryPreferences.externalProvidersEnabled().collectAsStateWithLifecycle()
+        val isCollageMode = homeHeroMode == "collage"
+        // Auto резолвится в Stage при включённом «Для тебя» — stage-поднастройки видны и в авто-режиме.
+        val isStageMode = homeHeroMode == "stage" || (homeHeroMode == "auto" && enabled)
+
+        if (showResetTasteDialog) {
+            AuroraFrostDialog(
+                onDismiss = { showResetTasteDialog = false },
+                title = stringResource(AYMR.strings.pref_discovery_taste_reset),
+                footer = {
+                    AuroraFrostCancel(
+                        label = stringResource(MR.strings.action_cancel),
+                        onClick = { showResetTasteDialog = false },
+                    )
+                    AuroraFrostConfirm(
+                        label = stringResource(MR.strings.action_ok),
+                        onClick = {
+                            showResetTasteDialog = false
+                            scope.launchIO {
+                                // Сброс только выученного вкуса: consumed-исключения, кэш ленты,
+                                // hidden и блэклист не трогаются — «вкусы» и «лента» независимы.
+                                repository.clearTaste(null)
+                                reloadTaste()
+                            }
+                        },
+                    )
+                },
+            ) {
+                Text(
+                    stringResource(AYMR.strings.pref_discovery_taste_reset_confirm),
+                    color = colors.textSecondary,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                )
+            }
+        }
+
+        // «Просмотренные»: список consumed-тайтлов с per-title undo и общим возвратом.
+        if (showConsumedDialog) {
+            AuroraFrostDialog(
+                onDismiss = { showConsumedDialog = false },
+                title = stringResource(AYMR.strings.pref_discovery_consumed_title),
+                footer = {
+                    AuroraFrostCancel(
+                        label = stringResource(MR.strings.action_cancel),
+                        onClick = { showConsumedDialog = false },
+                    )
+                    AuroraFrostConfirm(
+                        label = stringResource(AYMR.strings.pref_discovery_consumed_reset),
+                        onClick = {
+                            scope.launchIO {
+                                consumedSignals.forEach {
+                                    repository.clearConsumedSignal(it.mediaType, it.cleanTitle, it.identityKey)
+                                }
+                                reloadConsumed()
+                                reloadTaste()
+                            }
+                            showConsumedDialog = false
+                        },
+                        enabled = consumedSignals.isNotEmpty(),
+                    )
+                },
+            ) {
+                if (consumedSignals.isEmpty()) {
+                    Text(
+                        stringResource(AYMR.strings.pref_discovery_consumed_empty),
+                        color = colors.textSecondary,
+                        fontSize = 13.sp,
+                    )
+                } else {
+                    Column {
+                        consumedSignals.forEach { signal ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .clickable {
+                                        scope.launchIO {
+                                            // Undo consumed: тайтл снова может попасть в ленту.
+                                            repository.clearConsumedSignal(
+                                                signal.mediaType,
+                                                signal.cleanTitle,
+                                                signal.identityKey,
+                                            )
+                                            reloadConsumed()
+                                            reloadTaste()
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "${signal.title} · ${signal.mediaType.key}",
+                                    color = colors.textPrimary,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    Icons.Outlined.Close,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return buildList {
+            if (isCollageMode || isStageMode) {
+                add(
+                    Preference.PreferenceGroup(
+                        title = stringResource(AYMR.strings.pref_home_hero_mode),
+                        preferenceItems = buildList<Preference.PreferenceItem<out Any>> {
+                            // Значения (интервалы и скорости) общие с коллажом — переиспользуем строки,
+                            // различаются только префы и заголовки.
+                            add(
+                                Preference.PreferenceItem.ListPreference(
+                                    preference = if (isStageMode) {
+                                        discoveryPreferences.stageRotationIntervalHours()
+                                    } else {
+                                        discoveryPreferences.collageRotationIntervalHours()
+                                    },
+                                    entries = persistentMapOf(
+                                        0 to stringResource(AYMR.strings.pref_collage_rotation_interval_0),
+                                        1 to stringResource(AYMR.strings.pref_collage_rotation_interval_1),
+                                        2 to stringResource(AYMR.strings.pref_collage_rotation_interval_2),
+                                        4 to stringResource(AYMR.strings.pref_collage_rotation_interval_4),
+                                        6 to stringResource(AYMR.strings.pref_collage_rotation_interval_6),
+                                        12 to stringResource(AYMR.strings.pref_collage_rotation_interval_12),
+                                        24 to stringResource(AYMR.strings.pref_collage_rotation_interval_24),
+                                    ),
+                                    title = if (isStageMode) {
+                                        stringResource(AYMR.strings.pref_stage_rotation_interval)
+                                    } else {
+                                        stringResource(AYMR.strings.pref_collage_rotation_interval)
+                                    },
+                                    subtitleProvider = { value, entries -> entries[value] },
+                                    enabled = enabled,
+                                ),
+                            )
+                            add(
+                                Preference.PreferenceItem.ListPreference(
+                                    preference = if (isStageMode) {
+                                        discoveryPreferences.stageAnimationSpeed()
+                                    } else {
+                                        discoveryPreferences.collageAnimationSpeed()
+                                    },
+                                    entries = persistentMapOf(
+                                        "fast" to stringResource(AYMR.strings.pref_collage_animation_speed_fast),
+                                        "normal" to stringResource(AYMR.strings.pref_collage_animation_speed_normal),
+                                        "smooth" to stringResource(AYMR.strings.pref_collage_animation_speed_smooth),
+                                    ),
+                                    title = if (isStageMode) {
+                                        stringResource(AYMR.strings.pref_stage_animation_speed)
+                                    } else {
+                                        stringResource(AYMR.strings.pref_collage_animation_speed)
+                                    },
+                                    subtitleProvider = { value, entries -> entries[value] },
+                                    enabled = enabled,
+                                ),
+                            )
+                        }.toPersistentList(),
+                    ),
+                )
+            }
+            add(
+                Preference.PreferenceGroup(
+                    title = stringResource(AYMR.strings.pref_discovery_group_like),
+                    preferenceItems = persistentListOf(
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = discoveryPreferences.rowLikeEnabled(),
+                            title = stringResource(AYMR.strings.pref_discovery_row_like),
+                            subtitle = stringResource(AYMR.strings.pref_discovery_row_like_summary),
+                            // Ряд «Похоже» чисто внешний: без внешних провайдеров он не строится.
+                            enabled = enabled && externalProviders,
+                        ),
+                        Preference.PreferenceItem.ListPreference(
+                            preference = discoveryPreferences.seedCount(),
+                            entries = persistentMapOf(
+                                1 to "1",
+                                2 to "2",
+                                3 to "3",
+                                4 to "4",
+                                5 to "5",
+                            ),
+                            title = stringResource(AYMR.strings.pref_discovery_seed_count),
+                            subtitleProvider = { value, _ ->
+                                stringResource(AYMR.strings.pref_discovery_seed_count_summary, value)
+                            },
+                            enabled = enabled && rowLike && externalProviders,
+                        ),
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = discoveryPreferences.seedCompleted(),
+                            title = stringResource(AYMR.strings.pref_discovery_seed_completed),
+                            enabled = enabled && rowLike && externalProviders,
+                        ),
+                        Preference.PreferenceItem.ListPreference(
+                            preference = discoveryPreferences.seedCompletedDays(),
+                            entries = persistentMapOf(
+                                7 to stringResource(AYMR.strings.pref_discovery_days_7),
+                                14 to stringResource(AYMR.strings.pref_discovery_days_14),
+                                30 to stringResource(AYMR.strings.pref_discovery_days_30),
+                                60 to stringResource(AYMR.strings.pref_discovery_days_60),
+                                90 to stringResource(AYMR.strings.pref_discovery_days_90),
+                                180 to stringResource(AYMR.strings.pref_discovery_days_180),
+                            ),
+                            title = stringResource(AYMR.strings.pref_discovery_seed_completed_days),
+                            subtitleProvider = { value, entries -> entries[value] },
+                            enabled = enabled && rowLike && externalProviders && seedCompleted,
+                        ),
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = discoveryPreferences.seedActive14(),
+                            title = stringResource(AYMR.strings.pref_discovery_seed_active14),
+                            enabled = enabled && rowLike && externalProviders,
+                        ),
+                        Preference.PreferenceItem.ListPreference(
+                            preference = discoveryPreferences.seedActiveDays(),
+                            entries = persistentMapOf(
+                                7 to stringResource(AYMR.strings.pref_discovery_days_7),
+                                14 to stringResource(AYMR.strings.pref_discovery_days_14),
+                                30 to stringResource(AYMR.strings.pref_discovery_days_30),
+                                60 to stringResource(AYMR.strings.pref_discovery_days_60),
+                            ),
+                            title = stringResource(AYMR.strings.pref_discovery_seed_active_days),
+                            subtitleProvider = { value, entries -> entries[value] },
+                            enabled = enabled && rowLike && externalProviders && seedActive14,
+                        ),
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = discoveryPreferences.seedAdded(),
+                            title = stringResource(AYMR.strings.pref_discovery_seed_added),
+                            enabled = enabled && rowLike && externalProviders,
+                        ),
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = sourcePreferences.suggestionsUseShikimori(),
+                            title = stringResource(AYMR.strings.pref_discovery_provider_shikimori),
+                            subtitle = stringResource(AYMR.strings.pref_discovery_provider_shikimori_summary),
+                            enabled = enabled && rowLike && externalProviders,
+                            onValueChanged = { value ->
+                                changeDiscoveryProviderSetting(
+                                    context,
+                                    sourcePreferences.suggestionsUseShikimori(),
+                                    DiscoveryProviderSetting.SHIKIMORI,
+                                    value,
+                                    refreshImmediately = false,
+                                )
+                            },
+                        ),
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = sourcePreferences.suggestionsUseMangaUpdatesNovel(),
+                            title = stringResource(AYMR.strings.pref_discovery_provider_mangaupdates),
+                            subtitle = stringResource(AYMR.strings.pref_discovery_provider_mangaupdates_summary),
+                            enabled = enabled && rowLike && externalProviders,
+                            onValueChanged = { value ->
+                                changeDiscoveryProviderSetting(
+                                    context,
+                                    sourcePreferences.suggestionsUseMangaUpdatesNovel(),
+                                    DiscoveryProviderSetting.MANGA_UPDATES,
+                                    value,
+                                    refreshImmediately = false,
+                                )
+                            },
+                        ),
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = sourcePreferences.suggestionsUseNovelUpdates(),
+                            title = stringResource(AYMR.strings.pref_discovery_provider_novelupdates),
+                            subtitle = stringResource(AYMR.strings.pref_discovery_provider_novelupdates_summary),
+                            enabled = enabled && rowLike && externalProviders,
+                            onValueChanged = { value ->
+                                changeDiscoveryProviderSetting(
+                                    context,
+                                    sourcePreferences.suggestionsUseNovelUpdates(),
+                                    DiscoveryProviderSetting.NOVEL_UPDATES,
+                                    value,
+                                    refreshImmediately = false,
+                                )
+                            },
+                        ),
+                    ),
+                ),
+            )
+            add(
+                Preference.PreferenceGroup(
+                    title = stringResource(AYMR.strings.pref_discovery_group_trend),
+                    preferenceItems = persistentListOf(
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = discoveryPreferences.rowTrendEnabled(),
+                            title = stringResource(AYMR.strings.pref_discovery_row_trend),
+                            // Ряд трендов чисто внешний: без внешних провайдеров он не строится.
+                            enabled = enabled && externalProviders,
+                        ),
+                        Preference.PreferenceItem.ListPreference(
+                            preference = discoveryPreferences.trendSeason(),
+                            entries = persistentMapOf(
+                                "current" to stringResource(AYMR.strings.pref_discovery_trend_season_current),
+                                "next" to stringResource(AYMR.strings.pref_discovery_trend_season_next),
+                                "both" to stringResource(AYMR.strings.pref_discovery_trend_season_both),
+                            ),
+                            title = stringResource(AYMR.strings.pref_discovery_trend_season),
+                            subtitleProvider = { value, entries ->
+                                entries[value]?.let {
+                                    context.contextStringResource(AYMR.strings.pref_discovery_trend_season_summary, it)
+                                }
+                            },
+                            enabled = enabled && rowTrend && externalProviders,
+                        ),
+                        Preference.PreferenceItem.ListPreference(
+                            preference = discoveryPreferences.trendSort(),
+                            entries = persistentMapOf(
+                                "popularity" to stringResource(AYMR.strings.pref_discovery_trend_sort_popularity),
+                                "score" to stringResource(AYMR.strings.pref_discovery_trend_sort_score),
+                            ),
+                            title = stringResource(AYMR.strings.pref_discovery_trend_sort),
+                            subtitleProvider = { value, entries -> entries[value] },
+                            enabled = enabled && rowTrend && externalProviders,
+                        ),
+                    ),
+                ),
+            )
+            add(
+                Preference.PreferenceGroup(
+                    title = stringResource(AYMR.strings.pref_discovery_group_signals),
+                    preferenceItems = persistentListOf(
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = discoveryPreferences.rowTasteEnabled(),
+                            title = stringResource(AYMR.strings.pref_discovery_row_taste),
+                            subtitle = stringResource(AYMR.strings.pref_discovery_row_taste_summary),
+                            enabled = enabled,
+                        ),
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = discoveryPreferences.rowSourceEnabled(),
+                            title = stringResource(AYMR.strings.pref_discovery_row_source),
+                            subtitle = stringResource(AYMR.strings.pref_discovery_row_source_summary),
+                            enabled = enabled,
+                        ),
+                        Preference.PreferenceItem.TextPreference(
+                            title = stringResource(AYMR.strings.pref_discovery_sources_title),
+                            subtitle = stringResource(AYMR.strings.pref_discovery_sources_summary),
+                            icon = Icons.Outlined.Tune,
+                            onClick = { navigator.push(DiscoverySourcesScreen(deferRefreshToParentSession = true)) },
+                            enabled = enabled,
+                        ),
+                    ),
+                ),
+            )
+            add(
+                Preference.PreferenceGroup(
+                    title = stringResource(AYMR.strings.pref_discovery_group_updates),
+                    preferenceItems = persistentListOf(
+                        Preference.PreferenceItem.ListPreference(
+                            preference = discoveryPreferences.refreshIntervalHours(),
+                            entries = persistentMapOf(
+                                2 to stringResource(AYMR.strings.pref_discovery_interval_2),
+                                6 to stringResource(AYMR.strings.pref_discovery_interval_6),
+                                12 to stringResource(AYMR.strings.pref_discovery_interval_12),
+                                24 to stringResource(AYMR.strings.pref_discovery_interval_24),
+                                48 to stringResource(AYMR.strings.pref_discovery_interval_48),
+                                168 to stringResource(AYMR.strings.pref_discovery_interval_weekly),
+                            ),
+                            title = stringResource(AYMR.strings.pref_discovery_refresh_interval),
+                            subtitleProvider = { value, entries -> entries[value] },
+                            enabled = enabled,
+                            onValueChanged = {
+                                DiscoveryUpdateJob.setupTask(context)
+                                true
+                            },
+                        ),
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = discoveryPreferences.refreshAfterLibrary(),
+                            title = stringResource(AYMR.strings.pref_discovery_refresh_after_library),
+                            subtitle = stringResource(AYMR.strings.pref_discovery_refresh_after_library_summary),
+                            enabled = enabled,
+                        ),
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = discoveryPreferences.refreshWifiOnly(),
+                            title = stringResource(AYMR.strings.pref_discovery_wifi_only),
+                            enabled = enabled,
+                            onValueChanged = {
+                                DiscoveryUpdateJob.setupTask(context)
+                                true
+                            },
+                        ),
+                        Preference.PreferenceItem.SwitchPreference(
+                            preference = discoveryPreferences.eagerRefill(),
+                            title = stringResource(AYMR.strings.pref_discovery_eager_refill),
+                            subtitle = stringResource(AYMR.strings.pref_discovery_eager_refill_summary),
+                            enabled = enabled,
+                        ),
+                    ),
+                ),
+            )
+            // Taste Learning Engine: выученный профиль вкуса и его сброс.
+            // Профиль строится из лайков/добавлений/скрытий в ленте «Для вас».
+            add(
+                Preference.PreferenceGroup(
+                    title = stringResource(AYMR.strings.pref_discovery_taste_title),
+                    preferenceItems = persistentListOf(
+                        Preference.PreferenceItem.TextPreference(
+                            title = stringResource(AYMR.strings.pref_discovery_taste_title),
+                            subtitle = run {
+                                val signals = tasteSignalCount
+                                if (signals == 0) {
+                                    stringResource(AYMR.strings.pref_discovery_taste_empty)
+                                } else {
+                                    val topSuffix = tasteTopGenres.takeIf { it.isNotEmpty() }
+                                        ?.joinToString { it.first }
+                                        ?.let { " · $it" }
+                                        .orEmpty()
+                                    stringResource(AYMR.strings.pref_discovery_taste_signal_count, signals) + topSuffix
+                                }
+                            },
+                            icon = Icons.Outlined.AutoAwesome,
+                            enabled = enabled,
+                            onClick = {},
+                        ),
+                        Preference.PreferenceItem.TextPreference(
+                            title = stringResource(AYMR.strings.pref_discovery_consumed_title),
+                            subtitle = stringResource(AYMR.strings.pref_discovery_consumed_summary),
+                            icon = Icons.Outlined.TaskAlt,
+                            enabled = enabled,
+                            onClick = {
+                                showConsumedDialog = true
+                                scope.launchIO { reloadConsumed() }
+                            },
+                        ),
+                        Preference.PreferenceItem.TextPreference(
+                            title = stringResource(AYMR.strings.pref_discovery_taste_reset),
+                            subtitle = stringResource(AYMR.strings.pref_discovery_taste_summary),
+                            icon = Icons.Outlined.RestartAlt,
+                            enabled = enabled,
+                            onClick = { showResetTasteDialog = true },
+                        ),
+                    ),
+                ),
+            )
+        }
     }
 }
 

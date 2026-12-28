@@ -6,56 +6,21 @@ import android.content.Intent
 import android.provider.Settings
 import android.webkit.WebStorage
 import android.webkit.WebView
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.domain.base.BasePreferences
-import eu.kanade.domain.extension.anime.interactor.TrustAnimeExtension
-import eu.kanade.domain.extension.manga.interactor.TrustMangaExtension
-import eu.kanade.domain.source.model.IncognitoPolicy
-import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.domain.source.service.SourcePreferences.DataSaver
-import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.presentation.components.AuroraFrostCancel
-import eu.kanade.presentation.components.AuroraFrostConfirm
-import eu.kanade.presentation.components.AuroraFrostDialog
-import eu.kanade.presentation.components.TabContent
-import eu.kanade.presentation.components.TabbedScreen
-import eu.kanade.presentation.more.settings.LocalSettingsUiStyle
 import eu.kanade.presentation.more.settings.Preference
-import eu.kanade.presentation.more.settings.PreferenceScreen
-import eu.kanade.presentation.more.settings.SettingsUiStyle
 import eu.kanade.presentation.more.settings.screen.advanced.ClearAnimeDatabaseScreen
 import eu.kanade.presentation.more.settings.screen.advanced.ClearDatabaseScreen
 import eu.kanade.presentation.more.settings.screen.advanced.ClearNovelDatabaseScreen
 import eu.kanade.presentation.more.settings.screen.debug.DebugInfoScreen
-import eu.kanade.presentation.util.LocalBackPress
-import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
-import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
-import eu.kanade.tachiyomi.data.download.novel.NovelDownloadCache
-import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
-import eu.kanade.tachiyomi.data.library.anime.AnimeMetadataUpdateJob
-import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
-import eu.kanade.tachiyomi.data.library.manga.MangaMetadataUpdateJob
-import eu.kanade.tachiyomi.data.library.novel.NovelLibraryUpdateJob
-import eu.kanade.tachiyomi.extension.novel.NovelPluginSourceFactory
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.network.PREF_DOH_360
@@ -71,246 +36,72 @@ import eu.kanade.tachiyomi.network.PREF_DOH_NJALLA
 import eu.kanade.tachiyomi.network.PREF_DOH_QUAD101
 import eu.kanade.tachiyomi.network.PREF_DOH_QUAD9
 import eu.kanade.tachiyomi.network.PREF_DOH_SHECAN
-import eu.kanade.tachiyomi.ui.more.OnboardingScreen
 import eu.kanade.tachiyomi.util.CrashLogUtil
-import eu.kanade.tachiyomi.util.system.GLUtil
-import eu.kanade.tachiyomi.util.system.isDhizukuInstalled
-import eu.kanade.tachiyomi.util.system.isShizukuInstalled
 import eu.kanade.tachiyomi.util.system.powerManager
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.toImmutableMap
-import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import okhttp3.Headers
 import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.core.common.util.lang.launchNonCancellable
-import tachiyomi.core.common.util.lang.withUIContext
-import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.data.extension.novel.NovelPluginKeyValueStore
-import tachiyomi.domain.entries.manga.interactor.ResetMangaViewerFlags
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.HapticFeedbackMode
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
-import kotlin.math.roundToInt
 
-internal enum class AdvancedSettingsTab {
-    System,
-    DataCache,
-    Debugging,
-}
+object SettingsAdvancedScreen : SearchableSettings {
 
-internal data class SettingsAdvancedTabScreen(
-    internal val tab: AdvancedSettingsTab,
-) : Screen() {
+    @ReadOnlyComposable
     @Composable
-    override fun Content() {
-        SettingsAdvancedScreen.Content(initialTab = tab.ordinal)
-    }
-}
-
-object SettingsAdvancedScreen : Screen() {
+    override fun getTitleRes() = MR.strings.pref_category_advanced
 
     @Composable
-    override fun Content() {
-        Content(initialTab = 0)
-    }
-
-    @Composable
-    internal fun Content(initialTab: Int) {
-        val handleBack = LocalBackPress.current
-        val navigator = LocalNavigator.currentOrThrow
-
-        val tabs = persistentListOf(
-            TabContent(
-                titleRes = AYMR.strings.advanced_tab_system,
-                content = { contentPadding, _ ->
-                    PreferenceScreen(
-                        items = searchablePreferences(AdvancedSettingsTab.System),
-                        contentPadding = contentPadding,
-                    )
-                },
-                navigateUp = handleBack ?: {
-                    navigator.pop()
-                    Unit
-                },
-            ),
-            TabContent(
-                titleRes = AYMR.strings.advanced_tab_data_cache,
-                content = { contentPadding, _ ->
-                    PreferenceScreen(
-                        items = searchablePreferences(AdvancedSettingsTab.DataCache),
-                        contentPadding = contentPadding,
-                    )
-                },
-                navigateUp = handleBack ?: {
-                    navigator.pop()
-                    Unit
-                },
-            ),
-            TabContent(
-                titleRes = AYMR.strings.advanced_tab_debugging,
-                content = { contentPadding, _ ->
-                    PreferenceScreen(
-                        items = searchablePreferences(AdvancedSettingsTab.Debugging),
-                        contentPadding = contentPadding,
-                    )
-                },
-                navigateUp = handleBack ?: {
-                    navigator.pop()
-                    Unit
-                },
-            ),
-        )
-        val state = rememberPagerState(initialPage = initialTab) { tabs.size }
-
-        TabbedScreen(
-            titleRes = MR.strings.pref_category_advanced,
-            tabs = tabs,
-            state = state,
-        )
-    }
-
-    @Composable
-    internal fun searchablePreferences(tab: AdvancedSettingsTab): List<Preference> {
-        return when (tab) {
-            AdvancedSettingsTab.System -> getSystemTabPreferences()
-            AdvancedSettingsTab.DataCache -> getDataCacheTabPreferences()
-            AdvancedSettingsTab.Debugging -> getDebuggingTabPreferences()
-        }
-    }
-
-    @Composable
-    private fun getSystemTabPreferences(): List<Preference> {
-        val context = LocalContext.current
-        val navigator = LocalNavigator.currentOrThrow
-        val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
-        val uiPreferences = remember { Injekt.get<UiPreferences>() }
-
+    override fun getPreferences(): List<Preference> {
         return listOf(
-            Preference.PreferenceItem.TextPreference(
-                title = stringResource(MR.strings.pref_onboarding_guide),
-                onClick = { navigator.push(OnboardingScreen()) },
-            ),
-            Preference.PreferenceItem.TextPreference(
-                title = stringResource(MR.strings.pref_manage_notifications),
-                onClick = {
-                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    }
-                    context.startActivity(intent)
-                },
-            ),
+            getLogsAndDebuggingGroup(),
             getBackgroundActivityGroup(),
-            getIncognitoPolicyGroup(sourcePreferences),
-            getHapticFeedbackGroup(uiPreferences),
+            getDatabasesGroup(),
             getNetworkGroup(networkPreferences = remember { Injekt.get<NetworkPreferences>() }),
         )
     }
 
     @Composable
-    private fun getDataCacheTabPreferences(): List<Preference> {
-        val basePreferences = remember { Injekt.get<BasePreferences>() }
-
-        return listOf(
-            getDataGroup(),
-            getReaderGroup(basePreferences = basePreferences),
-            getLibraryGroup(),
-            // SY -->
-            getDataSaverGroup(),
-            // SY <--
-        )
-    }
-
-    @Composable
-    private fun getDebuggingTabPreferences(): List<Preference> {
+    private fun getLogsAndDebuggingGroup(): Preference.PreferenceGroup {
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         val networkPreferences = remember { Injekt.get<NetworkPreferences>() }
-        val basePreferences = remember { Injekt.get<BasePreferences>() }
 
-        val list = mutableListOf<Preference>(
-            Preference.PreferenceItem.TextPreference(
-                title = stringResource(MR.strings.pref_dump_crash_logs),
-                subtitle = stringResource(MR.strings.pref_dump_crash_logs_summary),
-                onClick = {
-                    scope.launch {
-                        CrashLogUtil(context).dumpLogs()
-                    }
-                },
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = networkPreferences.verboseLogging(),
-                title = stringResource(MR.strings.pref_verbose_logging),
-                subtitle = stringResource(MR.strings.pref_verbose_logging_summary),
-                onValueChanged = {
-                    context.toast(MR.strings.requires_app_restart)
-                    true
-                },
-            ),
-            Preference.PreferenceItem.TextPreference(
-                title = stringResource(MR.strings.pref_debug_info),
-                onClick = { navigator.push(DebugInfoScreen()) },
-            ),
-            getExtensionsGroup(basePreferences = basePreferences),
-        )
-
-        return list
-    }
-
-    @Composable
-    private fun getIncognitoPolicyGroup(sourcePreferences: SourcePreferences): Preference.PreferenceGroup {
         return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_incognito_policy_section),
+            title = stringResource(AYMR.strings.settings_group_logs_and_debugging),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.TextPreference(
-                    title = "",
-                    subtitle = stringResource(MR.strings.pref_incognito_policy_summary),
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = sourcePreferences.incognitoPolicy(),
-                    entries = persistentMapOf(
-                        IncognitoPolicy.MANUAL_ONLY to stringResource(MR.strings.pref_incognito_policy_manual_only),
-                        IncognitoPolicy.NSFW_AUTO to stringResource(MR.strings.pref_incognito_policy_nsfw_auto),
-                    ),
-                    title = stringResource(MR.strings.pref_incognito_policy),
-                    subtitleProvider = { value, _ ->
-                        when (value) {
-                            IncognitoPolicy.MANUAL_ONLY -> stringResource(
-                                MR.strings.pref_incognito_policy_manual_only_summary,
-                            )
-                            IncognitoPolicy.NSFW_AUTO -> stringResource(
-                                MR.strings.pref_incognito_policy_nsfw_auto_summary,
-                            )
+                    title = stringResource(MR.strings.pref_dump_crash_logs),
+                    subtitle = stringResource(MR.strings.pref_dump_crash_logs_summary),
+                    onClick = {
+                        scope.launch {
+                            CrashLogUtil(context).dumpLogs()
                         }
                     },
                 ),
-            ),
-        )
-    }
-
-    @Composable
-    private fun getHapticFeedbackGroup(uiPreferences: UiPreferences): Preference.PreferenceGroup {
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.label_haptic_feedback),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.ListPreference(
-                    preference = uiPreferences.hapticFeedbackMode(),
-                    entries = HapticFeedbackMode.entries
-                        .associateWith { stringResource(it.titleRes) }
-                        .toImmutableMap(),
-                    title = stringResource(MR.strings.pref_haptic_feedback),
-                    subtitle = stringResource(MR.strings.pref_haptic_feedback_summary),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = networkPreferences.verboseLogging(),
+                    title = stringResource(MR.strings.pref_verbose_logging),
+                    subtitle = stringResource(MR.strings.pref_verbose_logging_summary),
+                    onValueChanged = {
+                        context.toast(MR.strings.requires_app_restart)
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.pref_debug_info),
+                    onClick = { navigator.push(DebugInfoScreen()) },
                 ),
             ),
         )
@@ -356,23 +147,12 @@ object SettingsAdvancedScreen : Screen() {
     }
 
     @Composable
-    private fun getDataGroup(): Preference.PreferenceGroup {
-        val context = LocalContext.current
+    private fun getDatabasesGroup(): Preference.PreferenceGroup {
         val navigator = LocalNavigator.currentOrThrow
 
         return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.label_data),
+            title = stringResource(AYMR.strings.settings_group_databases),
             preferenceItems = persistentListOf(
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(MR.strings.pref_invalidate_download_cache),
-                    subtitle = stringResource(AYMR.strings.pref_invalidate_download_cache_summary),
-                    onClick = {
-                        Injekt.get<MangaDownloadCache>().invalidateCache()
-                        Injekt.get<AnimeDownloadCache>().invalidateCache()
-                        Injekt.get<NovelDownloadCache>().invalidateAll()
-                        context.toast(MR.strings.download_cache_invalidated)
-                    },
-                ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(AYMR.strings.pref_clear_manga_database),
                     subtitle = stringResource(AYMR.strings.pref_clear_manga_database_summary),
@@ -496,402 +276,4 @@ object SettingsAdvancedScreen : Screen() {
             ),
         )
     }
-
-    @Composable
-    private fun getLibraryGroup(): Preference.PreferenceGroup {
-        val scope = rememberCoroutineScope()
-        val context = LocalContext.current
-
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.label_library),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(MR.strings.pref_refresh_library_covers),
-                    onClick = {
-                        // I15: library startNow is suspend (blocking WM guard) - off MAIN.
-                        scope.launch {
-                            AnimeLibraryUpdateJob.startNow(context)
-                            MangaLibraryUpdateJob.startNow(context)
-                            NovelLibraryUpdateJob.startNow(context)
-                        }
-                        AnimeMetadataUpdateJob.startNow(context)
-                        MangaMetadataUpdateJob.startNow(context)
-                    },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(MR.strings.pref_reset_viewer_flags),
-                    subtitle = stringResource(MR.strings.pref_reset_viewer_flags_summary),
-                    onClick = {
-                        scope.launchNonCancellable {
-                            val success = Injekt.get<ResetMangaViewerFlags>().await()
-                            withUIContext {
-                                val message = if (success) {
-                                    MR.strings.pref_reset_viewer_flags_success
-                                } else {
-                                    MR.strings.pref_reset_viewer_flags_error
-                                }
-                                context.toast(message)
-                            }
-                        }
-                    },
-                ),
-            ),
-        )
-    }
-
-    @Composable
-    private fun getReaderGroup(
-        basePreferences: BasePreferences,
-    ): Preference.PreferenceGroup {
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_category_reader),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.ListPreference(
-                    preference = basePreferences.hardwareBitmapThreshold(),
-                    entries = GLUtil.CUSTOM_TEXTURE_LIMIT_OPTIONS
-                        .mapIndexed { index, option ->
-                            val display = if (index == 0) {
-                                stringResource(MR.strings.pref_hardware_bitmap_threshold_default, option)
-                            } else {
-                                option.toString()
-                            }
-                            option to display
-                        }
-                        .toMap()
-                        .toImmutableMap(),
-                    title = stringResource(MR.strings.pref_hardware_bitmap_threshold),
-                    subtitleProvider = { value, options ->
-                        stringResource(MR.strings.pref_hardware_bitmap_threshold_summary, options[value].orEmpty())
-                    },
-                    enabled = !ImageUtil.HARDWARE_BITMAP_UNSUPPORTED &&
-                        GLUtil.DEVICE_TEXTURE_LIMIT > GLUtil.SAFE_TEXTURE_LIMIT,
-                ),
-            ),
-        )
-    }
-
-    @Composable
-    private fun getExtensionsGroup(
-        basePreferences: BasePreferences,
-    ): Preference.PreferenceGroup {
-        val scope = rememberCoroutineScope()
-        val context = LocalContext.current
-        val uriHandler = LocalUriHandler.current
-        val extensionInstallerPref = basePreferences.extensionInstaller()
-        var shizukuMissing by remember { mutableStateOf(false) }
-        var dhizukuMissing by remember { mutableStateOf(false) }
-        val autoUpdatePref = basePreferences.autoUpdateExtensions()
-        val installer by extensionInstallerPref.collectAsState()
-        var autoUpdateSecurityNotice by remember { mutableStateOf(false) }
-        val trustAnimeExtension = remember { Injekt.get<TrustAnimeExtension>() }
-        val trustMangaExtension = remember { Injekt.get<TrustMangaExtension>() }
-        val novelPluginKeyValueStore = remember { Injekt.get<NovelPluginKeyValueStore>() }
-        val novelPluginSourceFactory = remember { Injekt.get<NovelPluginSourceFactory>() }
-
-        if (shizukuMissing) {
-            val dismiss = { shizukuMissing = false }
-            val dialogContent: @Composable () -> Unit = {
-                Text(
-                    text = stringResource(MR.strings.ext_installer_shizuku_unavailable_dialog),
-                )
-            }
-            if (LocalSettingsUiStyle.current == SettingsUiStyle.Aurora) {
-                AuroraFrostDialog(
-                    onDismiss = dismiss,
-                    title = stringResource(MR.strings.ext_installer_shizuku),
-                    footer = {
-                        AuroraFrostCancel(
-                            label = stringResource(MR.strings.action_cancel),
-                            onClick = dismiss,
-                        )
-                        AuroraFrostConfirm(
-                            label = stringResource(MR.strings.action_ok),
-                            onClick = {
-                                dismiss()
-                                uriHandler.openUri("https://shizuku.rikka.app/download")
-                            },
-                        )
-                    },
-                ) {
-                    dialogContent()
-                }
-            } else {
-                AlertDialog(
-                    onDismissRequest = dismiss,
-                    title = { Text(text = stringResource(MR.strings.ext_installer_shizuku)) },
-                    text = { dialogContent() },
-                    dismissButton = {
-                        TextButton(onClick = dismiss) {
-                            Text(text = stringResource(MR.strings.action_cancel))
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                dismiss()
-                                uriHandler.openUri("https://shizuku.rikka.app/download")
-                            },
-                        ) {
-                            Text(text = stringResource(MR.strings.action_ok))
-                        }
-                    },
-                )
-            }
-        }
-        if (dhizukuMissing) {
-            val dismiss = { dhizukuMissing = false }
-            val dialogContent: @Composable () -> Unit = {
-                Text(
-                    text = stringResource(MR.strings.ext_installer_dhizuku_unavailable_dialog),
-                )
-            }
-            if (LocalSettingsUiStyle.current == SettingsUiStyle.Aurora) {
-                AuroraFrostDialog(
-                    onDismiss = dismiss,
-                    title = stringResource(MR.strings.ext_installer_dhizuku),
-                    footer = {
-                        AuroraFrostCancel(
-                            label = stringResource(MR.strings.action_cancel),
-                            onClick = dismiss,
-                        )
-                        AuroraFrostConfirm(
-                            label = stringResource(MR.strings.action_ok),
-                            onClick = {
-                                dismiss()
-                                uriHandler.openUri("https://github.com/iamr0s/Dhizuku")
-                            },
-                        )
-                    },
-                ) {
-                    dialogContent()
-                }
-            } else {
-                AlertDialog(
-                    onDismissRequest = dismiss,
-                    title = { Text(text = stringResource(MR.strings.ext_installer_dhizuku)) },
-                    text = { dialogContent() },
-                    dismissButton = {
-                        TextButton(onClick = dismiss) {
-                            Text(text = stringResource(MR.strings.action_cancel))
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                dismiss()
-                                uriHandler.openUri("https://github.com/iamr0s/Dhizuku")
-                            },
-                        ) {
-                            Text(text = stringResource(MR.strings.action_ok))
-                        }
-                    },
-                )
-            }
-        }
-        if (autoUpdateSecurityNotice) {
-            val dismiss = { autoUpdateSecurityNotice = false }
-            val dialogContent: @Composable () -> Unit = {
-                Text(
-                    text = stringResource(MR.strings.ext_auto_update_security_dialog),
-                )
-            }
-            if (LocalSettingsUiStyle.current == SettingsUiStyle.Aurora) {
-                AuroraFrostDialog(
-                    onDismiss = dismiss,
-                    title = stringResource(MR.strings.ext_auto_update_security_title),
-                    footer = {
-                        AuroraFrostCancel(
-                            label = stringResource(MR.strings.action_cancel),
-                            onClick = dismiss,
-                        )
-                        AuroraFrostConfirm(
-                            label = stringResource(MR.strings.action_ok),
-                            onClick = {
-                                dismiss()
-                                autoUpdatePref.set(true)
-                            },
-                        )
-                    },
-                ) {
-                    dialogContent()
-                }
-            } else {
-                AlertDialog(
-                    onDismissRequest = dismiss,
-                    title = { Text(text = stringResource(MR.strings.ext_auto_update_security_title)) },
-                    text = { dialogContent() },
-                    dismissButton = {
-                        TextButton(onClick = dismiss) {
-                            Text(text = stringResource(MR.strings.action_cancel))
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                dismiss()
-                                autoUpdatePref.set(true)
-                            },
-                        ) {
-                            Text(text = stringResource(MR.strings.action_ok))
-                        }
-                    },
-                )
-            }
-        }
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.label_extensions),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.ListPreference(
-                    preference = extensionInstallerPref,
-                    entries = extensionInstallerPref.entries
-                        .associateWith { stringResource(it.titleRes) }
-                        .toImmutableMap(),
-                    title = stringResource(MR.strings.ext_installer_pref),
-                    onValueChanged = {
-                        if (it == BasePreferences.ExtensionInstaller.SHIZUKU &&
-                            !context.isShizukuInstalled
-                        ) {
-                            shizukuMissing = true
-                            false
-                        } else if (it == BasePreferences.ExtensionInstaller.DHIZUKU &&
-                            !context.isDhizukuInstalled
-                        ) {
-                            dhizukuMissing = true
-                            false
-                        } else {
-                            // Silent updates only exist for privately installed extensions; any
-                            // other installer needs a system dialog per install.
-                            if (it != BasePreferences.ExtensionInstaller.PRIVATE) {
-                                autoUpdatePref.set(false)
-                            }
-                            true
-                        }
-                    },
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = autoUpdatePref,
-                    title = stringResource(MR.strings.ext_auto_update_pref),
-                    subtitle = stringResource(MR.strings.ext_auto_update_pref_summary),
-                    enabled = installer == BasePreferences.ExtensionInstaller.PRIVATE,
-                    onValueChanged = { enabled ->
-                        if (enabled) {
-                            // Confirm through the security notice instead of flipping the switch.
-                            autoUpdateSecurityNotice = true
-                            false
-                        } else {
-                            true
-                        }
-                    },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(MR.strings.ext_revoke_trust),
-                    onClick = {
-                        trustMangaExtension.revokeAll()
-                        trustAnimeExtension.revokeAll()
-                        context.toast(MR.strings.requires_app_restart)
-                    },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(AYMR.strings.pref_clear_novel_plugin_cache),
-                    subtitle = stringResource(AYMR.strings.pref_clear_novel_plugin_cache_summary),
-                    onClick = {
-                        scope.launchNonCancellable {
-                            val success = runCatching {
-                                novelPluginKeyValueStore.clearAll()
-                                novelPluginSourceFactory.clearRuntimeCaches()
-                            }.isSuccess
-                            withUIContext {
-                                context.toast(
-                                    if (success) {
-                                        AYMR.strings.novel_plugin_cache_cleared
-                                    } else {
-                                        MR.strings.cache_delete_error
-                                    },
-                                )
-                            }
-                        }
-                    },
-                ),
-            ),
-        )
-    }
-
-    // SY -->
-    @Composable
-    private fun getDataSaverGroup(): Preference.PreferenceGroup {
-        val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
-        val dataSaver by sourcePreferences.dataSaver().collectAsState()
-        return Preference.PreferenceGroup(
-            title = stringResource(AYMR.strings.data_saver),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.ListPreference(
-                    preference = sourcePreferences.dataSaver(),
-                    entries = persistentMapOf(
-                        DataSaver.NONE to stringResource(MR.strings.disabled),
-                        DataSaver.BANDWIDTH_HERO to stringResource(AYMR.strings.bandwidth_hero),
-                        DataSaver.WSRV_NL to stringResource(AYMR.strings.wsrv),
-                        DataSaver.RESMUSH_IT to stringResource(AYMR.strings.resmush),
-                    ),
-                    title = stringResource(AYMR.strings.data_saver),
-                    subtitle = stringResource(AYMR.strings.data_saver_summary),
-                ),
-                Preference.PreferenceItem.EditTextPreference(
-                    preference = sourcePreferences.dataSaverServer(),
-                    title = stringResource(AYMR.strings.bandwidth_data_saver_server),
-                    subtitle = stringResource(AYMR.strings.data_saver_server_summary),
-                    enabled = dataSaver == DataSaver.BANDWIDTH_HERO,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = sourcePreferences.dataSaverDownloader(),
-                    title = stringResource(AYMR.strings.data_saver_downloader),
-                    enabled = dataSaver != DataSaver.NONE,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = sourcePreferences.dataSaverIgnoreJpeg(),
-                    title = stringResource(AYMR.strings.data_saver_ignore_jpeg),
-                    enabled = dataSaver != DataSaver.NONE,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = sourcePreferences.dataSaverIgnoreGif(),
-                    title = stringResource(AYMR.strings.data_saver_ignore_gif),
-                    enabled = dataSaver != DataSaver.NONE,
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = sourcePreferences.dataSaverImageQuality(),
-                    entries = listOf(
-                        "10%",
-                        "20%",
-                        "40%",
-                        "50%",
-                        "70%",
-                        "80%",
-                        "90%",
-                        "95%",
-                    ).associateBy { it.trimEnd('%').toInt() }.toPersistentMap(),
-                    title = stringResource(AYMR.strings.data_saver_image_quality),
-                    subtitle = stringResource(AYMR.strings.data_saver_image_quality_summary),
-                    enabled = dataSaver != DataSaver.NONE,
-                ),
-                kotlin.run {
-                    val dataSaverImageFormatJpeg by sourcePreferences.dataSaverImageFormatJpeg().collectAsState()
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = sourcePreferences.dataSaverImageFormatJpeg(),
-                        title = stringResource(AYMR.strings.data_saver_image_format),
-                        subtitle = if (dataSaverImageFormatJpeg) {
-                            stringResource(AYMR.strings.data_saver_image_format_summary_on)
-                        } else {
-                            stringResource(AYMR.strings.data_saver_image_format_summary_off)
-                        },
-                        enabled = dataSaver != DataSaver.NONE && dataSaver != DataSaver.RESMUSH_IT,
-                    )
-                },
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = sourcePreferences.dataSaverColorBW(),
-                    title = stringResource(AYMR.strings.data_saver_color_bw),
-                    enabled = dataSaver == DataSaver.BANDWIDTH_HERO,
-                ),
-            ),
-        )
-    }
-    // SY <--
 }

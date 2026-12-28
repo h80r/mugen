@@ -666,7 +666,7 @@ object HomeScreen : Screen() {
                                     }
                                     BrowseTab
                                 }
-                                is Tab.More -> MoreTab
+                                is Tab.Downloads -> AnimeLibraryTab
                                 is Tab.HomeHub -> HomeHubTab
                             }
                             if (it is Tab.NovelLib) {
@@ -686,7 +686,7 @@ object HomeScreen : Screen() {
                             if (it is Tab.NovelLib && it.novelIdToOpen != null) {
                                 navigator.push(eu.kanade.tachiyomi.ui.entries.novel.NovelScreen(it.novelIdToOpen))
                             }
-                            if (it is Tab.More && it.toDownloads) {
+                            if (it is Tab.Downloads) {
                                 navigator.push(DownloadsTab)
                             }
                         }
@@ -1262,7 +1262,9 @@ object HomeScreen : Screen() {
         data object Updates : Tab
         data object History : Tab
         data class Browse(val toExtensions: Boolean = false, val anime: Boolean = false) : Tab
-        data class More(val toDownloads: Boolean) : Tab
+
+        /** Opens over Títulos, which is where Downloads is reached from. */
+        data object Downloads : Tab
         data object HomeHub : Tab
     }
 }

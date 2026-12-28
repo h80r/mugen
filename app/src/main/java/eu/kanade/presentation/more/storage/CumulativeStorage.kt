@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.Layout
+import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.tachiyomi.util.toSize
 
 @Composable
@@ -53,6 +54,7 @@ fun CumulativeStorage(
             )
             Text(
                 text = totalSizeString,
+                color = AuroraTheme.colors.textPrimary,
                 style = MaterialTheme.typography.displaySmall,
             )
         },

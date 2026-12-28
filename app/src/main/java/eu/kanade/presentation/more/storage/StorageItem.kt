@@ -13,12 +13,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +29,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.AuroraFrostCancel
+import eu.kanade.presentation.components.AuroraFrostConfirm
+import eu.kanade.presentation.components.AuroraFrostDialog
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.tachiyomi.util.toSize
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -56,6 +58,7 @@ fun StorageItem(
     onDelete: (Long) -> Unit,
 ) {
     val pluralCount = if (isManga) MR.plurals.manga_num_chapters else AYMR.plurals.anime_num_episodes
+    val colors = AuroraTheme.colors
     var showDeleteDialog by remember {
         mutableStateOf(false)
     }
@@ -75,6 +78,7 @@ fun StorageItem(
                 content = {
                     Text(
                         text = item.title,
+                        color = colors.textPrimary,
                         style = MaterialTheme.typography.bodyMedium,
                         overflow = TextOverflow.Ellipsis,
                         fontWeight = FontWeight.W700,
@@ -91,12 +95,13 @@ fun StorageItem(
                             Spacer(Modifier.width(MaterialTheme.padding.small))
                             Text(
                                 text = item.size.toSize(),
+                                color = colors.textSecondary,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Box(
                                 modifier = Modifier
                                     .padding(horizontal = MaterialTheme.padding.small / 2)
-                                    .background(MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    .background(colors.textSecondary, CircleShape)
                                     .size(MaterialTheme.padding.small / 2),
                             )
                             Text(
@@ -105,6 +110,7 @@ fun StorageItem(
                                     count = item.entriesCount,
                                     item.entriesCount,
                                 ),
+                                color = colors.textSecondary,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         },
@@ -119,6 +125,7 @@ fun StorageItem(
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = stringResource(MR.strings.action_delete),
+                        tint = colors.textSecondary,
                     )
                 },
             )
@@ -144,40 +151,30 @@ private fun ItemDeleteDialog(
     onDismissRequest: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = {
-            TextButton(
+    AuroraFrostDialog(
+        onDismiss = onDismissRequest,
+        title = stringResource(
+            if (isManga) MR.strings.delete_downloads_for_manga else AYMR.strings.delete_downloads_for_anime,
+        ),
+        footer = {
+            AuroraFrostCancel(
+                label = stringResource(MR.strings.action_cancel),
+                onClick = onDismissRequest,
+            )
+            AuroraFrostConfirm(
+                label = stringResource(MR.strings.action_ok),
                 onClick = {
                     onDelete()
                     onDismissRequest()
                 },
-                content = {
-                    Text(text = stringResource(MR.strings.action_ok))
-                },
             )
         },
-        dismissButton = {
-            TextButton(
-                onClick = onDismissRequest,
-                content = {
-                    Text(text = stringResource(MR.strings.action_cancel))
-                },
-            )
-        },
-        title = {
-            Text(
-                text = stringResource(
-                    if (isManga) MR.strings.delete_downloads_for_manga else AYMR.strings.delete_downloads_for_anime,
-                ),
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(AYMR.strings.delete_confirmation, title),
-            )
-        },
-    )
+    ) {
+        Text(
+            text = stringResource(AYMR.strings.delete_confirmation, title),
+            color = AuroraTheme.colors.textSecondary,
+        )
+    }
 }
 
 @Preview(showBackground = true)

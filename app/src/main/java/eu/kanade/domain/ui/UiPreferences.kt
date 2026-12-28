@@ -143,8 +143,6 @@ class UiPreferences(
         emptySet(),
     )
 
-    fun showAchievementNotifications() = preferenceStore.getBoolean("show_achievement_notifications", true)
-
     fun showTabGlow() = preferenceStore.getBoolean("show_tab_glow", false)
 
     fun showCelestialNavbar() = preferenceStore.getBoolean("show_celestial_navbar", false)

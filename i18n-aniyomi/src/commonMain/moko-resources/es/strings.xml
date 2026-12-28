@@ -527,7 +527,6 @@
     <string name="aurora_achievements">Logros</string>
     <string name="aurora_back">Atrás</string>
     <string name="aurora_categories">Categorías</string>
-    <string name="aurora_customize_experience">Personaliza tu experiencia</string>
     <string name="aurora_data_storage">Datos y almacenamiento</string>
     <string name="aurora_downloaded_only">Solo descargados</string>
     <string name="aurora_downloads">Descargas</string>
@@ -563,8 +562,6 @@
     <string name="pref_aurora_finished_stamp">Sello de finalización en la ficha del título</string>
     <string name="pref_aurora_finished_stamp_summary">Mostrar un sello circular con la fecha de finalización en las portadas de las historias que terminaste</string>
     <string name="pref_category_app_interface">Interfaz de la app</string>
-    <string name="pref_show_achievement_notifications">Notificaciones de logros</string>
-    <string name="pref_show_achievement_notifications_summary">Mostrar un aviso emergente al desbloquear logros</string>
     <string name="pref_episode_list_density">Densidad de la lista de episodios</string>
     <string name="pref_episode_list_density_summary">Elige cuánto espacio ocupa cada episodio en la lista</string>
     <string name="pref_category_navigation">Navegación</string>

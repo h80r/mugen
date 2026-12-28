@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.settings.screen
 
+import android.provider.Settings
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.paddingFromBaseline
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -36,11 +36,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +60,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.UpIcon
+import eu.kanade.presentation.more.MoreEntry
 import eu.kanade.presentation.more.settings.AURORA_SETTINGS_CARD_HORIZONTAL_INSET
 import eu.kanade.presentation.more.settings.AURORA_SETTINGS_CARD_SHAPE
 import eu.kanade.presentation.more.settings.AuroraSettingsTopBarChrome
@@ -73,22 +72,37 @@ import eu.kanade.presentation.more.settings.SettingsUiStyle
 import eu.kanade.presentation.more.settings.auroraCardStyle
 import eu.kanade.presentation.more.settings.canScroll
 import eu.kanade.presentation.more.settings.rememberResolvedSettingsUiStyle
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsAdvancedScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsAudioScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsDecoderScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsPlayerScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsSubtitleScreen
-import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsTorrentScreen
-import eu.kanade.presentation.more.settings.screen.player.layout.PlayerSettingsLayoutMainScreen
+import eu.kanade.presentation.more.settings.screen.about.OpenSourceLicensesScreen
+import eu.kanade.presentation.more.settings.screen.about.SupportProjectScreen
+import eu.kanade.presentation.more.settings.screen.advanced.ClearAnimeDatabaseScreen
+import eu.kanade.presentation.more.settings.screen.advanced.ClearDatabaseScreen
+import eu.kanade.presentation.more.settings.screen.advanced.ClearNovelDatabaseScreen
+import eu.kanade.presentation.more.settings.screen.anilist.AnilistImportScreen
+import eu.kanade.presentation.more.settings.screen.appearance.AppLanguageScreen
+import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionStoreScreen
+import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionStoreScreen
+import eu.kanade.presentation.more.settings.screen.browse.NovelExtensionStoreScreen
+import eu.kanade.presentation.more.settings.screen.data.CloudSyncOptionsScreen
+import eu.kanade.presentation.more.settings.screen.data.CreateBackupScreen
+import eu.kanade.presentation.more.settings.screen.debug.DebugInfoScreen
+import eu.kanade.presentation.more.settings.screen.discovery.DiscoverySourcesScreen
+import eu.kanade.presentation.more.settings.screen.player.custombutton.PlayerSettingsCustomButtonScreen
+import eu.kanade.presentation.more.settings.screen.player.editor.PlayerSettingsEditorScreen
 import eu.kanade.presentation.more.settings.screen.player.layout.PlayerSettingsLayoutScreen
+import eu.kanade.presentation.more.settings.screen.shikimori.ShikimoriImportScreen
 import eu.kanade.presentation.more.settings.settingsSubtitleColor
 import eu.kanade.presentation.more.settings.settingsTitleColor
+import eu.kanade.presentation.more.settings.translation.AiTranslationSettingsScreen
 import eu.kanade.presentation.theme.AuroraTheme
-import eu.kanade.presentation.theme.auroraHeaderIconSurface
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.ui.category.CategoryOptionsScreen
+import eu.kanade.tachiyomi.ui.download.DownloadsTab
 import eu.kanade.tachiyomi.ui.home.LocalHomeHazeState
+import eu.kanade.tachiyomi.ui.libraryUpdateError.LibraryUpdateErrorScreen
+import eu.kanade.tachiyomi.ui.more.route
 import eu.kanade.tachiyomi.ui.player.layout.PlayerLayoutOrientation
+import kotlinx.coroutines.launch
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -98,11 +112,10 @@ import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.runOnEnterKeyPressed
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.text.Normalizer
 import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
 
-class SettingsSearchScreen(
-    val isPlayer: Boolean = false,
-) : Screen() {
+class SettingsSearchScreen : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
@@ -196,11 +209,7 @@ class SettingsSearchScreen(
                                                 if (textFieldState.text.isEmpty()) {
                                                     Text(
                                                         text = stringResource(
-                                                            resource = if (isPlayer) {
-                                                                AYMR.strings.action_search_player_settings
-                                                            } else {
-                                                                MR.strings.action_search_settings
-                                                            },
+                                                            AYMR.strings.more_search_hint,
                                                         ),
                                                         color = auroraColors.textSecondary,
                                                         style = MaterialTheme.typography.bodyLarge,
@@ -258,11 +267,7 @@ class SettingsSearchScreen(
                                             if (textFieldState.text.isEmpty()) {
                                                 Text(
                                                     text = stringResource(
-                                                        resource = if (isPlayer) {
-                                                            AYMR.strings.action_search_player_settings
-                                                        } else {
-                                                            MR.strings.action_search_settings
-                                                        },
+                                                        AYMR.strings.more_search_hint,
                                                     ),
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     style = MaterialTheme.typography.bodyLarge,
@@ -294,13 +299,17 @@ class SettingsSearchScreen(
                 val contentBody: @Composable () -> Unit = {
                     SearchResult(
                         searchKey = textFieldState.text.toString(),
-                        isPlayer = isPlayer,
                         listState = listState,
                         contentPadding = contentPadding,
                         darkRimLightEnabled = darkRimLightEnabled,
                     ) { result ->
                         SearchableSettings.highlightKey = result.highlightKey
-                        navigator.replace(result.route)
+                        if (result.outsideSettings) {
+                            // Main screens need the root navigator, not the one inside Settings
+                            generateSequence(navigator) { it.parent }.last().push(result.route)
+                        } else {
+                            navigator.replace(result.route)
+                        }
                     }
                 }
                 if (isAurora) {
@@ -318,7 +327,6 @@ class SettingsSearchScreen(
 @Composable
 private fun SearchResult(
     searchKey: String,
-    isPlayer: Boolean,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(),
@@ -330,9 +338,59 @@ private fun SearchResult(
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val context = LocalContext.current
 
-    val index = if (isPlayer) getPlayerIndex() else getIndex() + getPlayerIndex()
+    val index = getIndex()
+    val settingsTitle = stringResource(MR.strings.label_settings)
+    val moreTitle = stringResource(AYMR.strings.aurora_more)
+    val screens = buildList {
+        MoreEntry.entries.forEach { entry ->
+            val route = entry.route() ?: return@forEach
+            if (entry in unlistedMoreEntries) return@forEach
+            add(
+                SearchResultItem(
+                    route = route,
+                    title = stringResource(entry.titleRes),
+                    breadcrumbs = moreTitle,
+                    highlightKey = null,
+                    outsideSettings = true,
+                ),
+            )
+        }
+        add(
+            SearchResultItem(
+                route = DownloadsTab,
+                title = stringResource(AYMR.strings.aurora_downloads),
+                breadcrumbs = stringResource(AYMR.strings.label_titles),
+                highlightKey = null,
+                outsideSettings = true,
+            ),
+        )
+        add(
+            SearchResultItem(
+                route = LibraryUpdateErrorScreen(),
+                title = stringResource(AYMR.strings.option_label_library_update_errors),
+                breadcrumbs = stringResource(AYMR.strings.aurora_updates),
+                highlightKey = null,
+                outsideSettings = true,
+            ),
+        )
+        index.forEach { data ->
+            add(
+                SearchResultItem(
+                    route = data.route,
+                    title = data.breadcrumbNodes.last(),
+                    breadcrumbs = getLocalizedBreadcrumb(
+                        nodes = listOf(settingsTitle) + data.breadcrumbNodes.dropLast(1),
+                        isLtr = isLtr,
+                    ),
+                    highlightKey = null,
+                ),
+            )
+        }
+    }
     val result by produceState<List<SearchResultItem>?>(initialValue = null, searchKey) {
-        value = index.asSequence()
+        val query = normalizeForSearch(searchKey)
+        val matchingScreens = screens.filter { query in normalizeForSearch(it.title) }
+        value = matchingScreens + index.asSequence()
             .flatMap { settingsData ->
                 settingsData.contents.asSequence()
                     // Only search from enabled prefs and one with valid title
@@ -356,8 +414,8 @@ private fun SearchResult(
                     .filterNot { it.second is Preference.PreferenceItem.InfoPreference }
                     // Filter by search query
                     .filter { (_, p) ->
-                        val inTitle = p.title.contains(searchKey, true)
-                        val inSummary = p.subtitle?.contains(searchKey, true) ?: false
+                        val inTitle = query in normalizeForSearch(p.title)
+                        val inSummary = p.subtitle?.let { query in normalizeForSearch(it) } ?: false
                         inTitle || inSummary
                     }
                     // Map result data
@@ -367,9 +425,7 @@ private fun SearchResult(
                             title = p.title,
                             breadcrumbs = getLocalizedBreadcrumb(
                                 nodes = buildList {
-                                    if (!isPlayer) {
-                                        add(MR.strings.label_settings.getString(context))
-                                    }
+                                    add(MR.strings.label_settings.getString(context))
                                     addAll(settingsData.breadcrumbNodes)
                                     if (categoryTitle != null) add(categoryTitle)
                                 },
@@ -379,7 +435,9 @@ private fun SearchResult(
                         )
                     }
             }
-            .take(10) // Just take top 10 result for quicker result
+            // The row that opens a screen would repeat the screen itself
+            .filterNot { option -> matchingScreens.any { it.isOpenedBy(option) } }
+            .take(MAX_OPTION_RESULTS)
             .toList()
     }
 
@@ -434,7 +492,7 @@ private fun SearchResult(
                             Text(
                                 text = item.title,
                                 overflow = TextOverflow.Ellipsis,
-                                maxLines = 1,
+                                maxLines = 2,
                                 fontWeight = FontWeight.Normal,
                                 color = settingsTitleColor(),
                                 style = MaterialTheme.typography.titleMedium,
@@ -442,7 +500,8 @@ private fun SearchResult(
                             Text(
                                 text = item.breadcrumbs,
                                 modifier = Modifier.paddingFromBaseline(top = 16.dp),
-                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                maxLines = 2,
                                 color = settingsSubtitleColor(),
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -455,28 +514,15 @@ private fun SearchResult(
 }
 
 @Composable
-@NonRestartableComposable
-private fun getIndex() = settingScreens
-    .map { screen ->
+private fun getIndex(): List<SettingsData> {
+    return settingsSearchEntries.map { entry ->
         SettingsData(
-            title = stringResource(screen.titleRes()),
-            route = screen.route,
-            contents = screen.contents(),
-            breadcrumbNodes = screen.breadcrumbRes().map { stringResource(it) },
+            route = entry.route,
+            contents = entry.contents(),
+            breadcrumbNodes = entry.breadcrumbRes.map { stringResource(it) },
         )
     }
-
-@Composable
-@NonRestartableComposable
-private fun getPlayerIndex() = playerSettingScreens
-    .map { screen ->
-        SettingsData(
-            title = stringResource(screen.titleRes()),
-            route = screen.route,
-            contents = screen.contents(),
-            breadcrumbNodes = screen.breadcrumbRes().map { stringResource(it) },
-        )
-    }
+}
 
 private fun getLocalizedBreadcrumb(nodes: List<String>, isLtr: Boolean): String {
     return if (isLtr) {
@@ -488,184 +534,179 @@ private fun getLocalizedBreadcrumb(nodes: List<String>, isLtr: Boolean): String 
     }
 }
 
-private val playerSettingScreens = listOf(
-    playerSearchableScreen(PlayerSettingsPlayerScreen),
-    playerSearchableScreen(PlayerSettingsLayoutMainScreen),
-    playerSearchableScreen(PlayerSettingsLayoutScreen(PlayerLayoutOrientation.Portrait)),
-    playerSearchableScreen(PlayerSettingsLayoutScreen(PlayerLayoutOrientation.Landscape)),
-    playerSearchableScreen(PlayerSettingsGesturesScreen),
-    playerSearchableScreen(PlayerSettingsDecoderScreen),
-    playerSearchableScreen(PlayerSettingsSubtitleScreen),
-    playerSearchableScreen(PlayerSettingsAudioScreen),
-    playerSearchableScreen(PlayerSettingsTorrentScreen),
-    playerSearchableScreen(PlayerSettingsAdvancedScreen),
-)
+/** Built from the cards, so a screen cannot be on a card and missing from the search. */
+private val settingsSearchEntries by lazy {
+    SettingsCard.entries.flatMap { card ->
+        card.items.flatMap { searchEntries(it.screen, listOf(card.titleRes, it.titleRes)) }
+    } + subScreens
+}
 
-private val settingScreens = listOf(
-    searchableScreen(SettingsAppearanceScreen),
-    searchableScreen(SettingsLibraryScreen) {
-        listOf(AYMR.strings.pref_category_library_data, MR.strings.pref_category_library)
-    },
-    searchableScreen(SettingsReaderScreen) {
-        listOf(AYMR.strings.pref_category_reading_domain, AYMR.strings.label_manga)
-    },
-    searchableScreen(SettingsDiscoveryScreen) {
-        listOf(AYMR.strings.pref_category_library_data, AYMR.strings.pref_discovery_title)
-    },
-    searchableScreen(SettingsDownloadScreen) {
-        listOf(AYMR.strings.pref_category_library_data, MR.strings.pref_category_downloads)
-    },
-    searchableScreen(SettingsTrackingScreen) {
-        listOf(AYMR.strings.pref_category_connections, MR.strings.pref_category_tracking)
-    },
-    searchableScreen(SettingsBrowseScreen) {
-        listOf(AYMR.strings.pref_category_connections, AYMR.strings.label_sources_browse)
-    },
-    searchableScreen(SettingsDataScreen) {
-        listOf(AYMR.strings.pref_category_library_data, MR.strings.label_data_storage)
-    },
-    searchableScreen(SettingsSecurityScreen) {
-        listOf(AYMR.strings.pref_category_system, MR.strings.pref_category_security)
-    },
-    SettingsSearchScreenEntry(
-        titleRes = { AYMR.strings.novel_reader_tab_text },
-        route = SettingsNovelReaderTabScreen(NovelReaderSettingsTab.Text),
-        contents = { SettingsNovelReaderScreen.searchablePreferences(NovelReaderSettingsTab.Text) },
-        breadcrumbRes = {
-            listOf(
-                AYMR.strings.pref_category_reading_domain,
-                AYMR.strings.label_novel,
-                AYMR.strings.novel_reader_tab_text,
-            )
-        },
+/** Screens that are not on a card, under the path that leads to them. */
+private val subScreens = listOf(
+    subScreen(
+        AiTranslationSettingsScreen(),
+        AYMR.strings.settings_card_read_and_watch,
+        AYMR.strings.settings_translation_and_dictionary,
+        AYMR.strings.ai_translation_title,
     ),
-    SettingsSearchScreenEntry(
-        titleRes = { AYMR.strings.novel_reader_tab_translation },
-        route = SettingsNovelReaderTabScreen(NovelReaderSettingsTab.Translation),
-        contents = { SettingsNovelReaderScreen.searchablePreferences(NovelReaderSettingsTab.Translation) },
-        breadcrumbRes = {
-            listOf(
-                AYMR.strings.pref_category_reading_domain,
-                AYMR.strings.label_novel,
-                AYMR.strings.novel_reader_tab_translation,
-            )
-        },
+    SettingsSearchEntry(
+        CategoryOptionsScreen,
+        listOf(
+            MR.strings.pref_category_library,
+            AYMR.strings.general_categories,
+            CategoryOptionsTab.titleRes,
+        ),
+    ) { CategoryOptionsTab.getPreferences() },
+    subScreen(
+        LibraryUpdatePacingScreen,
+        MR.strings.pref_category_library,
+        AYMR.strings.settings_automatic_update,
+        MR.strings.label_library_update_pacing,
     ),
-    SettingsSearchScreenEntry(
-        titleRes = { AYMR.strings.novel_reader_tab_navigation },
-        route = SettingsNovelReaderTabScreen(NovelReaderSettingsTab.Navigation),
-        contents = { SettingsNovelReaderScreen.searchablePreferences(NovelReaderSettingsTab.Navigation) },
-        breadcrumbRes = {
-            listOf(
-                AYMR.strings.pref_category_reading_domain,
-                AYMR.strings.label_novel,
-                AYMR.strings.novel_reader_tab_navigation,
-            )
-        },
+    subScreen(
+        DiscoverySourcesScreen(),
+        MR.strings.pref_category_library,
+        MR.strings.pref_entry_suggestions,
+        AYMR.strings.settings_tab_fine_tuning,
+        AYMR.strings.pref_discovery_sources_title,
     ),
-    SettingsSearchScreenEntry(
-        titleRes = { AYMR.strings.novel_reader_tab_accessibility_tts },
-        route = SettingsNovelReaderTabScreen(NovelReaderSettingsTab.AccessibilityTts),
-        contents = { SettingsNovelReaderScreen.searchablePreferences(NovelReaderSettingsTab.AccessibilityTts) },
-        breadcrumbRes = {
-            listOf(
-                AYMR.strings.pref_category_reading_domain,
-                AYMR.strings.label_novel,
-                AYMR.strings.novel_reader_tab_accessibility_tts,
-            )
-        },
+    subScreen(
+        SettingsEInkScreen,
+        MR.strings.pref_category_appearance,
+        AYMR.strings.settings_theme_and_fonts,
+        AYMR.strings.pref_e_ink_profile,
     ),
-    SettingsSearchScreenEntry(
-        titleRes = { AYMR.strings.novel_reader_tab_advanced },
-        route = SettingsNovelReaderTabScreen(NovelReaderSettingsTab.Advanced),
-        contents = { SettingsNovelReaderScreen.searchablePreferences(NovelReaderSettingsTab.Advanced) },
-        breadcrumbRes = {
-            listOf(
-                AYMR.strings.pref_category_reading_domain,
-                AYMR.strings.label_novel,
-                AYMR.strings.novel_reader_tab_advanced,
-            )
-        },
+    subScreen(
+        AppLanguageScreen(),
+        AYMR.strings.settings_card_app,
+        AYMR.strings.settings_language_and_general,
+        MR.strings.pref_app_language,
     ),
-    SettingsSearchScreenEntry(
-        titleRes = { AYMR.strings.advanced_tab_system },
-        route = SettingsAdvancedTabScreen(AdvancedSettingsTab.System),
-        contents = { SettingsAdvancedScreen.searchablePreferences(AdvancedSettingsTab.System) },
-        breadcrumbRes = {
-            listOf(
-                AYMR.strings.pref_category_system,
-                MR.strings.pref_category_advanced,
-                AYMR.strings.advanced_tab_system,
-            )
-        },
+    extensionStoreScreen(AnimeExtensionStoreScreen(), AYMR.strings.label_anime_extension_repos),
+    extensionStoreScreen(MangaExtensionStoreScreen(), AYMR.strings.label_manga_extension_repos),
+    extensionStoreScreen(NovelExtensionStoreScreen(), AYMR.strings.label_novel_extension_repos),
+    subScreen(
+        CreateBackupScreen(),
+        AYMR.strings.settings_card_data,
+        AYMR.strings.settings_backup_and_cloud,
+        MR.strings.pref_create_backup,
     ),
-    SettingsSearchScreenEntry(
-        titleRes = { AYMR.strings.advanced_tab_data_cache },
-        route = SettingsAdvancedTabScreen(AdvancedSettingsTab.DataCache),
-        contents = { SettingsAdvancedScreen.searchablePreferences(AdvancedSettingsTab.DataCache) },
-        breadcrumbRes = {
-            listOf(
-                AYMR.strings.pref_category_system,
-                MR.strings.pref_category_advanced,
-                AYMR.strings.advanced_tab_data_cache,
-            )
-        },
+    subScreen(
+        CloudSyncOptionsScreen(),
+        AYMR.strings.settings_card_data,
+        AYMR.strings.settings_backup_and_cloud,
+        AYMR.strings.pref_cloud_sync_options,
     ),
-    SettingsSearchScreenEntry(
-        titleRes = { AYMR.strings.advanced_tab_debugging },
-        route = SettingsAdvancedTabScreen(AdvancedSettingsTab.Debugging),
-        contents = { SettingsAdvancedScreen.searchablePreferences(AdvancedSettingsTab.Debugging) },
-        breadcrumbRes = {
-            listOf(
-                AYMR.strings.pref_category_system,
-                MR.strings.pref_category_advanced,
-                AYMR.strings.advanced_tab_debugging,
-            )
-        },
+    subScreen(
+        ShikimoriImportScreen(),
+        AYMR.strings.settings_card_data,
+        AYMR.strings.settings_import_and_export,
+        AYMR.strings.shikimori_import_title,
+    ),
+    subScreen(
+        AnilistImportScreen(),
+        AYMR.strings.settings_card_data,
+        AYMR.strings.settings_import_and_export,
+        AYMR.strings.anilist_import_title,
+    ),
+    subScreen(
+        ClearDatabaseScreen(),
+        AYMR.strings.settings_card_app,
+        MR.strings.pref_category_advanced,
+        AYMR.strings.pref_clear_manga_database,
+    ),
+    subScreen(
+        ClearAnimeDatabaseScreen(),
+        AYMR.strings.settings_card_app,
+        MR.strings.pref_category_advanced,
+        AYMR.strings.pref_clear_anime_database,
+    ),
+    subScreen(
+        ClearNovelDatabaseScreen(),
+        AYMR.strings.settings_card_app,
+        MR.strings.pref_category_advanced,
+        AYMR.strings.pref_clear_novel_database,
+    ),
+    subScreen(
+        DebugInfoScreen(),
+        AYMR.strings.settings_card_app,
+        MR.strings.pref_category_advanced,
+        MR.strings.pref_debug_info,
+    ),
+    subScreen(
+        SupportProjectScreen(),
+        AYMR.strings.settings_card_app,
+        AYMR.strings.settings_about_and_help,
+        MR.strings.support_project,
+    ),
+    subScreen(
+        OpenSourceLicensesScreen(),
+        AYMR.strings.settings_card_app,
+        AYMR.strings.settings_about_and_help,
+        MR.strings.licenses,
+    ),
+    playerAppearanceScreen(PlayerSettingsCustomButtonScreen, AYMR.strings.pref_player_custom_button),
+    playerAppearanceScreen(
+        PlayerSettingsLayoutScreen(PlayerLayoutOrientation.Portrait),
+        AYMR.strings.pref_player_layout_portrait,
+    ),
+    playerAppearanceScreen(
+        PlayerSettingsLayoutScreen(PlayerLayoutOrientation.Landscape),
+        AYMR.strings.pref_player_layout_landscape,
+    ),
+    subScreen(
+        PlayerSettingsEditorScreen,
+        AYMR.strings.settings_card_read_and_watch,
+        AYMR.strings.label_video_reading,
+        AYMR.strings.pref_player_advanced,
+        AYMR.strings.pref_player_editor,
     ),
 )
 
-private fun searchableScreen(
-    screen: SearchableSettings,
-    breadcrumbRes: @Composable () -> List<StringResource> = { listOf(screen.getTitleRes()) },
-): SettingsSearchScreenEntry {
-    return SettingsSearchScreenEntry(
-        titleRes = screen::getTitleRes,
-        route = screen,
-        contents = screen::getPreferences,
-        breadcrumbRes = breadcrumbRes,
-    )
-}
+private fun playerAppearanceScreen(screen: VoyagerScreen, titleRes: StringResource) = subScreen(
+    screen,
+    AYMR.strings.settings_card_read_and_watch,
+    AYMR.strings.label_video_reading,
+    MR.strings.pref_category_appearance,
+    titleRes,
+)
 
-private fun playerSearchableScreen(screen: SearchableSettings): SettingsSearchScreenEntry {
-    return searchableScreen(screen).copy(
-        breadcrumbRes = {
-            listOf(
-                AYMR.strings.pref_category_reading_domain,
-                AYMR.strings.label_video_reading,
-                screen.getTitleRes(),
-            )
-        },
-    )
-}
+private fun extensionStoreScreen(screen: VoyagerScreen, titleRes: StringResource) = subScreen(
+    screen,
+    AYMR.strings.settings_card_sources_and_accounts,
+    AYMR.strings.settings_sources_and_extensions,
+    titleRes,
+)
 
-internal fun settingsSearchRouteScreens(includePlayerSettings: Boolean): List<VoyagerScreen> {
-    return if (includePlayerSettings) {
-        (settingScreens + playerSettingScreens).map { it.route }
-    } else {
-        settingScreens.map { it.route }
+private fun subScreen(screen: VoyagerScreen, vararg breadcrumbRes: StringResource) =
+    SettingsSearchEntry(screen, breadcrumbRes.toList()) {
+        (screen as? SearchableSettings)?.getPreferences().orEmpty()
+    }
+
+private fun searchEntries(screen: VoyagerScreen, breadcrumbRes: List<StringResource>): List<SettingsSearchEntry> {
+    return when (screen) {
+        is SearchableSettings -> listOf(
+            SettingsSearchEntry(screen, breadcrumbRes) { screen.getPreferences() },
+        )
+        is TabbedSettings -> listOf(SettingsSearchEntry(screen, breadcrumbRes)) +
+            screen.tabs().mapIndexed { index, tab ->
+                SettingsSearchEntry(SettingsTabScreen(screen, index), breadcrumbRes + tab.titleRes) {
+                    tab.getPreferences()
+                }
+            }
+        else -> listOf(SettingsSearchEntry(screen, breadcrumbRes))
     }
 }
 
-private data class SettingsSearchScreenEntry(
-    val titleRes: @Composable () -> StringResource,
+internal fun settingsSearchRouteScreens(): List<VoyagerScreen> = settingsSearchEntries.map { it.route }
+
+private class SettingsSearchEntry(
     val route: VoyagerScreen,
-    val contents: @Composable () -> List<Preference>,
-    val breadcrumbRes: @Composable () -> List<StringResource>,
+    val breadcrumbRes: List<StringResource>,
+    val contents: @Composable () -> List<Preference> = { emptyList() },
 )
 
 private data class SettingsData(
-    val title: String,
     val route: VoyagerScreen,
     val contents: List<Preference>,
     val breadcrumbNodes: List<String>,
@@ -675,5 +716,19 @@ private data class SearchResultItem(
     val route: VoyagerScreen,
     val title: String,
     val breadcrumbs: String,
-    val highlightKey: String,
+    val highlightKey: String?,
+    val outsideSettings: Boolean = false,
 )
+
+private fun SearchResultItem.isOpenedBy(option: SearchResultItem): Boolean =
+    !outsideSettings && title == option.title && breadcrumbs in option.breadcrumbs
+
+private val diacritics = Regex("""\p{Mn}+""")
+
+/** Ignores case, accents and outer spaces, so that "historico" finds "Histórico". */
+internal fun normalizeForSearch(text: String): String =
+    Normalizer.normalize(text.trim(), Normalizer.Form.NFD).replace(diacritics, "").lowercase()
+
+private const val MAX_OPTION_RESULTS = 30
+
+private val unlistedMoreEntries = setOf(MoreEntry.DebugAppUpdatePreview, MoreEntry.DebugUpdatedChangelogPreview)

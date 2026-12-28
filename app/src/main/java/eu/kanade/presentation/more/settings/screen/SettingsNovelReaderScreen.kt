@@ -16,19 +16,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -38,7 +34,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,13 +52,9 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AuroraFrostCancel
 import eu.kanade.presentation.components.AuroraFrostConfirm
 import eu.kanade.presentation.components.AuroraFrostDialog
-import eu.kanade.presentation.components.TabContent
-import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.presentation.more.settings.LocalSettingsUiStyle
 import eu.kanade.presentation.more.settings.Preference
-import eu.kanade.presentation.more.settings.PreferenceScreen
 import eu.kanade.presentation.more.settings.SettingsUiStyle
-import eu.kanade.presentation.more.settings.translation.AiTranslationSettingsScreen
 import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.reader.novel.NOVEL_READER_BACKGROUND_PRESET_AGED_PAGE_ID
@@ -117,13 +108,8 @@ import eu.kanade.presentation.reader.novel.resolveNovelPageTurnSpeedSliderValue
 import eu.kanade.presentation.reader.novel.resolveNovelReaderSettingsSurfaceStrategy
 import eu.kanade.presentation.reader.novel.resolveRendererSettingsAvailability
 import eu.kanade.presentation.reader.novel.shouldShowPageTurnTuningControls
-import eu.kanade.presentation.util.LocalBackPress
-import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderChapterDiskCache
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderChapterDiskCacheStore
-import eu.kanade.tachiyomi.ui.reader.novel.dictionary.NovelDictionaryHistory
-import eu.kanade.tachiyomi.ui.reader.novel.dictionary.NovelDictionaryHistoryScreen
-import eu.kanade.tachiyomi.ui.reader.novel.dictionary.StarDictManager
 import eu.kanade.tachiyomi.ui.reader.novel.replace.NovelTextReplaceRulesScreen
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelAutoScrollChapterEndBehavior
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelPageTransitionStyle
@@ -135,16 +121,12 @@ import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderTheme
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelReaderTypographyPreset
 import eu.kanade.tachiyomi.ui.reader.novel.setting.NovelTtsHighlightMode
 import eu.kanade.tachiyomi.ui.reader.novel.setting.TextAlign
-import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
-import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -155,171 +137,31 @@ import uy.kohesive.injekt.api.get
 import kotlin.math.roundToInt
 import android.graphics.Color as AndroidColor
 
-internal enum class NovelReaderDisplaySettingKey {
-    GeminiEnabled,
-    GeminiPromptMode,
-    GoogleTranslateEnabled,
-}
+object SettingsNovelReaderScreen : TabbedSettings {
 
-internal data class NovelReaderDisplayTopSettingSpec(
-    val key: NovelReaderDisplaySettingKey,
-    val title: String,
-    val subtitle: String? = null,
-    val enabled: Boolean = true,
-    val visible: Boolean = true,
-)
+    override val titleRes get() = AYMR.strings.label_novel
 
-internal fun novelReaderDisplayTopSettingSpecs(
-    geminiEnabled: Boolean,
-    googleTranslateEnabled: Boolean,
-    geminiEnabledTitle: String,
-    geminiPromptModeTitle: String,
-    googleTranslateEnabledTitle: String,
-    googleTranslateEnabledSubtitle: String?,
-): List<NovelReaderDisplayTopSettingSpec> = listOf(
-    NovelReaderDisplayTopSettingSpec(
-        key = NovelReaderDisplaySettingKey.GeminiEnabled,
-        title = geminiEnabledTitle,
-        enabled = !googleTranslateEnabled,
-    ),
-    NovelReaderDisplayTopSettingSpec(
-        key = NovelReaderDisplaySettingKey.GeminiPromptMode,
-        title = geminiPromptModeTitle,
-        enabled = geminiEnabled && !googleTranslateEnabled,
-        visible = geminiEnabled,
-    ),
-    NovelReaderDisplayTopSettingSpec(
-        key = NovelReaderDisplaySettingKey.GoogleTranslateEnabled,
-        title = googleTranslateEnabledTitle,
-        subtitle = googleTranslateEnabledSubtitle,
-        enabled = !geminiEnabled,
-    ),
-)
-
-internal enum class NovelReaderSettingsTab {
-    Text,
-    Translation,
-    Navigation,
-    AccessibilityTts,
-    Advanced,
-}
-
-internal data class SettingsNovelReaderTabScreen(
-    internal val tab: NovelReaderSettingsTab,
-) : Screen() {
-    @Composable
-    override fun Content() {
-        SettingsNovelReaderScreen.Content(initialTab = tab.ordinal)
-    }
-}
-
-object SettingsNovelReaderScreen : Screen() {
-
-    @Composable
-    override fun Content() {
-        Content(initialTab = 0)
-    }
-
-    @Composable
-    internal fun Content(initialTab: Int) {
-        val handleBack = LocalBackPress.current
-        val navigator = LocalNavigator.currentOrThrow
-
-        val tabs = persistentListOf(
-            TabContent(
-                titleRes = AYMR.strings.novel_reader_tab_text,
-                content = { contentPadding, _ ->
-                    PreferenceScreen(
-                        items = searchablePreferences(NovelReaderSettingsTab.Text),
-                        contentPadding = contentPadding,
-                    )
-                },
-                navigateUp = handleBack ?: {
-                    navigator.pop()
-                    Unit
-                },
-            ),
-            TabContent(
-                titleRes = AYMR.strings.novel_reader_tab_translation,
-                content = { contentPadding, _ ->
-                    PreferenceScreen(
-                        items = searchablePreferences(NovelReaderSettingsTab.Translation),
-                        contentPadding = contentPadding,
-                    )
-                },
-                navigateUp = handleBack ?: {
-                    navigator.pop()
-                    Unit
-                },
-            ),
-            TabContent(
-                titleRes = AYMR.strings.novel_reader_tab_navigation,
-                content = { contentPadding, _ ->
-                    PreferenceScreen(
-                        items = searchablePreferences(NovelReaderSettingsTab.Navigation),
-                        contentPadding = contentPadding,
-                    )
-                },
-                navigateUp = handleBack ?: {
-                    navigator.pop()
-                    Unit
-                },
-            ),
-            TabContent(
-                titleRes = AYMR.strings.novel_reader_tab_accessibility_tts,
-                content = { contentPadding, _ ->
-                    PreferenceScreen(
-                        items = searchablePreferences(NovelReaderSettingsTab.AccessibilityTts),
-                        contentPadding = contentPadding,
-                    )
-                },
-                navigateUp = handleBack ?: {
-                    navigator.pop()
-                    Unit
-                },
-            ),
-            TabContent(
-                titleRes = AYMR.strings.novel_reader_tab_advanced,
-                content = { contentPadding, _ ->
-                    PreferenceScreen(
-                        items = searchablePreferences(NovelReaderSettingsTab.Advanced),
-                        contentPadding = contentPadding,
-                    )
-                },
-                navigateUp = handleBack ?: {
-                    navigator.pop()
-                    Unit
-                },
-            ),
-        )
-        val state = rememberPagerState(initialPage = initialTab) { tabs.size }
-
-        TabbedScreen(
-            titleRes = AYMR.strings.pref_category_novel_reader,
-            tabs = tabs,
-            state = state,
-        )
-    }
-
-    @Composable
-    internal fun searchablePreferences(tab: NovelReaderSettingsTab): List<Preference> {
-        val prefs = remember { Injekt.get<NovelReaderPreferences>() }
-        val eInkPrefs = remember { Injekt.get<ReaderPreferences>() }
-        return when (tab) {
-            NovelReaderSettingsTab.Text -> listOf(getDisplayGroup(prefs), getThemeGroup(prefs))
-            NovelReaderSettingsTab.Translation -> listOf(
-                getAiTranslationGroup(prefs),
-                getGoogleTranslationGroup(prefs),
-                getDictionaryGroup(prefs),
+    override fun tabs() = listOf(
+        SettingsTab(AYMR.strings.novel_reader_tab_text) {
+            listOf(
+                getDisplayGroup(preferences()),
+                getThemeGroup(preferences()),
+                getTextSelectionGroup(preferences()),
             )
-            NovelReaderSettingsTab.Navigation -> listOf(getNavigationGroup(prefs))
-            NovelReaderSettingsTab.AccessibilityTts -> listOf(
-                getAccessibilityGroup(prefs),
-                getTtsGroup(prefs),
-            )
-            NovelReaderSettingsTab.Advanced -> listOf(getAdvancedGroup(prefs), getEInkRefreshGroup(eInkPrefs))
-        }
-    }
+        },
+        SettingsTab(AYMR.strings.novel_reader_tab_navigation) {
+            getNavigationPreferences(preferences())
+        },
+        SettingsTab(AYMR.strings.novel_reader_tab_accessibility_tts) {
+            listOf(getAccessibilityGroup(preferences()), getTtsGroup(preferences()))
+        },
+        SettingsTab(AYMR.strings.novel_reader_tab_advanced) {
+            getAdvancedPreferences(preferences())
+        },
+    )
+
+    @Composable
+    private fun preferences(): NovelReaderPreferences = remember { Injekt.get<NovelReaderPreferences>() }
 
     @Composable
     private fun novelReaderTypographyPresetEntries(): ImmutableMap<NovelReaderTypographyPreset, String> {
@@ -572,72 +414,6 @@ object SettingsNovelReaderScreen : Screen() {
                     onClick = { navigator.push(NovelTextReplaceRulesScreen()) },
                 ),
             ),
-        )
-    }
-
-    @Composable
-    private fun getAiTranslationGroup(prefs: NovelReaderPreferences): Preference.PreferenceGroup {
-        val aiEnabled by prefs.geminiEnabled().collectAsState()
-        val googleTranslationEnabled by prefs.googleTranslationEnabled().collectAsState()
-        val items = mutableListOf<Preference.PreferenceItem<out Any>>(
-            Preference.PreferenceItem.SwitchPreference(
-                preference = prefs.geminiEnabled(),
-                title = stringResource(AYMR.strings.novel_reader_gemini_enabled),
-                subtitle = stringResource(AYMR.strings.novel_reader_gemini_enabled_summary),
-                enabled = !googleTranslationEnabled,
-            ),
-        )
-
-        if (aiEnabled) {
-            val navigator = LocalNavigator.current
-            items += Preference.PreferenceItem.TextPreference(
-                title = stringResource(AYMR.strings.ai_translation_title),
-                subtitle = stringResource(AYMR.strings.ai_translation_subtitle),
-                onClick = { navigator?.push(AiTranslationSettingsScreen()) },
-            )
-        }
-
-        return Preference.PreferenceGroup(
-            title = stringResource(AYMR.strings.novel_reader_gemini_section_title),
-            preferenceItems = items.toImmutableList(),
-        )
-    }
-
-    @Composable
-    private fun getGoogleTranslationGroup(prefs: NovelReaderPreferences): Preference.PreferenceGroup {
-        val aiEnabled by prefs.geminiEnabled().collectAsState()
-        val googleTranslationEnabled by prefs.googleTranslationEnabled().collectAsState()
-        val items = mutableListOf<Preference.PreferenceItem<out Any>>(
-            Preference.PreferenceItem.SwitchPreference(
-                preference = prefs.googleTranslationEnabled(),
-                title = stringResource(AYMR.strings.novel_reader_google_translate_enable),
-                subtitle = stringResource(AYMR.strings.novel_reader_google_translate_enable_summary),
-                enabled = !aiEnabled,
-            ),
-        )
-
-        if (googleTranslationEnabled) {
-            items += Preference.PreferenceItem.EditTextInfoPreference(
-                preference = prefs.googleTranslationSourceLang(),
-                dialogSubtitle = null,
-                title = stringResource(AYMR.strings.novel_reader_google_translate_source),
-                subtitle = "%s",
-            )
-            items += Preference.PreferenceItem.EditTextInfoPreference(
-                preference = prefs.googleTranslationTargetLang(),
-                dialogSubtitle = null,
-                title = stringResource(AYMR.strings.novel_reader_google_translate_target),
-                subtitle = "%s",
-            )
-            items += Preference.PreferenceItem.SwitchPreference(
-                preference = prefs.googleTranslationAutoStart(),
-                title = stringResource(AYMR.strings.novel_reader_google_translate_auto_start),
-            )
-        }
-
-        return Preference.PreferenceGroup(
-            title = stringResource(AYMR.strings.novel_reader_google_translate),
-            preferenceItems = items.toImmutableList(),
         )
     }
 
@@ -1011,7 +787,7 @@ object SettingsNovelReaderScreen : Screen() {
     }
 
     @Composable
-    private fun getNavigationGroup(prefs: NovelReaderPreferences): Preference.PreferenceGroup {
+    private fun getNavigationPreferences(prefs: NovelReaderPreferences): List<Preference> {
         val context = LocalContext.current
         val swipeGesturesPref = prefs.swipeGestures()
         val swipeGestures by swipeGesturesPref.collectAsState()
@@ -1037,8 +813,6 @@ object SettingsNovelReaderScreen : Screen() {
         val pageTurnShadowIntensity by pageTurnShadowIntensityPref.collectAsState()
         val pageTurnActivationZonePref = prefs.pageTurnActivationZone()
         val pageTurnActivationZone by pageTurnActivationZonePref.collectAsState()
-        val bionicReadingPref = prefs.bionicReading()
-        val bionicReading by bionicReadingPref.collectAsState()
         val pageTransitionEntries = novelPageTransitionStyleEntries()
         val bookFlipAnimationSpeedEntries = novelBookFlipAnimationSpeedEntries()
         val pageTurnSpeedEntries = novelPageTurnSpeedEntries()
@@ -1051,13 +825,6 @@ object SettingsNovelReaderScreen : Screen() {
         )
         var pageTurnTuningExpanded by rememberSaveable(pageReader, pageTransitionStyle) {
             mutableStateOf(false)
-        }
-        val rendererAvailability = remember(pageReader, bionicReading) {
-            resolveRendererSettingsAvailability(
-                pageReaderEnabled = pageReader,
-                showWebView = false,
-                bionicReadingEnabled = bionicReading,
-            )
         }
         val chapterSwipeControlsEnabled = remember(pageReader) {
             areChapterSwipeControlsEnabled(
@@ -1114,32 +881,6 @@ object SettingsNovelReaderScreen : Screen() {
                 NovelReaderChapterDiskCache.DEFAULT_MAX_ENTRIES.toString(),
             )
         }
-        fun rendererSubtitle(baseSubtitle: String, enabled: Boolean, reason: String): String {
-            return if (enabled) {
-                baseSubtitle
-            } else {
-                "$baseSubtitle $reason"
-            }
-        }
-        val preferWebViewSubtitle = rendererSubtitle(
-            baseSubtitle = stringResource(AYMR.strings.novel_reader_prefer_webview_renderer_summary),
-            enabled = rendererAvailability.preferWebViewEnabled,
-            reason = stringResource(AYMR.strings.novel_reader_renderer_disabled_page_mode_summary),
-        )
-        val richNativeDisableReason = when (rendererAvailability.richNativeReason) {
-            RendererSettingDisableReason.PAGE_MODE ->
-                stringResource(AYMR.strings.novel_reader_renderer_disabled_page_mode_summary)
-            RendererSettingDisableReason.BIONIC_READING ->
-                stringResource(AYMR.strings.novel_reader_renderer_disabled_bionic_summary)
-            RendererSettingDisableReason.WEBVIEW_ACTIVE,
-            null,
-            -> stringResource(AYMR.strings.novel_reader_renderer_disabled_webview_summary)
-        }
-        val richNativeSubtitle = rendererSubtitle(
-            baseSubtitle = stringResource(AYMR.strings.novel_reader_rich_native_renderer_experimental_summary),
-            enabled = rendererAvailability.richNativeEnabled,
-            reason = richNativeDisableReason,
-        )
         val navigationItems = buildList<Preference.PreferenceItem<out Any>> {
             add(
                 Preference.PreferenceItem.SwitchPreference(
@@ -1383,22 +1124,6 @@ object SettingsNovelReaderScreen : Screen() {
                 }
             }
             add(
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = prefs.preferWebViewRenderer(),
-                    title = stringResource(AYMR.strings.novel_reader_prefer_webview_renderer),
-                    subtitle = preferWebViewSubtitle,
-                    enabled = rendererAvailability.preferWebViewEnabled,
-                ),
-            )
-            add(
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = prefs.richNativeRendererExperimental(),
-                    title = stringResource(AYMR.strings.novel_reader_rich_native_renderer_experimental),
-                    subtitle = richNativeSubtitle,
-                    enabled = rendererAvailability.richNativeEnabled,
-                ),
-            )
-            add(
                 Preference.PreferenceItem.ListPreference(
                     preference = autoScrollChapterEndBehaviorPref,
                     title = stringResource(AYMR.strings.novel_reader_auto_scroll_chapter_end_behavior),
@@ -1509,37 +1234,32 @@ object SettingsNovelReaderScreen : Screen() {
             }
         }
 
-        return Preference.PreferenceGroup(
-            title = stringResource(AYMR.strings.novel_reader_navigation),
-            preferenceItems = (
-                navigationItems + persistentListOf(
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = cacheReadChaptersUnlimitedPref,
-                        title = stringResource(AYMR.strings.novel_reader_cache_read_chapters_unlimited),
-                        subtitle = stringResource(AYMR.strings.novel_reader_cache_read_chapters_unlimited_summary),
-                        enabled = cacheReadChapters,
-                        onValueChanged = { enabled ->
-                            if (!enabled) {
-                                NovelReaderChapterDiskCacheStore.trimToCurrentLimits(unlimitedOverride = false)
-                            }
-                            true
-                        },
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(AYMR.strings.novel_reader_chapter_cache_size),
-                        subtitle = chapterCacheSummary,
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(AYMR.strings.novel_reader_clear_chapter_cache),
-                        subtitle = stringResource(AYMR.strings.novel_reader_clear_chapter_cache_summary),
-                        enabled = chapterCacheStats.entryCount > 0,
-                        onClick = {
-                            NovelReaderChapterDiskCacheStore.clear()
-                            chapterCacheRefreshTick.intValue++
-                        },
-                    ),
-                )
-                ).toImmutableList(),
+        return navigationItems + listOf(
+            Preference.PreferenceItem.SwitchPreference(
+                preference = cacheReadChaptersUnlimitedPref,
+                title = stringResource(AYMR.strings.novel_reader_cache_read_chapters_unlimited),
+                subtitle = stringResource(AYMR.strings.novel_reader_cache_read_chapters_unlimited_summary),
+                enabled = cacheReadChapters,
+                onValueChanged = { enabled ->
+                    if (!enabled) {
+                        NovelReaderChapterDiskCacheStore.trimToCurrentLimits(unlimitedOverride = false)
+                    }
+                    true
+                },
+            ),
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(AYMR.strings.novel_reader_chapter_cache_size),
+                subtitle = chapterCacheSummary,
+            ),
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(AYMR.strings.novel_reader_clear_chapter_cache),
+                subtitle = stringResource(AYMR.strings.novel_reader_clear_chapter_cache_summary),
+                enabled = chapterCacheStats.entryCount > 0,
+                onClick = {
+                    NovelReaderChapterDiskCacheStore.clear()
+                    chapterCacheRefreshTick.intValue++
+                },
+            ),
         )
     }
 
@@ -1670,258 +1390,89 @@ object SettingsNovelReaderScreen : Screen() {
     }
 
     @Composable
-    private fun getDictionaryGroup(prefs: NovelReaderPreferences): Preference.PreferenceGroup {
-        val context = LocalContext.current
-        val scope = rememberCoroutineScope()
-
-        val dictionaryDisplayLocale = androidx.core.os.ConfigurationCompat.getLocales(
-            androidx.compose.ui.platform.LocalConfiguration.current,
-        )[0] ?: java.util.Locale.getDefault()
-        val dictionaryLanguages = kotlinx.collections.immutable.persistentMapOf(
-            "en" to java.util.Locale.forLanguageTag("en").getDisplayLanguage(dictionaryDisplayLocale),
-            "ru" to java.util.Locale.forLanguageTag("ru").getDisplayLanguage(dictionaryDisplayLocale),
-            "ja" to java.util.Locale.forLanguageTag("ja").getDisplayLanguage(dictionaryDisplayLocale),
-            "zh" to java.util.Locale.forLanguageTag("zh").getDisplayLanguage(dictionaryDisplayLocale),
-            "ko" to java.util.Locale.forLanguageTag("ko").getDisplayLanguage(dictionaryDisplayLocale),
-            "es" to java.util.Locale.forLanguageTag("es").getDisplayLanguage(dictionaryDisplayLocale),
-            "fr" to java.util.Locale.forLanguageTag("fr").getDisplayLanguage(dictionaryDisplayLocale),
-            "de" to java.util.Locale.forLanguageTag("de").getDisplayLanguage(dictionaryDisplayLocale),
-            "it" to java.util.Locale.forLanguageTag("it").getDisplayLanguage(dictionaryDisplayLocale),
-            "pt" to java.util.Locale.forLanguageTag("pt").getDisplayLanguage(dictionaryDisplayLocale),
-        )
-
-        var installedRevision by rememberSaveable { mutableIntStateOf(0) }
-        val installedDictionaries = remember(installedRevision) {
-            StarDictManager.listInstalled(context)
-        }
-        val disabledIdsPref = remember { prefs.novelDictionaryDisabledOfflineIds() }
-        val disabledIdsRaw by disabledIdsPref.collectAsState()
-        val disabledIds = remember(disabledIdsRaw) {
-            disabledIdsRaw.split(",").mapNotNull { it.trim().takeIf(String::isNotEmpty) }.toSet()
-        }
-
-        val importDictionaryLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenMultipleDocuments(),
-        ) { uris ->
-            if (uris.isEmpty()) return@rememberLauncherForActivityResult
-            scope.launch(Dispatchers.IO) {
-                val result = StarDictManager.importFromUris(context, uris)
-                withContext(Dispatchers.Main) {
-                    result
-                        .onSuccess { installed ->
-                            installedRevision += 1
-                            context.toast(
-                                context.stringResource(
-                                    AYMR.strings.novel_reader_dictionary_import_success,
-                                    installed.bookname,
-                                    installed.wordCount.toString(),
-                                ),
-                            )
-                        }
-                        .onFailure {
-                            context.toast(context.stringResource(AYMR.strings.novel_reader_dictionary_import_failed))
-                        }
-                }
-            }
-        }
-
-        val exportHistoryLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.CreateDocument("application/json"),
-        ) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
-            scope.launch(Dispatchers.IO) {
-                val result = NovelDictionaryHistory.exportTo(context, uri)
-                withContext(Dispatchers.Main) {
-                    result
-                        .onSuccess { count ->
-                            context.toast(
-                                context.stringResource(
-                                    AYMR.strings.novel_reader_dictionary_history_export_success,
-                                    count,
-                                ),
-                            )
-                        }
-                        .onFailure {
-                            context.toast(context.stringResource(AYMR.strings.novel_reader_dictionary_history_failed))
-                        }
-                }
-            }
-        }
-
-        val importHistoryLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenDocument(),
-        ) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
-            scope.launch(Dispatchers.IO) {
-                val result = NovelDictionaryHistory.importFrom(context, uri)
-                withContext(Dispatchers.Main) {
-                    result
-                        .onSuccess { count ->
-                            context.toast(
-                                context.stringResource(
-                                    AYMR.strings.novel_reader_dictionary_history_import_success,
-                                    count,
-                                ),
-                            )
-                        }
-                        .onFailure {
-                            context.toast(context.stringResource(AYMR.strings.novel_reader_dictionary_history_failed))
-                        }
-                }
-            }
-        }
-
-        val items = mutableListOf<Preference.PreferenceItem<out Any>>()
-        items += Preference.PreferenceItem.SwitchPreference(
-            preference = prefs.novelDictionaryEnabled(),
-            title = stringResource(AYMR.strings.novel_reader_dictionary_enabled),
-            subtitle = stringResource(AYMR.strings.novel_reader_dictionary_enabled_summary),
-        )
-        items += Preference.PreferenceItem.ListPreference(
-            preference = prefs.novelDictionarySource(),
-            title = stringResource(AYMR.strings.novel_reader_dictionary_source_mode),
-            entries = kotlinx.collections.immutable.persistentMapOf(
-                "ONLINE" to stringResource(AYMR.strings.novel_reader_dictionary_source_online),
-                "OFFLINE" to stringResource(AYMR.strings.novel_reader_dictionary_source_offline),
-                "OFFLINE_FIRST" to stringResource(AYMR.strings.novel_reader_dictionary_source_offline_first),
-                "ONLINE_FIRST" to stringResource(AYMR.strings.novel_reader_dictionary_source_online_first),
-            ),
-        )
-        items += Preference.PreferenceItem.ListPreference(
-            preference = prefs.novelDictionaryTargetLanguage(),
-            title = stringResource(AYMR.strings.novel_reader_dictionary_target_language),
-            entries = dictionaryLanguages,
-        )
-        items += Preference.PreferenceItem.TextPreference(
-            title = stringResource(AYMR.strings.novel_reader_dictionary_import),
-            subtitle = stringResource(AYMR.strings.novel_reader_dictionary_import_summary),
-            onClick = { importDictionaryLauncher.launch(arrayOf("*/*")) },
-        )
-        if (installedDictionaries.isEmpty()) {
-            items += Preference.PreferenceItem.InfoPreference(
-                title = stringResource(AYMR.strings.novel_reader_dictionary_imported_empty),
-            )
-        } else {
-            installedDictionaries.forEach { dictionary ->
-                items += Preference.PreferenceItem.TextPreference(
-                    title = dictionary.bookname,
-                    subtitle = stringResource(
-                        AYMR.strings.novel_reader_dictionary_word_count,
-                        dictionary.wordCount,
-                    ) + " · " + Formatter.formatFileSize(context, dictionary.sizeBytes),
-                    widget = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(
-                                checked = dictionary.id !in disabledIds,
-                                onCheckedChange = { enabled ->
-                                    val updated = if (enabled) {
-                                        disabledIds - dictionary.id
-                                    } else {
-                                        disabledIds + dictionary.id
-                                    }
-                                    disabledIdsPref.set(updated.joinToString(","))
-                                },
-                            )
-                            IconButton(
-                                onClick = {
-                                    StarDictManager.delete(context, dictionary.id)
-                                    disabledIdsPref.set((disabledIds - dictionary.id).joinToString(","))
-                                    installedRevision += 1
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Delete,
-                                    contentDescription = stringResource(AYMR.strings.novel_reader_dictionary_delete),
-                                )
-                            }
-                        }
-                    },
-                )
-            }
-        }
-        val navigator = LocalNavigator.currentOrThrow
-        items += Preference.PreferenceItem.SwitchPreference(
-            preference = prefs.novelDictionaryQuickAccess(),
-            title = stringResource(AYMR.strings.novel_reader_dictionary_quick_access),
-            subtitle = stringResource(AYMR.strings.novel_reader_dictionary_quick_access_summary),
-        )
-        items += Preference.PreferenceItem.TextPreference(
-            title = stringResource(AYMR.strings.novel_reader_dictionary_history),
-            subtitle = stringResource(AYMR.strings.novel_reader_dictionary_history_summary),
-            onClick = { navigator.push(NovelDictionaryHistoryScreen()) },
-        )
-        items += Preference.PreferenceItem.TextPreference(
-            title = stringResource(AYMR.strings.novel_reader_dictionary_history_export),
-            onClick = { exportHistoryLauncher.launch("novel-dictionary-history.json") },
-        )
-        items += Preference.PreferenceItem.TextPreference(
-            title = stringResource(AYMR.strings.novel_reader_dictionary_history_import),
-            onClick = { importHistoryLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-        )
-
+    private fun getTextSelectionGroup(prefs: NovelReaderPreferences): Preference.PreferenceGroup {
         return Preference.PreferenceGroup(
-            title = stringResource(AYMR.strings.novel_reader_dictionary_section),
-            preferenceItems = items.toImmutableList(),
+            title = stringResource(AYMR.strings.novel_reader_selected_text_translation_section),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(AYMR.strings.novel_reader_selected_text_translation_section),
+                    subtitle = stringResource(
+                        AYMR.strings.novel_reader_selected_text_translation_global_only_summary,
+                    ),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = prefs.textSelectionEnabled(),
+                    title = stringResource(AYMR.strings.novel_reader_text_selection_enabled),
+                    subtitle = stringResource(AYMR.strings.novel_reader_text_selection_enabled_summary),
+                ),
+            ),
         )
     }
 
     @Composable
-    private fun getAdvancedGroup(prefs: NovelReaderPreferences): Preference.PreferenceGroup {
-        val dictionaryDisplayLocale = androidx.core.os.ConfigurationCompat.getLocales(
-            androidx.compose.ui.platform.LocalConfiguration.current,
-        )[0] ?: java.util.Locale.getDefault()
-        val dictionaryLanguages = kotlinx.collections.immutable.persistentMapOf(
-            "en" to java.util.Locale.forLanguageTag("en").getDisplayLanguage(dictionaryDisplayLocale),
-            "ru" to java.util.Locale.forLanguageTag("ru").getDisplayLanguage(dictionaryDisplayLocale),
-            "ja" to java.util.Locale.forLanguageTag("ja").getDisplayLanguage(dictionaryDisplayLocale),
-            "zh" to java.util.Locale.forLanguageTag("zh").getDisplayLanguage(dictionaryDisplayLocale),
-            "ko" to java.util.Locale.forLanguageTag("ko").getDisplayLanguage(dictionaryDisplayLocale),
-            "es" to java.util.Locale.forLanguageTag("es").getDisplayLanguage(dictionaryDisplayLocale),
-            "fr" to java.util.Locale.forLanguageTag("fr").getDisplayLanguage(dictionaryDisplayLocale),
-            "de" to java.util.Locale.forLanguageTag("de").getDisplayLanguage(dictionaryDisplayLocale),
-            "it" to java.util.Locale.forLanguageTag("it").getDisplayLanguage(dictionaryDisplayLocale),
-            "pt" to java.util.Locale.forLanguageTag("pt").getDisplayLanguage(dictionaryDisplayLocale),
+    private fun getAdvancedPreferences(prefs: NovelReaderPreferences): List<Preference> {
+        val pageReader by prefs.pageReader().collectAsState()
+        val bionicReading by prefs.bionicReading().collectAsState()
+        val rendererAvailability = remember(pageReader, bionicReading) {
+            resolveRendererSettingsAvailability(
+                pageReaderEnabled = pageReader,
+                showWebView = false,
+                bionicReadingEnabled = bionicReading,
+            )
+        }
+        fun rendererSubtitle(baseSubtitle: String, enabled: Boolean, reason: String): String {
+            return if (enabled) {
+                baseSubtitle
+            } else {
+                "$baseSubtitle $reason"
+            }
+        }
+        val preferWebViewSubtitle = rendererSubtitle(
+            baseSubtitle = stringResource(AYMR.strings.novel_reader_prefer_webview_renderer_summary),
+            enabled = rendererAvailability.preferWebViewEnabled,
+            reason = stringResource(AYMR.strings.novel_reader_renderer_disabled_page_mode_summary),
         )
-        val items = mutableListOf<Preference.PreferenceItem<out Any>>(
-            Preference.PreferenceItem.TextPreference(
-                title = stringResource(AYMR.strings.novel_reader_selected_text_translation_section),
-                subtitle = stringResource(
-                    AYMR.strings.novel_reader_selected_text_translation_global_only_summary,
-                ),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = prefs.textSelectionEnabled(),
-                title = stringResource(AYMR.strings.novel_reader_text_selection_enabled),
-                subtitle = stringResource(AYMR.strings.novel_reader_text_selection_enabled_summary),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = prefs.selectedTextTranslationEnabled(),
-                title = stringResource(AYMR.strings.novel_reader_selected_text_translation_enabled),
-            ),
-            Preference.PreferenceItem.ListPreference(
-                preference = prefs.selectedTextTranslationTargetLanguage(),
-                title = stringResource(AYMR.strings.novel_reader_selected_text_translation_target_language),
-                entries = dictionaryLanguages,
-            ),
-        )
-        items += Preference.PreferenceItem.MultiLineEditTextPreference(
-            preference = prefs.customCSS(),
-            title = stringResource(AYMR.strings.novel_reader_custom_css),
-            subtitle = stringResource(AYMR.strings.novel_reader_custom_css_hint),
-            canBeBlank = true,
-        )
-        items += Preference.PreferenceItem.MultiLineEditTextPreference(
-            preference = prefs.customJS(),
-            title = stringResource(AYMR.strings.novel_reader_custom_js),
-            subtitle = stringResource(AYMR.strings.novel_reader_custom_js_hint),
-            canBeBlank = true,
+        val richNativeDisableReason = when (rendererAvailability.richNativeReason) {
+            RendererSettingDisableReason.PAGE_MODE ->
+                stringResource(AYMR.strings.novel_reader_renderer_disabled_page_mode_summary)
+            RendererSettingDisableReason.BIONIC_READING ->
+                stringResource(AYMR.strings.novel_reader_renderer_disabled_bionic_summary)
+            RendererSettingDisableReason.WEBVIEW_ACTIVE,
+            null,
+            -> stringResource(AYMR.strings.novel_reader_renderer_disabled_webview_summary)
+        }
+        val richNativeSubtitle = rendererSubtitle(
+            baseSubtitle = stringResource(AYMR.strings.novel_reader_rich_native_renderer_experimental_summary),
+            enabled = rendererAvailability.richNativeEnabled,
+            reason = richNativeDisableReason,
         )
 
-        val group = Preference.PreferenceGroup(
-            title = stringResource(AYMR.strings.novel_reader_advanced),
-            preferenceItems = items.toImmutableList(),
+        return listOf(
+            Preference.PreferenceItem.SwitchPreference(
+                preference = prefs.preferWebViewRenderer(),
+                title = stringResource(AYMR.strings.novel_reader_prefer_webview_renderer),
+                subtitle = preferWebViewSubtitle,
+                enabled = rendererAvailability.preferWebViewEnabled,
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = prefs.richNativeRendererExperimental(),
+                title = stringResource(AYMR.strings.novel_reader_rich_native_renderer_experimental),
+                subtitle = richNativeSubtitle,
+                enabled = rendererAvailability.richNativeEnabled,
+            ),
+            Preference.PreferenceItem.MultiLineEditTextPreference(
+                preference = prefs.customCSS(),
+                title = stringResource(AYMR.strings.novel_reader_custom_css),
+                subtitle = stringResource(AYMR.strings.novel_reader_custom_css_hint),
+                canBeBlank = true,
+            ),
+            Preference.PreferenceItem.MultiLineEditTextPreference(
+                preference = prefs.customJS(),
+                title = stringResource(AYMR.strings.novel_reader_custom_js),
+                subtitle = stringResource(AYMR.strings.novel_reader_custom_js_hint),
+                canBeBlank = true,
+            ),
         )
-        return group
     }
 
     @Composable

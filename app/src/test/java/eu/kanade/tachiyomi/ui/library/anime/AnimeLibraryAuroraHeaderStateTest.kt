@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.model.EInkProfile
 import eu.kanade.presentation.components.resolveAuroraTabHorizontalPaddingDp
 import eu.kanade.presentation.components.resolveAuroraTabInitialFontSizeSp
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
@@ -253,6 +254,7 @@ class AnimeLibraryAuroraHeaderStateTest {
             AuroraLibraryPinnedHeaderMenuItem.RefreshGlobal,
             AuroraLibraryPinnedHeaderMenuItem.OpenRandomEntry,
             AuroraLibraryPinnedHeaderMenuItem.ImportEpub,
+            AuroraLibraryPinnedHeaderMenuItem.Downloads,
         )
     }
 
@@ -262,7 +264,17 @@ class AnimeLibraryAuroraHeaderStateTest {
             AuroraLibraryPinnedHeaderMenuItem.RefreshCurrent,
             AuroraLibraryPinnedHeaderMenuItem.RefreshGlobal,
             AuroraLibraryPinnedHeaderMenuItem.OpenRandomEntry,
+            AuroraLibraryPinnedHeaderMenuItem.Downloads,
         )
+    }
+
+    @Test
+    fun `downloads leaves the menu while its icon is on the top bar`() {
+        auroraLibraryPinnedHeaderMenuItems(
+            includeImportEpub = true,
+            includeImportFolder = true,
+            includeDownloads = false,
+        ) shouldNotContain AuroraLibraryPinnedHeaderMenuItem.Downloads
     }
 
     @Test

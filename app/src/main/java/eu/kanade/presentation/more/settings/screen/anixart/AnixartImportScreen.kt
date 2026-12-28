@@ -17,13 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -66,16 +63,15 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
-import eu.kanade.presentation.components.AuroraBackground
 import eu.kanade.presentation.components.AuroraFrostCancel
 import eu.kanade.presentation.components.AuroraFrostConfirm
 import eu.kanade.presentation.components.AuroraFrostDialog
 import eu.kanade.presentation.entries.components.aurora.AuroraGlassCtaSurface
 import eu.kanade.presentation.entries.components.aurora.AuroraHeroCtaMode
 import eu.kanade.presentation.entries.components.aurora.GlassmorphismCard
-import eu.kanade.presentation.more.settings.AuroraTopBarIconButton
-import eu.kanade.presentation.more.settings.AuroraTopBarTitleText
+import eu.kanade.presentation.more.settings.AuroraTopBarLayout
 import eu.kanade.presentation.more.settings.LocalSettingsUiStyle
+import eu.kanade.presentation.more.settings.SettingsAuroraBackground
 import eu.kanade.presentation.more.settings.SettingsUiStyle
 import eu.kanade.presentation.theme.AuroraColors
 import eu.kanade.presentation.theme.AuroraSurfaceLevel
@@ -85,7 +81,6 @@ import tachiyomi.data.anixart.AnixartMatcher
 import tachiyomi.data.anixart.AnixartSourceHints
 import tachiyomi.data.anixart.AnixartStatus
 import tachiyomi.domain.category.model.Category
-import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import eu.kanade.presentation.util.Screen as ParentScreen
@@ -121,13 +116,15 @@ class AnixartImportScreen(
         val colors = AuroraTheme.colors
         val hazeState = remember { HazeState() }
 
-        AuroraBackground {
+        SettingsAuroraBackground {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
-                    AnixartImportTopBar(
+                    AuroraTopBarLayout(
                         title = stringResource(AYMR.strings.anixart_import_title),
-                        onBack = navigator::pop,
+                        titleContent = null,
+                        onNavigateUp = { navigator.pop() },
+                        actions = {},
                     )
                 },
             ) { padding ->
@@ -246,32 +243,6 @@ class AnixartImportScreen(
                     }
                 }
             }
-        }
-    }
-
-    @Composable
-    private fun AnixartImportTopBar(
-        title: String,
-        onBack: () -> Unit,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AuroraTopBarIconButton(
-                onClick = onBack,
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(MR.strings.action_bar_up_description),
-            )
-            AuroraTopBarTitleText(
-                title = title,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp, end = 12.dp),
-            )
         }
     }
 

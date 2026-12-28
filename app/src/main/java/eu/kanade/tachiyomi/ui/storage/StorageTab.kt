@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import dev.h80r.mugen.R
-import eu.kanade.presentation.components.TabbedScreen
+import eu.kanade.presentation.components.TabbedScreenAurora
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.storage.anime.animeStorageTab
@@ -49,7 +49,7 @@ data object StorageTab : Tab {
             .toPersistentList()
         val state = rememberPagerState { tabs.size }
 
-        TabbedScreen(
+        TabbedScreenAurora(
             titleRes = AYMR.strings.label_storage,
             tabs = tabs,
             state = state,

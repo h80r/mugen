@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.material.icons.outlined.SelectAll
@@ -175,6 +176,10 @@ import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearch
 import eu.kanade.tachiyomi.ui.browse.novel.migration.config.NovelMigrationConfigScreen
 import eu.kanade.tachiyomi.ui.browse.novel.source.globalsearch.GlobalNovelSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
+import eu.kanade.tachiyomi.ui.download.DownloadQueueState
+import eu.kanade.tachiyomi.ui.download.DownloadsTab
+import eu.kanade.tachiyomi.ui.download.description
+import eu.kanade.tachiyomi.ui.download.downloadQueueStateFlow
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.entries.novel.NovelBatchDownloadDialog
@@ -384,6 +389,8 @@ data object AnimeLibraryTab : Tab {
         val mangaScreenModel = sharedMangaScreenModel
         val settingsScreenModel = sharedAnimeSettingsScreenModel
         val mangaSettingsScreenModel = sharedMangaSettingsScreenModel
+        val downloadQueueState by remember { downloadQueueStateFlow() }
+            .collectAsStateWithLifecycle(DownloadQueueState.Stopped)
         val animeStateHolder = screenModel.state.collectAsStateWithLifecycle()
         val mangaStateHolder = mangaScreenModel.state.collectAsStateWithLifecycle()
         val novelReaderPreferences = remember { Injekt.get<NovelReaderPreferences>() }
@@ -1726,6 +1733,11 @@ data object AnimeLibraryTab : Tab {
                                 icon = Icons.AutoMirrored.Outlined.HelpOutline,
                                 onClick = { handler.openUri(GETTING_STARTED_URL) },
                             ),
+                            EmptyScreenAction(
+                                stringRes = AYMR.strings.aurora_downloads,
+                                icon = Icons.Outlined.Download,
+                                onClick = { navigator.push(DownloadsTab) },
+                            ),
                         ),
                     )
                 }
@@ -1826,6 +1838,8 @@ data object AnimeLibraryTab : Tab {
                                 onRefreshCurrent = onAuroraRefreshCurrent,
                                 onRefreshGlobal = onAuroraRefreshGlobal,
                                 onOpenRandomEntry = onAuroraOpenRandom,
+                                downloadQueueState = downloadQueueState,
+                                onOpenDownloads = { navigator.push(DownloadsTab) },
                                 onImportEpub = if (shouldShowLibraryBookImport(auroraCurrentSection)) {
                                     {
                                         epubImportLauncher.launch(
@@ -2522,6 +2536,8 @@ private fun AuroraLibraryPinnedHeader(
     onImportEpub: (() -> Unit)?,
     onImportFolder: (() -> Unit)?,
     includeRefresh: Boolean = true,
+    downloadQueueState: DownloadQueueState,
+    onOpenDownloads: () -> Unit,
     categories: List<Category>,
     selectedCategoryIndex: Int,
     showCategories: Boolean,
@@ -2728,11 +2744,11 @@ private fun AuroraLibraryPinnedHeader(
                                 .showSoftKeyboard(true),
                         )
                     } else {
-                        Text(
-                            text = title,
-                            color = colors.textPrimary,
-                            fontSize = 22.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        eu.kanade.presentation.more.settings.AuroraTabTitleText(
+                            title = title,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
                         )
 
                         val homeHazeState = eu.kanade.tachiyomi.ui.home.LocalHomeHazeState.current
@@ -2751,6 +2767,14 @@ private fun AuroraLibraryPinnedHeader(
                                 contentDescription = null,
                                 hazeState = homeHazeState,
                             )
+                            if (downloadQueueState.pending > 0) {
+                                eu.kanade.presentation.more.settings.AuroraTopBarCountButton(
+                                    onClick = onOpenDownloads,
+                                    icon = Icons.Outlined.Download,
+                                    count = downloadQueueState.pending,
+                                    contentDescription = downloadQueueState.description(),
+                                )
+                            }
                             androidx.compose.foundation.layout.Box {
                                 eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
                                     onClick = {
@@ -2768,6 +2792,7 @@ private fun AuroraLibraryPinnedHeader(
                                         includeImportEpub = onImportEpub != null,
                                         includeImportFolder = onImportFolder != null,
                                         includeRefresh = includeRefresh,
+                                        includeDownloads = downloadQueueState.pending == 0,
                                     ).forEach { item ->
                                         AuroraEntryDropdownMenuItem(
                                             text = when (item) {
@@ -2781,6 +2806,8 @@ private fun AuroraLibraryPinnedHeader(
                                                     stringResource(AYMR.strings.novel_library_import_epub)
                                                 AuroraLibraryPinnedHeaderMenuItem.ImportFolder ->
                                                     stringResource(AYMR.strings.novel_library_import_folder)
+                                                AuroraLibraryPinnedHeaderMenuItem.Downloads ->
+                                                    stringResource(AYMR.strings.aurora_downloads)
                                             },
                                             leadingIcon = when (item) {
                                                 AuroraLibraryPinnedHeaderMenuItem.RefreshCurrent,
@@ -2794,6 +2821,9 @@ private fun AuroraLibraryPinnedHeader(
                                                 }
                                                 AuroraLibraryPinnedHeaderMenuItem.ImportFolder -> {
                                                     Icons.Filled.Add
+                                                }
+                                                AuroraLibraryPinnedHeaderMenuItem.Downloads -> {
+                                                    Icons.Outlined.Download
                                                 }
                                             },
                                             onClick = {
@@ -2812,6 +2842,9 @@ private fun AuroraLibraryPinnedHeader(
                                                     }
                                                     AuroraLibraryPinnedHeaderMenuItem.ImportFolder -> {
                                                         onImportFolder?.invoke()
+                                                    }
+                                                    AuroraLibraryPinnedHeaderMenuItem.Downloads -> {
+                                                        onOpenDownloads()
                                                     }
                                                 }
                                                 showMenu = false
@@ -2857,12 +2890,14 @@ internal enum class AuroraLibraryPinnedHeaderMenuItem {
     OpenRandomEntry,
     ImportEpub,
     ImportFolder,
+    Downloads,
 }
 
 internal fun auroraLibraryPinnedHeaderMenuItems(
     includeImportEpub: Boolean,
     includeImportFolder: Boolean,
     includeRefresh: Boolean = true,
+    includeDownloads: Boolean = true,
 ): List<AuroraLibraryPinnedHeaderMenuItem> {
     return buildList {
         if (includeRefresh) {
@@ -2875,6 +2910,9 @@ internal fun auroraLibraryPinnedHeaderMenuItems(
         }
         if (includeImportFolder) {
             add(AuroraLibraryPinnedHeaderMenuItem.ImportFolder)
+        }
+        if (includeDownloads) {
+            add(AuroraLibraryPinnedHeaderMenuItem.Downloads)
         }
     }
 }

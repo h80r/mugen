@@ -865,8 +865,8 @@ class MainActivity : BaseActivity() {
             Constants.SHORTCUT_SOURCES -> HomeScreen.Tab.Browse(false)
             Constants.SHORTCUT_ANIMEEXTENSIONS -> HomeScreen.Tab.Browse(true, true)
             Constants.SHORTCUT_EXTENSIONS -> HomeScreen.Tab.Browse(true)
-            Constants.SHORTCUT_DOWNLOADS -> HomeScreen.Tab.More(toDownloads = true)
-            Constants.SHORTCUT_ANIME_DOWNLOADS -> HomeScreen.Tab.More(toDownloads = true)
+            Constants.SHORTCUT_DOWNLOADS -> HomeScreen.Tab.Downloads
+            Constants.SHORTCUT_ANIME_DOWNLOADS -> HomeScreen.Tab.Downloads
             Intent.ACTION_SEARCH, Intent.ACTION_SEND, "com.google.android.gms.actions.SEARCH_ACTION" -> {
                 // If the intent match the "standard" Android search intent
                 // or the Google-specific search intent (triggered by saying or typing "search *query* on *Tachiyomi*" in Google Search/Google Assistant)

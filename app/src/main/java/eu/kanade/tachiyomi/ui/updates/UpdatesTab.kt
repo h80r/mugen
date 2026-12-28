@@ -29,8 +29,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,9 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -65,7 +63,6 @@ import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.components.TabbedScreenAurora
 import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenu
 import eu.kanade.presentation.entries.components.AuroraEntryDropdownMenuItem
-import eu.kanade.presentation.more.settings.screen.LibraryUpdatePacingScreen
 import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.updates.anime.AnimeUpdatesAuroraContent
 import eu.kanade.presentation.updates.manga.MangaUpdatesAuroraContent
@@ -74,8 +71,10 @@ import eu.kanade.presentation.util.Tab
 import eu.kanade.presentation.util.rememberTabNavigateUp
 import eu.kanade.tachiyomi.data.library.LibraryUpdateCoordinator
 import eu.kanade.tachiyomi.data.library.novel.NovelLibraryUpdateJob
+import eu.kanade.tachiyomi.data.library.updateerror.LibraryUpdateErrorStore
 import eu.kanade.tachiyomi.ui.download.DownloadsTab
 import eu.kanade.tachiyomi.ui.entries.novel.NovelScreen
+import eu.kanade.tachiyomi.ui.libraryUpdateError.LibraryUpdateErrorScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -139,6 +138,8 @@ data object UpdatesTab : Tab {
         val updateAlreadyRunningMessage = stringResource(MR.strings.update_already_running)
         val scope = rememberCoroutineScope()
         val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
+
+        val updateErrors by LibraryUpdateErrorStore.errors.collectAsStateWithLifecycle()
 
         val isAnimeUpdating by remember(context) {
             context.workManager.isRunningFlow("AnimeLibraryUpdate")
@@ -407,9 +408,8 @@ data object UpdatesTab : Tab {
                     onRefreshAll = { scope.launch { refreshAllTabs() } },
                     onOpenUpcoming = onOpenUpcoming,
                     navigateUp = navigateUp,
-                    onOpenPacingSettings = {
-                        navigator.push(LibraryUpdatePacingScreen)
-                    },
+                    updateErrorCount = updateErrors.size,
+                    onOpenUpdateErrors = { navigator.push(LibraryUpdateErrorScreen()) },
                 )
             },
         )
@@ -469,11 +469,12 @@ private fun AuroraUpdatesPinnedHeader(
     onRefreshAll: () -> Unit,
     onOpenUpcoming: (() -> Unit)?,
     navigateUp: (() -> Unit)?,
-    onOpenPacingSettings: () -> Unit,
+    updateErrorCount: Int,
+    onOpenUpdateErrors: () -> Unit,
 ) {
     val colors = AuroraTheme.colors
     val selected = selectedIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
-    var pacingMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var menuExpanded by rememberSaveable { mutableStateOf(false) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "update_rotation")
     val rotation by infiniteTransition.animateFloat(
@@ -506,11 +507,9 @@ private fun AuroraUpdatesPinnedHeader(
             Column(
                 modifier = Modifier.weight(1f),
             ) {
-                Text(
-                    text = stringResource(AYMR.strings.aurora_updates),
-                    fontSize = 22.sp,
-                    color = colors.textPrimary,
-                    fontWeight = FontWeight.SemiBold,
+                eu.kanade.presentation.more.settings.AuroraTabTitleText(
+                    title = stringResource(AYMR.strings.aurora_updates),
+                    modifier = Modifier.padding(end = 8.dp),
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
@@ -523,6 +522,16 @@ private fun AuroraUpdatesPinnedHeader(
 
             val homeHazeState = eu.kanade.tachiyomi.ui.home.LocalHomeHazeState.current
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (updateErrorCount > 0) {
+                    eu.kanade.presentation.more.settings.AuroraTopBarCountButton(
+                        onClick = onOpenUpdateErrors,
+                        icon = Icons.Outlined.ReportProblem,
+                        count = updateErrorCount,
+                        contentDescription =
+                        "${stringResource(AYMR.strings.option_label_library_update_errors)}, $updateErrorCount",
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
                     onClick = onRefreshCurrent,
                     icon = Icons.Filled.Refresh,
@@ -544,38 +553,43 @@ private fun AuroraUpdatesPinnedHeader(
                         modifier = Modifier.rotate(if (isSyncSpinning) rotation else 0f),
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                Box {
-                    eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
-                        onClick = {
-                            pacingMenuExpanded = true
-                        },
-                        icon = Icons.Filled.MoreVert,
-                        contentDescription = stringResource(MR.strings.action_menu_overflow_description),
-                        hazeState = homeHazeState,
-                    )
-                    AuroraEntryDropdownMenu(
-                        expanded = pacingMenuExpanded,
-                        onDismissRequest = { pacingMenuExpanded = false },
-                    ) {
-                        if (onOpenUpcoming != null) {
-                            AuroraEntryDropdownMenuItem(
-                                text = stringResource(MR.strings.action_view_upcoming),
-                                leadingIcon = Icons.Outlined.CalendarMonth,
-                                onClick = {
-                                    pacingMenuExpanded = false
-                                    onOpenUpcoming()
-                                },
-                            )
-                        }
-                        AuroraEntryDropdownMenuItem(
-                            text = stringResource(MR.strings.action_timeout_settings),
-                            leadingIcon = Icons.Filled.Tune,
+                // With errors on their own button, the menu only has the upcoming list
+                if (onOpenUpcoming != null || updateErrorCount == 0) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box {
+                        eu.kanade.presentation.more.settings.AuroraTopBarIconButton(
                             onClick = {
-                                pacingMenuExpanded = false
-                                onOpenPacingSettings()
+                                menuExpanded = true
                             },
+                            icon = Icons.Filled.MoreVert,
+                            contentDescription = stringResource(MR.strings.action_menu_overflow_description),
+                            hazeState = homeHazeState,
                         )
+                        AuroraEntryDropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            if (onOpenUpcoming != null) {
+                                AuroraEntryDropdownMenuItem(
+                                    text = stringResource(MR.strings.action_view_upcoming),
+                                    leadingIcon = Icons.Outlined.CalendarMonth,
+                                    onClick = {
+                                        menuExpanded = false
+                                        onOpenUpcoming()
+                                    },
+                                )
+                            }
+                            if (updateErrorCount == 0) {
+                                AuroraEntryDropdownMenuItem(
+                                    text = stringResource(AYMR.strings.option_label_library_update_errors),
+                                    leadingIcon = Icons.Outlined.ReportProblem,
+                                    onClick = {
+                                        menuExpanded = false
+                                        onOpenUpdateErrors()
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }

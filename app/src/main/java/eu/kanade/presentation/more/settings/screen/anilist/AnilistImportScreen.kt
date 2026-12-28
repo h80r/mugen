@@ -17,12 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -66,7 +64,6 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
-import eu.kanade.presentation.components.AuroraBackground
 import eu.kanade.presentation.components.AuroraFrostCancel
 import eu.kanade.presentation.components.AuroraFrostConfirm
 import eu.kanade.presentation.components.AuroraFrostDialog
@@ -75,27 +72,27 @@ import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.entries.components.aurora.AuroraGlassCtaSurface
 import eu.kanade.presentation.entries.components.aurora.AuroraHeroCtaMode
 import eu.kanade.presentation.entries.components.aurora.GlassmorphismCard
-import eu.kanade.presentation.more.settings.AuroraTopBarIconButton
+import eu.kanade.presentation.more.settings.AuroraTopBarLayout
+import eu.kanade.presentation.more.settings.AuroraTopBarTitleWithSubtitle
 import eu.kanade.presentation.more.settings.LocalSettingsUiStyle
+import eu.kanade.presentation.more.settings.SettingsAuroraBackground
 import eu.kanade.presentation.more.settings.SettingsUiStyle
 import eu.kanade.presentation.theme.AuroraColors
 import eu.kanade.presentation.theme.AuroraSurfaceLevel
 import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.theme.resolveAuroraSurfaceColor
-import eu.kanade.presentation.theme.resolveAuroraTopBarScrimColor
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.data.anilist.AnilistImportMediaType
 import tachiyomi.data.anilist.AnilistImportStatus
 import tachiyomi.data.anixart.AnixartMatcher
 import tachiyomi.data.anixart.AnixartSourceHints
-import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import eu.kanade.presentation.util.Screen as ParentScreen
 
 /**
  * AniList import wizard — Aurora glass (parity with [ShikimoriImportScreen]):
- * grouped section cards, sticky Anime/Manga tab scrim, haze sections,
+ * grouped section cards, sticky Anime/Manga tabs, haze sections,
  * Settings-style 44.dp top-bar icons, clear CTA states.
  */
 class AnilistImportScreen : ParentScreen() {
@@ -109,25 +106,30 @@ class AnilistImportScreen : ParentScreen() {
         val hazeState = remember { HazeState() }
         val isPickSources = state is AnilistImportScreenModel.State.PickSources
 
-        AuroraBackground {
+        SettingsAuroraBackground {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(resolveAuroraTopBarScrimColor(colors)),
-                    ) {
-                        AnilistImportTopBar(
-                            title = stringResource(AYMR.strings.anilist_import_title),
-                            subtitle = if (isPickSources) "Step 1 · Sources" else null,
-                            onBack = navigator::pop,
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        val title = stringResource(AYMR.strings.anilist_import_title)
+                        AuroraTopBarLayout(
+                            title = title,
+                            titleContent = {
+                                AuroraTopBarTitleWithSubtitle(
+                                    title = title,
+                                    subtitle = if (isPickSources) {
+                                        stringResource(AYMR.strings.import_step_sources)
+                                    } else {
+                                        null
+                                    },
+                                )
+                            },
+                            onNavigateUp = { navigator.pop() },
+                            actions = {},
                         )
-                        // Sticky media tabs on scrim so list never paints under them.
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(resolveAuroraTopBarScrimColor(colors))
                                 .padding(bottom = 10.dp),
                         ) {
                             MediaTypeTabs(
@@ -235,50 +237,6 @@ class AnilistImportScreen : ParentScreen() {
                             }
                         }
                     }
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun AnilistImportTopBar(
-        title: String,
-        subtitle: String?,
-        onBack: () -> Unit,
-    ) {
-        val colors = AuroraTheme.colors
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AuroraTopBarIconButton(
-                onClick = onBack,
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(MR.strings.action_bar_up_description),
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp, end = 12.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                    )
                 }
             }
         }
@@ -439,7 +397,11 @@ class AnilistImportScreen : ParentScreen() {
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 Text(
-                    text = "$selectedStatusCount statuses · $selectedSourceCount sources",
+                    text = stringResource(
+                        AYMR.strings.import_selection_count,
+                        selectedStatusCount,
+                        selectedSourceCount,
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary,
                     modifier = Modifier
@@ -449,8 +411,8 @@ class AnilistImportScreen : ParentScreen() {
                 if (!canMatch) {
                     Text(
                         text = when {
-                            selectedStatusCount == 0 -> "Select at least one status"
-                            else -> "Select at least one source"
+                            selectedStatusCount == 0 -> stringResource(AYMR.strings.import_select_status)
+                            else -> stringResource(AYMR.strings.import_select_source)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary.copy(alpha = 0.85f),

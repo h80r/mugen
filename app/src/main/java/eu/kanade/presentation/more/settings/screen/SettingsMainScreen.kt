@@ -1,8 +1,18 @@
 package eu.kanade.presentation.more.settings.screen
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,55 +21,53 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.presentation.components.AppBar
-import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.more.auroraPrimaryMenuTitleTextStyle
-import eu.kanade.presentation.more.resolveAuroraMoreCardBorderColor
-import eu.kanade.presentation.more.resolveAuroraMoreCardContainerColor
 import eu.kanade.presentation.more.settings.AURORA_SETTINGS_CARD_HORIZONTAL_INSET
-import eu.kanade.presentation.more.settings.AURORA_SETTINGS_CARD_SHAPE
-import eu.kanade.presentation.more.settings.AURORA_SETTINGS_CARD_VERTICAL_PADDING
 import eu.kanade.presentation.more.settings.AuroraTopBarIconButton
 import eu.kanade.presentation.more.settings.SettingsScaffold
-import eu.kanade.presentation.more.settings.SettingsUiStyle
-import eu.kanade.presentation.more.settings.auroraCardStyle
 import eu.kanade.presentation.more.settings.canScroll
 import eu.kanade.presentation.more.settings.rememberResolvedSettingsUiStyle
 import eu.kanade.presentation.more.settings.settingsSelectionBackgroundColor
 import eu.kanade.presentation.more.settings.settingsSelectionBorderColor
-import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.presentation.more.settings.widget.AuroraSettingsCard
 import eu.kanade.presentation.theme.AuroraTheme
 import eu.kanade.presentation.theme.LocalIsDefaultAppUiFont
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
-import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.LocalAppHaptics
@@ -74,114 +82,47 @@ object SettingsMainScreen : Screen() {
         Content(twoPane = false)
     }
 
+    /** With [twoPane], the navigator is the one of the other pane, whose screen is highlighted here. */
     @Composable
     fun Content(twoPane: Boolean) {
         val navigator = LocalNavigator.currentOrThrow
         val backPress = LocalBackPress.currentOrThrow
-        val uiStyle = rememberResolvedSettingsUiStyle()
         val uiPreferences = remember { Injekt.get<UiPreferences>() }
         val darkRimLightEnabled by uiPreferences.auroraDarkRimLightEnabled().collectAsState()
-        val items = remember { mainSettingsNavigationItems() }
-
         val state = rememberLazyListState()
+
+        val selectedScreen = navigator.items.first().takeIf { twoPane }
+        var openCard by rememberSaveable { mutableStateOf(selectedScreen?.let(SettingsCard::of)) }
+        LaunchedEffect(selectedScreen) {
+            selectedScreen?.let(SettingsCard::of)?.let { openCard = it }
+        }
 
         SettingsScaffold(
             title = stringResource(MR.strings.label_settings),
-            uiStyle = uiStyle,
+            uiStyle = rememberResolvedSettingsUiStyle(),
             onBackPressed = backPress::invoke,
             topBarCanScroll = { state.canScroll() },
             actions = {
-                if (uiStyle == SettingsUiStyle.Aurora) {
-                    AuroraTopBarIconButton(
-                        onClick = { navigator.navigate(SettingsSearchScreen(), twoPane) },
-                        icon = Icons.Outlined.Search,
-                        contentDescription = stringResource(MR.strings.action_search),
-                    )
-                } else {
-                    AppBarActions(
-                        persistentListOf(
-                            AppBar.Action(
-                                title = stringResource(MR.strings.action_search),
-                                icon = Icons.Outlined.Search,
-                                onClick = { navigator.navigate(SettingsSearchScreen(), twoPane) },
-                            ),
-                        ),
-                    )
-                }
+                AuroraTopBarIconButton(
+                    onClick = { navigator.navigate(SettingsSearchScreen(), twoPane) },
+                    icon = Icons.Outlined.Search,
+                    contentDescription = stringResource(MR.strings.action_search),
+                )
             },
         ) { contentPadding ->
-            val indexSelected = if (twoPane) {
-                items.indexOfFirst { it.screen::class == navigator.items.first()::class }
-                    .also {
-                        LaunchedEffect(Unit) {
-                            state.animateScrollToItem(it)
-                        }
-                    }
-            } else {
-                null
-            }
-
             LazyColumn(
                 state = state,
                 contentPadding = contentPadding,
             ) {
-                itemsIndexed(
-                    items = items,
-                    key = { _, item -> item.hashCode() },
-                ) { index, item ->
-                    val selected = indexSelected == index
-                    var modifier: Modifier =
-                        if (uiStyle == SettingsUiStyle.Aurora && !twoPane) {
-                            Modifier.padding(horizontal = AURORA_SETTINGS_CARD_HORIZONTAL_INSET)
-                        } else {
-                            Modifier
-                        }
-                    var contentColor = LocalContentColor.current
-                    if (twoPane) {
-                        modifier = Modifier
-                            .padding(horizontal = 8.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .then(
-                                if (selected) {
-                                    Modifier
-                                        .background(settingsSelectionBackgroundColor())
-                                        .border(
-                                            width = 1.dp,
-                                            color = settingsSelectionBorderColor(),
-                                            shape = RoundedCornerShape(24.dp),
-                                        )
-                                } else {
-                                    Modifier
-                                },
-                            )
-                        if (selected) {
-                            contentColor = if (uiStyle == SettingsUiStyle.Aurora) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        }
-                    }
-                    CompositionLocalProvider(LocalContentColor provides contentColor) {
-                        if (uiStyle == SettingsUiStyle.Aurora && !twoPane) {
-                            AuroraMainSettingsItem(
-                                modifier = modifier,
-                                title = stringResource(item.titleRes),
-                                subtitle = item.subtitleText(),
-                                icon = item.icon,
-                                onClick = { navigator.navigate(item.screen, twoPane) },
-                                darkRimLightEnabled = darkRimLightEnabled,
-                            )
-                        } else {
-                            TextPreferenceWidget(
-                                modifier = modifier,
-                                title = stringResource(item.titleRes),
-                                subtitle = item.subtitleText(),
-                                icon = item.icon,
-                                onPreferenceClick = { navigator.navigate(item.screen, twoPane) },
-                            )
-                        }
-                    }
+                items(items = SettingsCard.entries, key = { it.name }) { card ->
+                    ExpandableCard(
+                        card = card,
+                        isOpen = card == openCard,
+                        selectedScreen = selectedScreen,
+                        darkRimLightEnabled = darkRimLightEnabled,
+                        onToggle = { openCard = if (card == openCard) null else card },
+                        onItemClick = { navigator.navigate(it.screen, twoPane) },
+                    )
                 }
             }
         }
@@ -193,75 +134,164 @@ object SettingsMainScreen : Screen() {
 }
 
 @Composable
-private fun AuroraMainSettingsItem(
-    title: String,
-    subtitle: String?,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    darkRimLightEnabled: Boolean = true,
+private fun ExpandableCard(
+    card: SettingsCard,
+    isOpen: Boolean,
+    selectedScreen: VoyagerScreen?,
+    darkRimLightEnabled: Boolean,
+    onToggle: () -> Unit,
+    onItemClick: (SettingsNavigationItem) -> Unit,
 ) {
-    val colors = AuroraTheme.colors
-    val useMediumWeight = LocalIsDefaultAppUiFont.current
-    val appHaptics = LocalAppHaptics.current
+    val isEInk = AuroraTheme.colors.isEInk
+    val scope = rememberCoroutineScope()
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val toggle: () -> Unit = {
+        onToggle()
+        if (!isOpen) {
+            scope.launch {
+                // The card that closes and this one only have their final sizes after the animation.
+                delay(if (isEInk) 50 else 400)
+                bringIntoViewRequester.bringIntoView()
+            }
+        }
+    }
 
-    Card(
-        onClick = {
-            appHaptics.tap()
-            onClick()
-        },
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = AURORA_SETTINGS_CARD_VERTICAL_PADDING)
-            .auroraCardStyle(colors, AURORA_SETTINGS_CARD_SHAPE, applyDarkRimLight = darkRimLightEnabled),
-        shape = AURORA_SETTINGS_CARD_SHAPE,
-        colors = CardDefaults.cardColors(
-            containerColor = if (!colors.isDark && !colors.isEInk) {
-                Color.Transparent
-            } else {
-                resolveAuroraMoreCardContainerColor(colors)
-            },
-        ),
-        border = if (colors.isEInk) {
-            BorderStroke(
-                width = 1.dp,
-                color = resolveAuroraMoreCardBorderColor(colors),
-            )
-        } else {
-            null
-        },
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 0.dp,
-        ),
+    AuroraSettingsCard(
+        modifier = Modifier
+            .padding(horizontal = AURORA_SETTINGS_CARD_HORIZONTAL_INSET)
+            .bringIntoViewRequester(bringIntoViewRequester),
+        darkRimLightEnabled = darkRimLightEnabled,
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = colors.accent,
-                modifier = Modifier.size(24.dp),
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Column {
-                Text(
-                    text = title,
-                    color = colors.textPrimary,
-                    style = auroraPrimaryMenuTitleTextStyle(
-                        baseStyle = MaterialTheme.typography.bodyLarge,
-                        useMediumWeight = useMediumWeight,
-                    ),
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        color = colors.textSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Normal,
-                    )
+        Column {
+            CardHeader(card = card, isOpen = isOpen, onToggle = toggle)
+            AnimatedVisibility(
+                visible = isOpen,
+                enter = if (isEInk) EnterTransition.None else fadeIn() + expandVertically(),
+                exit = if (isEInk) ExitTransition.None else fadeOut() + shrinkVertically(),
+            ) {
+                Column(modifier = Modifier.padding(bottom = 8.dp)) {
+                    card.items.forEach { item ->
+                        CardItem(
+                            item = item,
+                            selected = selectedScreen != null && item.opens(selectedScreen),
+                            onClick = { onItemClick(item) },
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CardHeader(card: SettingsCard, isOpen: Boolean, onToggle: () -> Unit) {
+    val colors = AuroraTheme.colors
+    val appHaptics = LocalAppHaptics.current
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isOpen) 180f else 0f,
+        animationSpec = if (colors.isEInk) snap() else spring(),
+        label = "chevron",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                appHaptics.tap()
+                onToggle()
+            }
+            .semantics {
+                val toggle = {
+                    onToggle()
+                    true
+                }
+                if (isOpen) collapse(action = toggle) else expand(action = toggle)
+            }
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = card.icon,
+            contentDescription = null,
+            tint = colors.accent,
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        TitleAndSummary(
+            title = stringResource(card.titleRes),
+            summary = card.items.map { stringResource(it.titleRes) }.joinToString(" · ").takeIf { !isOpen },
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.Outlined.ExpandMore,
+            contentDescription = null,
+            tint = colors.textSecondary,
+            modifier = Modifier.rotate(chevronRotation),
+        )
+    }
+}
+
+@Composable
+private fun CardItem(item: SettingsNavigationItem, selected: Boolean, onClick: () -> Unit) {
+    val appHaptics = LocalAppHaptics.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .clip(shape)
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(settingsSelectionBackgroundColor())
+                        .border(width = 1.dp, color = settingsSelectionBorderColor(), shape = shape)
+                } else {
+                    Modifier
+                },
+            )
+            .clickable {
+                appHaptics.tap()
+                onClick()
+            }
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ItemIcon(item.icon)
+        Spacer(modifier = Modifier.width(16.dp))
+        TitleAndSummary(title = stringResource(item.titleRes), summary = item.subtitleText())
+    }
+}
+
+@Composable
+private fun ItemIcon(icon: ImageVector) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = AuroraTheme.colors.textSecondary,
+        modifier = Modifier
+            .padding(horizontal = 2.dp)
+            .size(20.dp),
+    )
+}
+
+@Composable
+private fun TitleAndSummary(title: String, summary: String?, modifier: Modifier = Modifier) {
+    val colors = AuroraTheme.colors
+    Column(modifier = modifier) {
+        Text(
+            text = title,
+            color = colors.textPrimary,
+            style = auroraPrimaryMenuTitleTextStyle(
+                baseStyle = MaterialTheme.typography.bodyLarge,
+                useMediumWeight = LocalIsDefaultAppUiFont.current,
+            ),
+        )
+        if (!summary.isNullOrBlank()) {
+            Text(
+                text = summary,
+                color = colors.textSecondary,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

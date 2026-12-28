@@ -6,7 +6,6 @@ import android.widget.Toast
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -78,7 +77,7 @@ import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.engine.DownloadEngineFacade
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
-import eu.kanade.tachiyomi.ui.download.DownloadEngineScreenModel
+import eu.kanade.tachiyomi.data.download.novel.NovelDownloadQueueManager
 import eu.kanade.tachiyomi.ui.download.anime.AnimeDownloadHeaderItem
 import eu.kanade.tachiyomi.ui.download.anime.AnimeDownloadQueueScreenModel
 import eu.kanade.tachiyomi.ui.download.anime.animeDownloadTab
@@ -87,7 +86,6 @@ import eu.kanade.tachiyomi.ui.download.manga.MangaDownloadQueueScreenModel
 import eu.kanade.tachiyomi.ui.download.manga.mangaDownloadTab
 import eu.kanade.tachiyomi.ui.download.novel.NovelDownloadQueueScreenModel
 import eu.kanade.tachiyomi.ui.download.novel.novelDownloadTab
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.launch
 import tachiyomi.domain.storage.service.StorageManager
@@ -232,7 +230,26 @@ data object DownloadsTab : Tab {
                 showNovelSection = showNovelSection,
             )
         }
-        val state = rememberPagerState { queueTabs.size }
+        val state = rememberPagerState(
+            initialPage = remember {
+                initialDownloadQueuePage(
+                    tabs = queueTabs,
+                    pending = buildSet {
+                        if (Injekt.get<AnimeDownloadManager>().queueState.value.isNotEmpty()) {
+                            add(
+                                DownloadQueueTab.ANIME,
+                            )
+                        }
+                        if (Injekt.get<MangaDownloadManager>().queueState.value.isNotEmpty()) {
+                            add(
+                                DownloadQueueTab.MANGA,
+                            )
+                        }
+                        if (NovelDownloadQueueManager.state.value.queueCount > 0) add(DownloadQueueTab.NOVEL)
+                    },
+                )
+            },
+        ) { queueTabs.size }
 
         LaunchedEffect(queueTabs) {
             if (state.currentPage >= queueTabs.size) {
@@ -693,6 +710,10 @@ internal enum class DownloadQueueTab {
     MANGA,
     NOVEL,
 }
+
+/** The first tab with something in the queue, or the first of all when nothing is queued. */
+internal fun initialDownloadQueuePage(tabs: List<DownloadQueueTab>, pending: Set<DownloadQueueTab>): Int =
+    tabs.indexOfFirst { it in pending }.coerceAtLeast(0)
 
 internal fun downloadQueueTabs(
     showAnimeSection: Boolean = true,

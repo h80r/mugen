@@ -1,0 +1,558 @@
+# id	state	signature	new place
+# state: keep = one home; drop = repeated or dead entry still in the code; gone = entry already removed
+S001	keep	TextPreference:pref_onboarding_guide	Idioma e geral > Geral
+S002	keep	TextPreference:pref_manage_notifications	Idioma e geral > Geral
+S003	keep	TextPreference:pref_dump_crash_logs	Avançado > Registros e depuração
+S004	keep	SwitchPreference:pref_verbose_logging	Avançado > Registros e depuração
+S005	keep	TextPreference:pref_debug_info	Avançado > Registros e depuração
+S006	keep	TextPreference:""	Privacidade e segurança > Incógnito por extensão
+S007	keep	ListPreference:pref_incognito_policy	Privacidade e segurança > Incógnito por extensão
+S008	keep	ListPreference:pref_haptic_feedback	Idioma e geral > Geral
+S009	keep	TextPreference:pref_disable_battery_optimization	Avançado > Segundo plano
+S010	keep	TextPreference:about_dont_kill_my_app_title	Avançado > Segundo plano
+S011	keep	TextPreference:pref_invalidate_download_cache	Downloads > Geral
+S012	keep	TextPreference:pref_clear_manga_database	Avançado > Bancos de dados
+S013	keep	TextPreference:pref_clear_anime_database	Avançado > Bancos de dados
+S014	keep	TextPreference:pref_clear_novel_database	Avançado > Bancos de dados
+S015	keep	TextPreference:pref_clear_cookies	Avançado > Rede
+S016	keep	TextPreference:pref_clear_webview_data	Avançado > Rede
+S017	keep	ListPreference:pref_network_cache_size	Avançado > Rede
+S018	keep	ListPreference:pref_dns_over_https	Avançado > Rede
+S019	keep	EditTextPreference:pref_user_agent_string	Avançado > Rede
+S020	keep	TextPreference:pref_reset_user_agent_string	Avançado > Rede
+S021	keep	TextPreference:pref_refresh_library_covers	Atualização automática
+S022	keep	TextPreference:pref_reset_viewer_flags	Mangá > Leitura
+S023	keep	ListPreference:pref_hardware_bitmap_threshold	Mangá > Desempenho
+S024	keep	ListPreference:ext_installer_pref	Fontes e extensões > Extensões
+S025	keep	SwitchPreference:ext_auto_update_pref	Fontes e extensões > Extensões
+S026	keep	TextPreference:ext_revoke_trust	Fontes e extensões > Extensões
+S027	keep	TextPreference:pref_clear_novel_plugin_cache	Fontes e extensões > Extensões
+S028	keep	ListPreference:data_saver	Mangá > Economia de dados
+S029	keep	EditTextPreference:bandwidth_data_saver_server	Mangá > Economia de dados
+S030	keep	SwitchPreference:data_saver_downloader	Mangá > Economia de dados
+S031	keep	SwitchPreference:data_saver_ignore_jpeg	Mangá > Economia de dados
+S032	keep	SwitchPreference:data_saver_ignore_gif	Mangá > Economia de dados
+S033	keep	ListPreference:data_saver_image_quality	Mangá > Economia de dados
+S034	keep	SwitchPreference:data_saver_image_format	Mangá > Economia de dados
+S035	keep	SwitchPreference:data_saver_color_bw	Mangá > Economia de dados
+S036	keep	CustomPreference:pref_app_theme	Tema e fontes > Tema
+S037	keep	SwitchPreference:pref_dark_theme_pure_black	Tema e fontes > Tema
+S038	keep	TextPreference:pref_e_ink_profile	Tema e fontes > Tema
+S039	keep	SwitchPreference:pref_animated_aurora_background	Tema e fontes > Tema
+S040	keep	SwitchPreference:pref_aurora_dark_rim_light	Tema e fontes > Tema
+S041	keep	SwitchPreference:pref_aurora_finished_stamp	Telas de título
+S042	gone	TextPreference:pref_cosmetics_title	-
+S043	keep	TextPreference:pref_app_language	Idioma e geral > Interface
+S044	keep	ListPreference:pref_tablet_ui_mode	Idioma e geral > Interface
+S045	keep	ListPreference:pref_start_screen	Idioma e geral > Interface
+S046	keep	SwitchPreference:pref_launch_resume_card	Idioma e geral > Interface
+S047	keep	ListPreference:pref_date_format	Idioma e geral > Interface
+S048	keep	SwitchPreference:pref_relative_format	Idioma e geral > Interface
+S049	gone	SwitchPreference:pref_show_achievement_notifications	-
+S050	keep	ListPreference:pref_episode_list_density	Telas de título
+S051	keep	SwitchPreference:pref_nav_bar_show_tab	Barra e tela Explorar > Barra
+S052	keep	ListPreference:pref_bottom_nav_appearance	Barra e tela Explorar > Barra
+S053	keep	ListPreference:pref_navigation_transition_mode	Barra e tela Explorar > Barra
+S054	keep	ListPreference:aurora_greeting_font	Barra e tela Explorar > Saudação
+S055	keep	SliderPreference:aurora_greeting_font_size	Barra e tela Explorar > Saudação
+S056	keep	SliderPreference:aurora_greeting_alpha	Barra e tela Explorar > Saudação
+S057	keep	ListPreference:aurora_greeting_color	Barra e tela Explorar > Saudação
+S058	keep	EditTextInfoPreference:aurora_greeting_custom_color	Barra e tela Explorar > Saudação
+S059	keep	ListPreference:aurora_greeting_decoration	Barra e tela Explorar > Saudação
+S060	keep	SwitchPreference:aurora_greeting_italic	Barra e tela Explorar > Saudação
+S061	keep	SwitchPreference:pref_show_anime_section	Conteúdo > Exibição
+S062	keep	SwitchPreference:pref_show_manga_section	Conteúdo > Exibição
+S063	keep	SwitchPreference:pref_show_novel_section	Conteúdo > Exibição
+S064	keep	SwitchPreference:pref_disable_home_header_scroll_hide	Barra e tela Explorar > Tela Explorar
+S065	keep	TextPreference:pref_customize_home_header_layout	Barra e tela Explorar > Tela Explorar
+S066	gone	TextPreference:auroraCustomizationTitle	-
+S067	keep	ListPreference:pref_home_recent_card_mode	Barra e tela Explorar > Tela Explorar
+S068	keep	ListPreference:pref_home_hero_cta_mode	Barra e tela Explorar > Tela Explorar
+S069	keep	ListPreference:pref_aurora_title_hero_cta_mode	Telas de título
+S070	gone	TextPreference:greetingSettingsToggleTitle	-
+S071	keep	ListPreference:pref_title_screen_style	Telas de título
+S072	keep	SwitchPreference:pref_title_screen_animation	Telas de título
+S073	keep	SwitchPreference:pref_show_original_title	Telas de título
+S074	keep	SwitchPreference:pref_show_manga_scanlator_branches	Telas de título
+S075	keep	SwitchPreference:pref_show_season_tabs	Telas de título
+S076	keep	SwitchPreference:pref_always_show_full_episode_list	Telas de título
+S077	keep	SwitchPreference:pref_always_show_full_chapter_list_manga	Telas de título
+S078	keep	SwitchPreference:pref_always_show_full_chapter_list_novel	Telas de título
+S079	keep	SwitchPreference:pref_aurora_entry_translation	Tradução e dicionário > Telas de título
+S080	keep	MultiSelectListPreference:pref_aurora_entry_translation_source_languages	Tradução e dicionário > Telas de título
+S081	keep	CustomPreference:pref_app_font_family	Tema e fontes > Fontes
+S082	keep	CustomPreference:pref_cover_title_font_family	Tema e fontes > Fontes
+S083	keep	TextPreference:pref_font_reset_defaults	Tema e fontes > Fontes
+S084	keep	TextPreference:pref_font_import	Tema e fontes > Fontes
+S085	keep	InfoPreference:novel_reader_font_section_empty_imported	Tema e fontes > Fontes
+S086	keep	TextPreference:pref_font_remove_named	Tema e fontes > Fontes
+S087	keep	ListPreference:pref_anime_metadata_source	Telas de título
+S088	keep	ListPreference:pref_tutorial_mode	Idioma e geral > Dicas
+S089	keep	TextPreference:pref_tutorial_restart_tour	Idioma e geral > Dicas
+S090	keep	TextPreference:pref_tutorial_reset_tips	Idioma e geral > Dicas
+S091	keep	SwitchPreference:pref_hide_in_anime_library_items	Fontes e extensões > Navegação
+S092	keep	SwitchPreference:pref_hide_in_manga_library_items	Fontes e extensões > Navegação
+S093	keep	SwitchPreference:pref_hide_in_novel_library_items	Fontes e extensões > Navegação
+S094	keep	SwitchPreference:pref_title_carousel_enabled	Fontes e extensões > Navegação
+S095	keep	SwitchPreference:pref_vertical_pinned_layout	Fontes e extensões > Navegação
+S096	keep	TextPreference:label_anime_extension_repos	Fontes e extensões > Lojas de extensões
+S097	keep	TextPreference:label_manga_extension_repos	Fontes e extensões > Lojas de extensões
+S098	keep	TextPreference:label_novel_extension_repos	Fontes e extensões > Lojas de extensões
+S099	keep	SwitchPreference:pref_feed_hide_tab	Fontes e extensões > Feed
+S100	keep	SwitchPreference:pref_feed_tab_in_front	Fontes e extensões > Feed
+S101	keep	SwitchPreference:pref_feed_hide_in_library_items	Fontes e extensões > Feed
+S102	keep	SwitchPreference:pref_entry_suggestions	Sugestões > Na página do título
+S103	keep	SwitchPreference:pref_entry_suggestions_inline	Sugestões > Na página do título
+S104	keep	SwitchPreference:pref_entry_suggestions_overflow	Sugestões > Na página do título
+S105	keep	SwitchPreference:pref_epub_import_add_to_library	Importar e exportar > Livros locais
+S106	keep	SwitchPreference:pref_auto_compile_local_epub_book	Importar e exportar > Livros locais
+S107	keep	SwitchPreference:pref_show_nsfw_source	Fontes e extensões > +18
+S108	keep	InfoPreference:parental_controls_info	Fontes e extensões > +18
+S109	keep	CustomPreference:treasury_auras	Cosméticos
+S110	keep	CustomPreference:treasury_background_effects	Cosméticos
+S111	keep	CustomPreference:treasury_tab_customization	Cosméticos
+S112	keep	CustomPreference:treasury_profile_titles	Cosméticos
+S113	keep	CustomPreference:treasury_profile_effects	Cosméticos
+S114	keep	CustomPreference:treasury_avatar_frames	Cosméticos
+S115	keep	CustomPreference:treasury_home_hub_rewards	Cosméticos
+S116	keep	InfoPreference:pref_storage_location_info	Armazenamento > Local
+S117	keep	TextPreference:pref_storage_location	Armazenamento > Local
+S118	keep	CustomPreference:stringResource(restorePreferenceKeyString)	Backup e nuvem > Backup
+S119	keep	ListPreference:pref_backup_interval	Backup e nuvem > Backup
+S120	keep	ListPreference:pref_backup_slots	Backup e nuvem > Backup
+S121	keep	InfoPreference:backup_info,last_auto_backup_info	Backup e nuvem > Backup
+S122	keep	TextPreference:pref_cloud_backup_folder	Backup e nuvem > Backup
+S123	keep	InfoPreference:cloud_backup_info	Backup e nuvem > Backup
+S124	keep	CustomPreference:pref_storage_usage	Armazenamento > Uso e cache
+S125	keep	TextPreference:settings_storage_by_title	Armazenamento > Uso e cache
+S126	keep	TextPreference:pref_clear_chapter_cache	Armazenamento > Uso e cache
+S127	keep	SwitchPreference:pref_auto_clear_chapter_cache	Armazenamento > Uso e cache
+S128	keep	TextPreference:anixart_import_title	Importar e exportar > Importar
+S129	keep	TextPreference:shikimori_import_title	Importar e exportar > Importar
+S130	keep	TextPreference:anilist_import_title	Importar e exportar > Importar
+S131	keep	TextPreference:google_drive	Backup e nuvem > Google Drive
+S132	keep	SwitchPreference:pref_cloud_sync	Backup e nuvem > Google Drive
+S133	keep	ListPreference:pref_sync_interval	Backup e nuvem > Google Drive
+S134	keep	TextPreference:pref_cloud_sync_options	Backup e nuvem > Google Drive
+S135	keep	TextPreference:pref_sync_now	Backup e nuvem > Google Drive
+S136	keep	TextPreference:pref_google_drive_purge_sync_data	Backup e nuvem > Google Drive
+S137	keep	TextPreference:library_list	Importar e exportar > Exportar
+S138	keep	SwitchPreference:pref_discovery_enabled	Sugestões > Para você
+S139	keep	SwitchPreference:pref_discovery_nsfw_filter	Sugestões > Para você
+S140	keep	SwitchPreference:pref_discovery_external_providers	Sugestões > Para você
+S141	keep	ListPreference:pref_home_hero_mode	Sugestões > Para você
+S142	keep	ListPreference:pref_stage_rotation_interval,pref_collage_rotation_interval	Sugestões > Ajuste fino
+S143	keep	ListPreference:pref_stage_animation_speed,pref_collage_animation_speed	Sugestões > Ajuste fino
+S144	keep	SwitchPreference:pref_discovery_row_like	Sugestões > Ajuste fino
+S145	keep	ListPreference:pref_discovery_seed_count	Sugestões > Ajuste fino
+S146	keep	SwitchPreference:pref_discovery_seed_completed	Sugestões > Ajuste fino
+S147	keep	ListPreference:pref_discovery_seed_completed_days	Sugestões > Ajuste fino
+S148	keep	SwitchPreference:pref_discovery_seed_active14	Sugestões > Ajuste fino
+S149	keep	ListPreference:pref_discovery_seed_active_days	Sugestões > Ajuste fino
+S150	keep	SwitchPreference:pref_discovery_seed_added	Sugestões > Ajuste fino
+S151	keep	SwitchPreference:pref_discovery_provider_shikimori	Sugestões > Ajuste fino
+S152	keep	SwitchPreference:pref_discovery_provider_mangaupdates	Sugestões > Ajuste fino
+S153	keep	SwitchPreference:pref_discovery_provider_novelupdates	Sugestões > Ajuste fino
+S154	keep	SwitchPreference:pref_discovery_row_trend	Sugestões > Ajuste fino
+S155	keep	ListPreference:pref_discovery_trend_season	Sugestões > Ajuste fino
+S156	keep	ListPreference:pref_discovery_trend_sort	Sugestões > Ajuste fino
+S157	keep	SwitchPreference:pref_discovery_row_taste	Sugestões > Ajuste fino
+S158	keep	SwitchPreference:pref_discovery_row_source	Sugestões > Ajuste fino
+S159	keep	TextPreference:pref_discovery_sources_title	Sugestões > Ajuste fino
+S160	keep	TextPreference:pref_discovery_release_status	Sugestões > Para você
+S161	keep	TextPreference:pref_discovery_blacklist_tags	Sugestões > Para você
+S162	keep	TextPreference:pref_discovery_genre_filters	Sugestões > Para você
+S163	keep	ListPreference:discovery_enforcement_label	Sugestões > Para você
+S164	keep	ListPreference:discovery_match_mode_label	Sugestões > Para você
+S165	keep	ListPreference:pref_discovery_refresh_interval	Sugestões > Ajuste fino
+S166	keep	SwitchPreference:pref_discovery_refresh_after_library	Sugestões > Ajuste fino
+S167	keep	SwitchPreference:pref_discovery_wifi_only	Sugestões > Ajuste fino
+S168	keep	SwitchPreference:pref_discovery_eager_refill	Sugestões > Ajuste fino
+S169	keep	ListPreference:pref_discovery_teaser_count	Sugestões > Para você
+S170	keep	SwitchPreference:pref_discovery_show_reasons	Sugestões > Para você
+S171	keep	TextPreference:pref_discovery_clear_hidden_title	Sugestões > Para você
+S172	keep	TextPreference:pref_discovery_taste_title	Sugestões > Ajuste fino
+S173	keep	TextPreference:pref_discovery_consumed_title	Sugestões > Ajuste fino
+S174	keep	TextPreference:pref_discovery_taste_reset	Sugestões > Ajuste fino
+S175	keep	SwitchPreference:connected_to_wifi	Downloads > Geral
+S176	keep	TextPreference:download_speed_limit	Downloads > Geral
+S177	keep	SwitchPreference:save_chapter_as_cbz	Downloads > Geral
+S178	keep	SwitchPreference:split_tall_images	Downloads > Geral
+S179	keep	TextPreference:novel_download_throttle_title	Downloads > Geral
+S180	keep	CustomPreference:title	Downloads > Geral
+S181	keep	SwitchPreference:pref_remove_after_marked_as_read	Downloads > Excluir após ler ou assistir
+S182	keep	ListPreference:pref_remove_after_read	Downloads > Excluir após ler ou assistir
+S183	keep	SwitchPreference:pref_remove_bookmarked_chapters	Downloads > Excluir após ler ou assistir
+S184	keep	SwitchPreference:pref_download_fillermarked_items	Downloads > Excluir após ler ou assistir
+S185	keep	MultiSelectListPreference:pref_remove_exclude_categories_manga	Downloads > Excluir após ler ou assistir
+S186	keep	MultiSelectListPreference:pref_remove_exclude_categories_anime	Downloads > Excluir após ler ou assistir
+S187	keep	MultiSelectListPreference:pref_remove_exclude_categories_novel	Downloads > Excluir após ler ou assistir
+S188	keep	SwitchPreference:pref_download_new_episodes	Downloads > Download automático
+S189	keep	SwitchPreference:pref_download_new_unseen_episodes_only	Downloads > Download automático
+S190	keep	TextPreference:anime_categories	Downloads > Download automático
+S191	keep	SwitchPreference:pref_download_new_novel_chapters	Downloads > Download automático
+S192	keep	SwitchPreference:pref_download_new_unread_novel_chapters_only	Downloads > Download automático
+S193	keep	TextPreference:novel_categories	Downloads > Download automático
+S194	keep	SwitchPreference:pref_download_new	Downloads > Download automático
+S195	keep	SwitchPreference:pref_download_new_unread_chapters_only	Downloads > Download automático
+S196	keep	TextPreference:manga_categories	Downloads > Download automático
+S197	keep	ListPreference:auto_download_while_watching	Downloads > Baixar à frente
+S198	keep	ListPreference:auto_download_while_reading	Downloads > Baixar à frente
+S199	keep	InfoPreference:download_ahead_info	Downloads > Baixar à frente
+S200	keep	SwitchPreference:pref_use_external_downloader	Downloads > Downloader externo
+S201	keep	ListPreference:pref_external_downloader_selection	Downloads > Downloader externo
+S202	keep	ListPreference:pref_e_ink_profile	Tema e fontes > Perfil E-ink
+S203	keep	SwitchPreference:pref_e_ink_auto_optimization	Tema e fontes > Perfil E-ink
+S204	keep	ListPreference:pref_library_start_media_type	Conteúdo > Abertura
+S205	gone	TextPreference:action_edit_anime_categories	-
+S206	keep	ListPreference:default_anime_category	Categorias > Opções
+S207	gone	TextPreference:action_edit_novel_categories	-
+S208	keep	ListPreference:default_novel_category	Categorias > Opções
+S209	gone	TextPreference:action_edit_manga_categories	-
+S210	keep	ListPreference:default_manga_category	Categorias > Opções
+S211	keep	SwitchPreference:categorized_display_settings	Categorias > Opções
+S212	keep	SwitchPreference:pref_category_hide_hidden	Categorias > Opções
+S213	keep	ListPreference:pref_library_update_interval	Atualização automática
+S214	keep	ListPreference:pref_anime_library_update_interval_category	Atualização automática
+S215	keep	ListPreference:pref_manga_library_update_interval_category	Atualização automática
+S216	keep	ListPreference:pref_novel_library_update_interval_category	Atualização automática
+S217	keep	SwitchPreference:connected_to_wifi,charging	Atualização automática
+S218	keep	MultiSelectListPreference:pref_library_update_restriction	Atualização automática
+S219	keep	TextPreference:anime_categories	Atualização automática
+S220	keep	TextPreference:novel_categories	Atualização automática
+S221	keep	TextPreference:manga_categories	Atualização automática
+S222	keep	SwitchPreference:pref_library_update_refresh_metadata	Atualização automática
+S223	keep	MultiSelectListPreference:pref_library_update_smart_update	Atualização automática
+S224	keep	SwitchPreference:pref_library_update_show_tab_badge	Atualização automática
+S225	keep	ListPreference:pref_group_library_update_type,label_anime	Atualização automática
+S226	keep	ListPreference:pref_group_library_update_type,label_novel	Atualização automática
+S227	keep	ListPreference:pref_group_library_update_type,label_manga	Atualização automática
+S228	keep	SwitchPreference:pref_update_seasons_refresh	Atualização automática > Temporadas
+S229	keep	SwitchPreference:pref_update_seasons_update	Atualização automática > Temporadas
+S230	keep	ListPreference:pref_chapter_swipe_start	Conteúdo > Capítulos e episódios
+S231	keep	ListPreference:pref_chapter_swipe_end	Conteúdo > Capítulos e episódios
+S232	keep	ListPreference:pref_chapter_swipe_start	Conteúdo > Capítulos e episódios
+S233	keep	ListPreference:pref_chapter_swipe_end	Conteúdo > Capítulos e episódios
+S234	keep	MultiSelectListPreference:pref_mark_duplicate_read_chapter_read	Conteúdo > Capítulos e episódios
+S235	keep	SwitchPreference:pref_aurora_library_immersive_mode	Conteúdo > Exibição
+S236	keep	SwitchPreference:pref_aurora_library_swipe_switches_categories	Conteúdo > Exibição
+S237	keep	SwitchPreference:action_display_full_number_of_items	Conteúdo > Exibição
+S238	keep	SwitchPreference:action_display_grouped_number_of_items	Conteúdo > Exibição
+S239	keep	ListPreference:pref_episode_swipe_start	Conteúdo > Capítulos e episódios
+S240	keep	ListPreference:pref_episode_swipe_end	Conteúdo > Capítulos e episódios
+S241	keep	MultiSelectListPreference:pref_mark_duplicate_seen_episode_seen	Conteúdo > Capítulos e episódios
+S242	keep	ListPreference:novel_reader_typography_scale_preset	Novel > Texto
+S243	keep	SliderPreference:novel_reader_font_size	Novel > Texto
+S244	keep	SliderPreference:novel_reader_line_height	Novel > Texto
+S245	keep	SliderPreference:novel_reader_margins	Novel > Texto
+S246	keep	ListPreference:novel_reader_text_align	Novel > Texto
+S247	keep	SliderPreference:novel_reader_paragraph_spacing	Novel > Texto
+S248	keep	SwitchPreference:novel_reader_force_paragraph_indent	Novel > Texto
+S249	keep	SwitchPreference:novel_reader_hyphenation	Novel > Texto
+S250	keep	SwitchPreference:novel_reader_force_bold_text	Novel > Texto
+S251	keep	SwitchPreference:novel_reader_force_italic_text	Novel > Texto
+S252	keep	SwitchPreference:novel_reader_text_shadow	Novel > Texto
+S253	keep	EditTextInfoPreference:novel_reader_text_shadow_color	Novel > Texto
+S254	keep	SliderPreference:novel_reader_text_shadow_blur	Novel > Texto
+S255	keep	SliderPreference:novel_reader_text_shadow_x	Novel > Texto
+S256	keep	SliderPreference:novel_reader_text_shadow_y	Novel > Texto
+S257	keep	SwitchPreference:novel_reader_preserve_source_text_align_native	Novel > Texto
+S258	keep	TextPreference:novel_reader_settings_surface_strategy	Novel > Texto
+S259	keep	CustomPreference:novel_reader_font_family	Novel > Texto
+S260	keep	TextPreference:novel_reader_text_replace	Novel > Texto
+S261	keep	SwitchPreference:novel_reader_gemini_enabled	Tradução e dicionário > Tradutor de IA
+S262	keep	TextPreference:ai_translation_title	Tradução e dicionário > Tradutor de IA
+S263	keep	SwitchPreference:novel_reader_google_translate_enable	Tradução e dicionário > Google Tradutor
+S264	keep	EditTextInfoPreference:novel_reader_google_translate_source	Tradução e dicionário > Google Tradutor
+S265	keep	EditTextInfoPreference:novel_reader_google_translate_target	Tradução e dicionário > Google Tradutor
+S266	keep	SwitchPreference:novel_reader_google_translate_auto_start	Tradução e dicionário > Google Tradutor
+S267	keep	ListPreference:novel_reader_appearance_mode	Novel > Texto
+S268	keep	ListPreference:novel_reader_theme	Novel > Texto
+S269	keep	ListPreference:novel_reader_background_texture	Novel > Texto
+S270	keep	SwitchPreference:novel_reader_oled_edge_gradient	Novel > Texto
+S271	keep	SliderPreference:novel_reader_native_texture_strength	Novel > Texto
+S272	keep	TextPreference:novel_reader_native_texture_strength_summary	Novel > Texto
+S273	keep	CustomPreference:novel_reader_theme_presets	Novel > Texto
+S274	keep	EditTextInfoPreference:novel_reader_background_color	Novel > Texto
+S275	keep	EditTextInfoPreference:novel_reader_text_color	Novel > Texto
+S276	keep	TextPreference:novel_reader_save_custom_theme	Novel > Texto
+S277	keep	TextPreference:novel_reader_delete_custom_theme	Novel > Texto
+S278	keep	TextPreference:novel_reader_theme	Novel > Texto
+S279	keep	CustomPreference:novel_reader_background_presets	Novel > Texto
+S280	keep	TextPreference:novel_reader_background_texture	Novel > Texto
+S281	keep	SwitchPreference:novel_reader_page_edge_shadow	Novel > Texto
+S282	keep	SliderPreference:novel_reader_page_edge_shadow_alpha	Novel > Texto
+S283	keep	SwitchPreference:novel_reader_volume_buttons	Novel > Navegação
+S284	keep	SwitchPreference:novel_reader_vertical_seekbar	Novel > Navegação
+S285	keep	SwitchPreference:novel_reader_swipe_gestures	Novel > Navegação
+S286	keep	SwitchPreference:novel_reader_swipe_to_next	Novel > Navegação
+S287	keep	SwitchPreference:novel_reader_swipe_to_prev	Novel > Navegação
+S288	keep	SwitchPreference:novel_reader_tap_to_scroll	Novel > Navegação
+S289	keep	SwitchPreference:novel_reader_custom_tap_zones	Novel > Navegação
+S290	keep	CustomPreference:novel_reader_tap_zones_editor_title	Novel > Navegação
+S291	keep	SwitchPreference:novel_reader_page_mode	Novel > Navegação
+S292	keep	SwitchPreference:novel_reader_show_page_chapter_title	Novel > Navegação
+S293	keep	SwitchPreference:novel_reader_two_page_landscape	Novel > Navegação
+S294	keep	SwitchPreference:novel_reader_spread_cutout_guard	Novel > Navegação
+S295	keep	ListPreference:novel_reader_page_transition_style	Novel > Navegação
+S296	keep	SliderPreference:novel_reader_book_flip_animation_speed	Novel > Navegação
+S297	keep	SliderPreference:novel_reader_page_turn_speed	Novel > Navegação
+S298	keep	TextPreference:novel_reader_page_turn_tuning	Novel > Navegação
+S299	keep	SliderPreference:novel_reader_page_turn_speed	Novel > Navegação
+S300	keep	SliderPreference:novel_reader_page_turn_intensity	Novel > Navegação
+S301	keep	SliderPreference:novel_reader_page_turn_shadow_intensity	Novel > Navegação
+S302	keep	SliderPreference:novel_reader_page_turn_activation_zone	Novel > Navegação
+S303	keep	SwitchPreference:novel_reader_prefer_webview_renderer	Novel > Avançado
+S304	keep	SwitchPreference:novel_reader_rich_native_renderer_experimental	Novel > Avançado
+S305	keep	ListPreference:novel_reader_auto_scroll_chapter_end_behavior	Novel > Navegação
+S306	keep	SwitchPreference:novel_reader_auto_scroll_adaptive_delay	Novel > Navegação
+S307	keep	SliderPreference:novel_reader_auto_scroll_end_pause	Novel > Navegação
+S308	keep	SliderPreference:novel_reader_auto_scroll_speed	Novel > Navegação
+S309	keep	SliderPreference:novel_reader_auto_scroll_offset	Novel > Navegação
+S310	keep	SwitchPreference:novel_reader_prefetch_next_chapter	Novel > Navegação
+S311	keep	SwitchPreference:novel_reader_seamless_chapter_transition	Novel > Navegação
+S312	keep	SwitchPreference:novel_reader_cache_read_chapters	Novel > Navegação
+S313	keep	SwitchPreference:novel_reader_book_mode_show_chapter_headings	Novel > Navegação
+S314	keep	ListPreference:novel_reader_book_mode_prepare_ahead	Novel > Navegação
+S315	keep	SwitchPreference:novel_reader_cache_read_chapters_unlimited	Novel > Navegação
+S316	keep	TextPreference:novel_reader_chapter_cache_size	Novel > Navegação
+S317	keep	TextPreference:novel_reader_clear_chapter_cache	Novel > Navegação
+S318	keep	SwitchPreference:novel_reader_fullscreen	Novel > Acessibilidade e narração
+S319	keep	SwitchPreference:novel_reader_keep_screen_on	Novel > Acessibilidade e narração
+S320	keep	SwitchPreference:novel_reader_show_scroll_percentage	Novel > Acessibilidade e narração
+S321	keep	SwitchPreference:novel_reader_show_battery_time	Novel > Acessibilidade e narração
+S322	keep	SwitchPreference:novel_reader_show_kindle_info_block	Novel > Acessibilidade e narração
+S323	keep	SwitchPreference:novel_reader_show_time_to_end	Novel > Acessibilidade e narração
+S324	keep	SwitchPreference:novel_reader_show_word_count	Novel > Acessibilidade e narração
+S325	keep	SwitchPreference:novel_reader_bionic_reading	Novel > Acessibilidade e narração
+S326	keep	SwitchPreference:novel_reader_tts_enabled	Novel > Acessibilidade e narração
+S327	keep	SliderPreference:novel_reader_tts_speech_rate	Novel > Acessibilidade e narração
+S328	keep	SliderPreference:novel_reader_tts_pitch	Novel > Acessibilidade e narração
+S329	keep	ListPreference:novel_reader_tts_highlight_mode	Novel > Acessibilidade e narração
+S330	keep	SwitchPreference:novel_reader_tts_word_highlight_enabled	Novel > Acessibilidade e narração
+S331	keep	SwitchPreference:novel_reader_tts_auto_advance_chapter	Novel > Acessibilidade e narração
+S332	keep	SwitchPreference:novel_reader_tts_follow_along	Novel > Acessibilidade e narração
+S333	keep	SwitchPreference:novel_reader_tts_pause_on_manual_navigation	Novel > Acessibilidade e narração
+S334	keep	SwitchPreference:novel_reader_tts_keep_screen_on_during_playback	Novel > Acessibilidade e narração
+S335	keep	SwitchPreference:novel_reader_tts_prefer_translated_text	Novel > Acessibilidade e narração
+S336	keep	SwitchPreference:novel_reader_tts_read_chapter_title	Novel > Acessibilidade e narração
+S337	keep	SwitchPreference:novel_reader_dictionary_enabled	Tradução e dicionário > Dicionário
+S338	keep	ListPreference:novel_reader_dictionary_source_mode	Tradução e dicionário > Dicionário
+S339	keep	ListPreference:novel_reader_dictionary_target_language	Tradução e dicionário > Dicionário
+S340	keep	TextPreference:novel_reader_dictionary_import	Tradução e dicionário > Dicionário
+S341	keep	InfoPreference:novel_reader_dictionary_imported_empty	Tradução e dicionário > Dicionário
+S342	keep	TextPreference:dictionary.bookname	Tradução e dicionário > Dicionário
+S343	keep	SwitchPreference:novel_reader_dictionary_quick_access	Tradução e dicionário > Dicionário
+S344	keep	TextPreference:novel_reader_dictionary_history	Tradução e dicionário > Dicionário
+S345	keep	TextPreference:novel_reader_dictionary_history_export	Tradução e dicionário > Dicionário
+S346	keep	TextPreference:novel_reader_dictionary_history_import	Tradução e dicionário > Dicionário
+S347	keep	TextPreference:novel_reader_selected_text_translation_section	Novel > Texto
+S348	keep	SwitchPreference:novel_reader_text_selection_enabled	Novel > Texto
+S349	keep	SwitchPreference:novel_reader_selected_text_translation_enabled	Tradução e dicionário > Texto selecionado
+S350	keep	ListPreference:novel_reader_selected_text_translation_target_language	Tradução e dicionário > Texto selecionado
+S351	keep	MultiLineEditTextPreference:novel_reader_custom_css	Novel > Avançado
+S352	keep	MultiLineEditTextPreference:novel_reader_custom_js	Novel > Avançado
+S353	keep	ListPreference:pref_viewer_type	Mangá > Leitura
+S354	keep	SwitchPreference:pref_auto_webtoon_mode	Mangá > Leitura
+S355	keep	ListPreference:pref_double_tap_anim_speed	Mangá > Leitura
+S356	keep	SwitchPreference:pref_show_reading_mode	Mangá > Leitura
+S357	keep	SwitchPreference:pref_show_navigation_mode	Mangá > Leitura
+S358	keep	SwitchPreference:pref_page_transitions	Mangá > Leitura
+S359	keep	ListPreference:pref_rotation_type	Mangá > Leitura
+S360	keep	ListPreference:pref_reader_theme	Mangá > Leitura
+S361	keep	SwitchPreference:pref_fullscreen	Mangá > Leitura
+S362	keep	SwitchPreference:pref_cutout_short	Mangá > Leitura
+S363	keep	SwitchPreference:pref_keep_screen_on	Mangá > Leitura
+S364	keep	SwitchPreference:pref_show_page_number	Mangá > Leitura
+S365	keep	SwitchPreference:pref_skip_read_chapters	Mangá > Leitura
+S366	keep	SwitchPreference:pref_skip_filtered_chapters	Mangá > Leitura
+S367	keep	SwitchPreference:pref_skip_dupe_chapters	Mangá > Leitura
+S368	keep	SwitchPreference:pref_always_show_chapter_transition	Mangá > Leitura
+S369	keep	SwitchPreference:pref_reader_finale_card	Mangá > Leitura
+S370	keep	SwitchPreference:pref_preserve_reading_position	Mangá > Leitura
+S371	keep	ListPreference:pref_reader_preload_pages_before	Mangá > Desempenho
+S372	keep	ListPreference:pref_reader_preload_pages_after	Mangá > Desempenho
+S373	keep	SwitchPreference:pref_reader_preload_next_chapter	Mangá > Desempenho
+S374	keep	SwitchPreference:pref_adaptive_preload	Mangá > Desempenho
+S375	keep	ListPreference:pref_reader_image_cache_size	Mangá > Desempenho
+S376	keep	SwitchPreference:pref_reader_hardware_tiles	Mangá > Desempenho
+S377	keep	SwitchPreference:pref_reader_rgb565_tiles	Mangá > Desempenho
+S378	keep	SwitchPreference:pref_reader_pause_shaders_on_fling	Mangá > Desempenho
+S379	keep	ListPreference:pref_reader_decoder_threads	Mangá > Desempenho
+S380	keep	ListPreference:pref_viewer_nav	Mangá > Paginado
+S381	keep	CustomPreference:pref_custom_tap_zones	Mangá > Paginado
+S382	keep	ListPreference:pref_read_with_tapping_inverted	Mangá > Paginado
+S383	keep	ListPreference:pref_image_scale_type	Mangá > Paginado
+S384	keep	ListPreference:pref_zoom_start	Mangá > Paginado
+S385	keep	SwitchPreference:pref_crop_borders	Mangá > Paginado
+S386	keep	SwitchPreference:pref_zoom_dual_taps	Mangá > Leitura
+S387	keep	SwitchPreference:pref_landscape_zoom	Mangá > Paginado
+S388	keep	SwitchPreference:pref_navigate_pan	Mangá > Paginado
+S389	keep	SwitchPreference:pref_dual_page_split	Mangá > Paginado
+S390	keep	SwitchPreference:pref_dual_page_invert	Mangá > Paginado
+S391	keep	SwitchPreference:pref_page_rotate	Mangá > Paginado
+S392	keep	SwitchPreference:pref_page_rotate_invert	Mangá > Paginado
+S393	keep	ListPreference:pref_viewer_nav	Mangá > Tira longa
+S394	keep	CustomPreference:pref_custom_tap_zones	Mangá > Tira longa
+S395	keep	ListPreference:pref_read_with_tapping_inverted	Mangá > Tira longa
+S396	keep	SliderPreference:pref_webtoon_side_padding	Mangá > Tira longa
+S397	keep	ListPreference:pref_hide_threshold	Mangá > Tira longa
+S398	keep	SwitchPreference:pref_crop_borders	Mangá > Tira longa
+S399	keep	SwitchPreference:pref_webtoon_smart_fit	Mangá > Tira longa
+S400	gone	SwitchPreference:pref_zoom_dual_taps	-
+S401	keep	SwitchPreference:pref_dual_page_split	Mangá > Tira longa
+S402	keep	SwitchPreference:pref_dual_page_invert	Mangá > Tira longa
+S403	keep	SwitchPreference:pref_page_rotate	Mangá > Tira longa
+S404	keep	SwitchPreference:pref_page_rotate_invert	Mangá > Tira longa
+S405	keep	SwitchPreference:pref_double_tap_zoom	Mangá > Tira longa
+S406	keep	SwitchPreference:pref_webtoon_disable_zoom_out	Mangá > Tira longa
+S407	keep	SwitchPreference:pref_read_with_volume_keys	Mangá > Leitura
+S408	keep	SwitchPreference:pref_read_with_volume_keys_inverted	Mangá > Leitura
+S409	keep	ListPreference:pref_bottom_bar_position	Mangá > Leitura
+S410	keep	SwitchPreference:pref_read_with_long_tap	Mangá > Leitura
+S411	keep	SwitchPreference:pref_create_folder_per_manga	Mangá > Leitura
+S412	keep	SwitchPreference:pref_flash_page	Tema e fontes > Perfil E-ink
+S413	keep	SliderPreference:pref_flash_duration	Tema e fontes > Perfil E-ink
+S414	keep	SliderPreference:pref_flash_page_interval	Tema e fontes > Perfil E-ink
+S415	keep	ListPreference:pref_flash_with	Tema e fontes > Perfil E-ink
+S416	keep	SwitchPreference:lock_with_biometrics	Privacidade e segurança
+S417	keep	ListPreference:lock_when_idle	Privacidade e segurança
+S418	keep	SwitchPreference:hide_notification_content	Privacidade e segurança
+S419	keep	ListPreference:secure_screen	Privacidade e segurança
+S420	keep	InfoPreference:secure_screen_summary	Privacidade e segurança
+S421	keep	SwitchPreference:pref_auto_update_manga_sync	Rastreadores
+S422	keep	SwitchPreference:pref_track_on_add_library	Rastreadores
+S423	keep	SwitchPreference:pref_show_next_episode_airing_time	Rastreadores
+S424	keep	ListPreference:pref_auto_update_manga_on_mark_read	Rastreadores
+S425	keep	SwitchPreference:pref_auto_sync_progress_from_tracker	Rastreadores
+S426	keep	TrackerPreference:tracker=trackerManager.novelUpdates,login={context.startActi	Rastreadores
+S427	keep	TrackerPreference:tracker=trackerManager.novelList,login={context.startActivit	Rastreadores
+S428	keep	SwitchPreference:novel_list_mark_chapters_read_title	Rastreadores
+S429	keep	SwitchPreference:novel_list_sync_reading_list_title	Rastreadores
+S430	keep	SwitchPreference:novel_updates_use_custom_list_mapping_title	Rastreadores
+S431	keep	TextPreference:novel_updates_configure_list_mapping_title	Rastreadores
+S432	keep	InfoPreference:novel_trackers_info	Rastreadores
+S433	keep	TrackerPreference:tracker=trackerManager.mangaBaka,login={context.openInBrowse	Rastreadores
+S434	keep	TrackerPreference:tracker=trackerManager.myAnimeList,login={context.openInBrow	Rastreadores
+S435	keep	TrackerPreference:tracker=trackerManager.aniList,login={context.openInBrowser(	Rastreadores
+S436	keep	TrackerPreference:tracker=trackerManager.kitsu,login={dialog=LoginDialog(track	Rastreadores
+S437	keep	TrackerPreference:tracker=trackerManager.mangaUpdates,login={dialog=LoginDialo	Rastreadores
+S438	keep	TrackerPreference:tracker=trackerManager.shikimori,login={context.openInBrowse	Rastreadores
+S439	keep	TrackerPreference:tracker=trackerManager.simkl,login={context.openInBrowser(Si	Rastreadores
+S440	keep	TrackerPreference:tracker=trackerManager.bangumi,login={context.openInBrowser(	Rastreadores
+S441	keep	TrackerPreference:tracker=trackerManager.trakt,login={context.openInBrowser(Tr	Rastreadores
+S442	keep	TrackerPreference:tracker=trackerManager.tmdb,login={scope.launchIO{try{valaut	Rastreadores
+S443	keep	InfoPreference:tracking_info	Rastreadores
+S444	keep	TrackerPreference:tracker=service,login={(serviceasEnhancedMangaTracker).login	Rastreadores
+S445	keep	TrackerPreference:tracker=service,login={(serviceasEnhancedAnimeTracker).login	Rastreadores
+S446	keep	InfoPreference:enhancedTrackerInfo	Rastreadores
+S447	keep	TextPreference:WorkerInfoScreen.TITLE	Avançado > Informações de depuração
+S448	keep	TextPreference:BackupSchemaScreen.TITLE	Avançado > Informações de depuração
+S449	keep	TextPreference:version	Avançado > Informações de depuração
+S450	keep	TextPreference:debug_info_build_time	Avançado > Informações de depuração
+S451	keep	TextPreference:debug_info_webview_version	Avançado > Informações de depuração
+S452	keep	TextPreference:debug_info_profile_status_title	Avançado > Informações de depuração
+S453	keep	TextPreference:modelTitle	Avançado > Informações de depuração
+S454	keep	TextPreference:oneUiTitle	Avançado > Informações de depuração
+S455	keep	TextPreference:miuiTitle	Avançado > Informações de depuração
+S456	keep	TextPreference:androidVersionTitle	Avançado > Informações de depuração
+S457	keep	SwitchPreference:pref_mpv_user_files	Vídeo > Avançado do player
+S458	keep	MPVConfPreference:pref_mpv_conf	Vídeo > Avançado do player
+S459	keep	MPVConfPreference:pref_mpv_input	Vídeo > Avançado do player
+S460	keep	EditTextInfoPreference:pref_player_audio_lang	Vídeo > Legendas e áudio
+S461	keep	SwitchPreference:pref_player_audio_pitch_correction	Vídeo > Legendas e áudio
+S462	keep	SwitchPreference:pref_player_audio_normalization	Vídeo > Legendas e áudio
+S463	keep	ListPreference:pref_player_audio_channels	Vídeo > Legendas e áudio
+S464	keep	SliderPreference:pref_player_audio_boost_cap	Vídeo > Legendas e áudio
+S465	keep	CustomPreference:pref_decoder_preset_title	Vídeo > Avançado do player
+S466	keep	SwitchPreference:pref_try_hw	Vídeo > Avançado do player
+S467	keep	SwitchPreference:pref_gpu_next_title	Vídeo > Avançado do player
+S468	keep	ListPreference:pref_debanding_title	Vídeo > Avançado do player
+S469	keep	SwitchPreference:pref_use_yuv420p_title	Vídeo > Avançado do player
+S470	keep	ListPreference:pref_anime4k_title	Vídeo > Avançado do player
+S471	keep	ListPreference:pref_motion_interpolation_title	Vídeo > Avançado do player
+S472	keep	ListPreference:pref_hdr_tone_mapping_title	Vídeo > Avançado do player
+S473	keep	SwitchPreference:pref_match_display_refresh_rate_title	Vídeo > Avançado do player
+S474	keep	SwitchPreference:enable_volume_brightness_gestures	Vídeo > Gestos
+S475	keep	SwitchPreference:pref_controls_swap_vol_brightness	Vídeo > Gestos
+S476	keep	SwitchPreference:enable_horizontal_seek_gesture	Vídeo > Gestos
+S477	keep	SwitchPreference:pref_show_seekbar	Vídeo > Gestos
+S478	keep	TextPreference:pref_default_intro_length	Vídeo > Reprodução
+S479	keep	ListPreference:pref_skip_length	Vídeo > Gestos
+S480	keep	SwitchPreference:pref_player_smooth_seek	Vídeo > Gestos
+S481	keep	ListPreference:pref_left_double_tap	Vídeo > Gestos
+S482	keep	ListPreference:pref_center_double_tap	Vídeo > Gestos
+S483	keep	ListPreference:pref_right_double_tap	Vídeo > Gestos
+S484	keep	InfoPreference:pref_double_tap_info	Vídeo > Gestos
+S485	keep	ListPreference:pref_media_previous	Vídeo > Gestos
+S486	keep	ListPreference:pref_media_playpause	Vídeo > Gestos
+S487	keep	ListPreference:pref_media_next	Vídeo > Gestos
+S488	keep	InfoPreference:pref_media_info	Vídeo > Gestos
+S489	keep	ListPreference:pref_long_press_action	Vídeo > Gestos
+S490	keep	SwitchPreference:player_speed_gesture_reset_on_release	Vídeo > Gestos
+S491	keep	ListPreference:pref_progress_mark_as_seen	Vídeo > Reprodução
+S492	keep	SwitchPreference:pref_preserve_watching_position	Vídeo > Reprodução
+S493	keep	ListPreference:pref_category_player_orientation	Vídeo > Reprodução
+S494	keep	SwitchPreference:pref_controls_allow_gestures_in_panels	Vídeo > Gestos
+S495	keep	SwitchPreference:pref_always_ask_on_episode_click	Vídeo > Reprodução
+S496	keep	SwitchPreference:pref_controls_show_loading	Vídeo > Aparência
+S497	keep	SwitchPreference:pref_controls_show_chapter_indicator	Vídeo > Aparência
+S498	keep	SwitchPreference:pref_remember_brightness	Vídeo > Reprodução
+S499	keep	SwitchPreference:pref_remember_volume	Vídeo > Reprodução
+S500	keep	SwitchPreference:pref_hosters_show_failure	Vídeo > Reprodução
+S501	keep	SwitchPreference:pref_hosters_show_empty	Vídeo > Reprodução
+S502	keep	ListPreference:pref_hoster_source_filter	Vídeo > Reprodução
+S503	keep	SwitchPreference:pref_player_fullscreen	Vídeo > Aparência
+S504	keep	SwitchPreference:pref_player_hide_controls	Vídeo > Aparência
+S505	keep	SwitchPreference:pref_controls_display_volume_percentage	Vídeo > Aparência
+S506	keep	SwitchPreference:pref_show_system_bar	Vídeo > Aparência
+S507	keep	SwitchPreference:pref_reduce_motion	Vídeo > Aparência
+S508	keep	ListPreference:pref_player_time_to_disappear	Vídeo > Aparência
+S509	keep	SliderPreference:pref_panel_opacity	Vídeo > Aparência
+S510	keep	SwitchPreference:pref_show_custom_buttons	Vídeo > Aparência
+S511	gone	TextPreference:pref_player_layout_editor	-
+S512	keep	SwitchPreference:pref_enable_intro_skip	Vídeo > Reprodução
+S513	keep	SwitchPreference:pref_enable_auto_skip_ani_skip	Vídeo > Reprodução
+S514	keep	SwitchPreference:pref_enable_netflix_style_aniskip	Vídeo > Reprodução
+S515	keep	ListPreference:pref_waiting_time_aniskip	Vídeo > Reprodução
+S516	keep	SwitchPreference:pref_enable_aniskip	Vídeo > Reprodução
+S517	keep	SwitchPreference:pref_disable_aniskip_chapter	Vídeo > Reprodução
+S518	keep	InfoPreference:pref_category_player_aniskip_info	Vídeo > Reprodução
+S519	keep	SwitchPreference:pref_enable_pip	Vídeo > Reprodução
+S520	keep	SwitchPreference:pref_pip_episode_toasts	Vídeo > Reprodução
+S521	keep	SwitchPreference:pref_pip_on_exit	Vídeo > Reprodução
+S522	keep	SwitchPreference:pref_pip_replace_with_previous	Vídeo > Reprodução
+S523	keep	SwitchPreference:pref_always_use_external_player	Vídeo > Reprodução
+S524	keep	ListPreference:pref_external_player_preference	Vídeo > Reprodução
+S525	keep	SwitchPreference:pref_player_subtitle_translation	Tradução e dicionário > Legendas
+S526	keep	ListPreference:pref_player_subtitle_translation_provider	Tradução e dicionário > Legendas
+S527	keep	InfoPreference:pref_player_subtitle_translation_ai_info	Tradução e dicionário > Legendas
+S528	keep	InfoPreference:pref_player_subtitle_translation_google_info	Tradução e dicionário > Legendas
+S529	keep	EditTextInfoPreference:pref_player_subtitle_translation_source_lang	Tradução e dicionário > Legendas
+S530	keep	EditTextInfoPreference:pref_player_subtitle_translation_target_lang	Tradução e dicionário > Legendas
+S531	keep	SwitchPreference:pref_player_subtitle_translation_allow_ai	Tradução e dicionário > Legendas
+S532	keep	SwitchPreference:pref_player_subtitle_translation_cache	Tradução e dicionário > Legendas
+S533	keep	CustomPreference:player_subtitle_group_appearance	Vídeo > Legendas e áudio
+S534	keep	SliderPreference:player_sheets_sub_typography_font_size	Vídeo > Legendas e áudio
+S535	keep	ListPreference:player_sheets_sub_typography_border_style	Vídeo > Legendas e áudio
+S536	keep	SwitchPreference:player_subtitle_bold	Vídeo > Legendas e áudio
+S537	keep	SwitchPreference:player_subtitle_italic	Vídeo > Legendas e áudio
+S538	keep	SliderPreference:player_sheets_sub_position	Vídeo > Legendas e áudio
+S539	keep	SwitchPreference:player_sheets_sub_override_ass	Vídeo > Legendas e áudio
+S540	keep	EditTextInfoPreference:pref_player_subtitle_lang	Vídeo > Legendas e áudio
+S541	keep	SwitchPreference:pref_player_subtitle_exact_match	Vídeo > Legendas e áudio
+S542	keep	EditTextInfoPreference:pref_player_subtitle_whitelist	Vídeo > Legendas e áudio
+S543	keep	EditTextInfoPreference:pref_player_subtitle_blacklist	Vídeo > Legendas e áudio
+S544	keep	SwitchPreference:pref_player_torrents_enable	Vídeo > Avançado do player
+S545	keep	EditTextInfoPreference:pref_player_torrents_port	Vídeo > Avançado do player
+S546	keep	MultiLineEditTextPreference:pref_player_torrents_trackers	Vídeo > Avançado do player
+S547	keep	TextPreference:pref_player_torrents_trackers_reset	Vídeo > Avançado do player
+S548	keep	ListPreference:pref_player_torrents_proxy_mode	Vídeo > Avançado do player
+S549	keep	EditTextInfoPreference:pref_player_torrents_proxy_url	Vídeo > Avançado do player
+S550	keep	TextPreference:pref_player_layout_portrait	Vídeo > Aparência > Layout do player
+S551	keep	TextPreference:pref_player_layout_landscape	Vídeo > Aparência > Layout do player
+S552	keep	CustomPreference:pref_player_layout_preview	Vídeo > Aparência > Layout do player
+S553	keep	BasicListPreference:slotLabels[slot]?:slot.previewLabel	Vídeo > Aparência > Layout do player
+X06	keep	TextPreference:pref_player_custom_button	Vídeo > Aparência
+X07	keep	TextPreference:pref_player_editor	Vídeo > Avançado do player
+D09	keep	TextPreference:label_library_update_pacing	Atualização automática

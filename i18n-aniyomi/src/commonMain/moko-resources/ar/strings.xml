@@ -1707,7 +1707,6 @@
     <string name="aurora_mean_score">متوسط النقاط</string>
     <string name="aurora_trackers_used">المتتبعات المستخدمة</string>
     <string name="aurora_settings">الإعدادات</string>
-    <string name="aurora_customize_experience">خصص تجربتك</string>
     <string name="aurora_back">رجوع</string>
     <string name="aurora_source_last_used">آخر استخدام</string>
     <string name="aurora_source_pinned">مثبتة</string>
@@ -1773,8 +1772,6 @@
     <string name="pref_aurora_entry_translation_summary">ترجمة العنوان والوصف إلى لغة التطبيق الحالية للغات المصدر المحددة</string>
     <string name="pref_aurora_entry_translation_source_languages">لغات المصدر</string>
     <string name="pref_aurora_entry_translation_source_languages_summary">الترجمة فقط عندما تكون لغة المصدر واحدة من: %s</string>
-    <string name="pref_show_achievement_notifications">إشعارات الإنجازات</string>
-    <string name="pref_show_achievement_notifications_summary">إظهار نافذة منبثقة عند فتح الإنجازات</string>
     <string name="pref_animated_aurora_background">خلفية أورورا متحركة</string>
     <string name="pref_animated_aurora_background_summary">إظهار توهجات ألوان ناعمة متحركة على شاشات أورورا</string>
     <string name="pref_aurora_dark_rim_light">حدود ضوء الحافة في المظهر الداكن</string>

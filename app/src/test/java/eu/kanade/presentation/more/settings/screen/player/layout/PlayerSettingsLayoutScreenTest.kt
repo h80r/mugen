@@ -12,12 +12,6 @@ import org.junit.jupiter.api.Test
 class PlayerSettingsLayoutScreenTest {
 
     @Test
-    fun `layout main screen is a registered searchable settings destination`() {
-        val screen: eu.kanade.presentation.more.settings.screen.SearchableSettings = PlayerSettingsLayoutMainScreen
-        screen shouldNotBe null
-    }
-
-    @Test
     fun `layout screen constructs for portrait orientation`() {
         val screen = PlayerSettingsLayoutScreen(PlayerLayoutOrientation.Portrait)
         screen shouldNotBe null

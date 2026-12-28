@@ -1,8 +1,10 @@
 package eu.kanade.tachiyomi.ui.setting
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -14,9 +16,9 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.more.settings.LocalSettingsPaneContext
 import eu.kanade.presentation.more.settings.SettingsPaneContext
-import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
-import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
+import eu.kanade.presentation.more.settings.screen.SettingsBackupScreen
 import eu.kanade.presentation.more.settings.screen.SettingsMainScreen
+import eu.kanade.presentation.more.settings.screen.SettingsThemeScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
@@ -38,7 +40,7 @@ class SettingsScreen(
             Navigator(
                 screen = when (destination) {
                     Destination.About.id -> AboutScreen
-                    Destination.DataAndStorage.id -> SettingsDataScreen
+                    Destination.Backup.id -> SettingsBackupScreen
                     Destination.Tracking.id -> SettingsTrackingScreen
                     else -> SettingsMainScreen
                 },
@@ -62,12 +64,14 @@ class SettingsScreen(
             Navigator(
                 screen = when (destination) {
                     Destination.About.id -> AboutScreen
-                    Destination.DataAndStorage.id -> SettingsDataScreen
+                    Destination.Backup.id -> SettingsBackupScreen
                     Destination.Tracking.id -> SettingsTrackingScreen
-                    else -> SettingsAppearanceScreen
+                    else -> SettingsThemeScreen
                 },
             ) {
                 val insets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)
+                // Each pane only has to keep clear of the camera on its own side of the screen
+                val cutout = WindowInsets.displayCutout
                 TwoPanelBox(
                     modifier = Modifier
                         .windowInsetsPadding(insets)
@@ -77,14 +81,18 @@ class SettingsScreen(
                             LocalBackPress provides parentNavigator::pop,
                             LocalSettingsPaneContext provides SettingsPaneContext.TwoPanePrimary,
                         ) {
-                            SettingsMainScreen.Content(twoPane = true)
+                            Box(modifier = Modifier.consumeWindowInsets(cutout.only(WindowInsetsSides.End))) {
+                                SettingsMainScreen.Content(twoPane = true)
+                            }
                         }
                     },
                     endContent = {
                         CompositionLocalProvider(
                             LocalSettingsPaneContext provides SettingsPaneContext.TwoPaneSecondary,
                         ) {
-                            DefaultNavigatorScreenTransition(navigator = it)
+                            Box(modifier = Modifier.consumeWindowInsets(cutout.only(WindowInsetsSides.Start))) {
+                                DefaultNavigatorScreenTransition(navigator = it)
+                            }
                         }
                     },
                 )
@@ -94,7 +102,7 @@ class SettingsScreen(
 
     sealed class Destination(val id: Int) {
         data object About : Destination(0)
-        data object DataAndStorage : Destination(1)
+        data object Backup : Destination(1)
         data object Tracking : Destination(2)
     }
 }

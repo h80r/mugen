@@ -15,6 +15,10 @@ import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import dev.h80r.mugen.R
 import eu.kanade.presentation.components.TabbedScreenAurora
+import eu.kanade.presentation.more.settings.screen.CategoryOptionsTab
+import eu.kanade.presentation.more.settings.screen.SettingsPartScreen
+import eu.kanade.presentation.more.settings.screen.toTabContent
+import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.category.anime.AnimeCategoryEvent
 import eu.kanade.tachiyomi.ui.category.anime.AnimeCategoryScreenModel
@@ -62,7 +66,10 @@ data object CategoriesTab : Tab {
     }
 
     @Composable
-    override fun Content() {
+    override fun Content() = Content(initialTab = 0)
+
+    @Composable
+    internal fun Content(initialTab: Int) {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         val canNavigateUp = remember { navigator.canPop }
@@ -83,14 +90,16 @@ data object CategoriesTab : Tab {
             animeCategoryTab().copy(navigateUp = navigateUp),
             mangaCategoryTab().copy(navigateUp = navigateUp),
             novelCategoryTab().copy(navigateUp = navigateUp),
+            CategoryOptionsTab.toTabContent(navigateUp),
         )
 
-        val state = rememberPagerState { tabs.size }
+        val state = rememberPagerState(initialPage = initialTab) { tabs.size }
 
         TabbedScreenAurora(
             titleRes = AYMR.strings.general_categories,
             tabs = tabs,
             state = state,
+            scrollable = true,
         )
         LaunchedEffect(Unit) {
             switchToMangaCategoryTabChannel.receiveAsFlow()
@@ -130,3 +139,14 @@ data object CategoriesTab : Tab {
         }
     }
 }
+
+/** Opens the options directly, for the search in Settings. */
+internal data object CategoryOptionsScreen : Screen(), SettingsPartScreen {
+
+    override val whole get() = CategoriesTab
+
+    @Composable
+    override fun Content() = CategoriesTab.Content(initialTab = OPTIONS_TAB)
+}
+
+private const val OPTIONS_TAB = 3
