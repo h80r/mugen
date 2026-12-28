@@ -12,6 +12,38 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## Unreleased
 
+## [v0.80.9] - 2026-12-28
+
+### Adicionado
+
+- Busca geral no topo de Mais, que encontra telas e qualquer opção das configurações e abre direto no lugar certo.
+- Botão "i" no Modo incógnito, que explica o que deixa de ser registrado.
+- Ícone de Downloads em Títulos, com a quantidade na fila, e ícone de erros em Atualizações. Quando não há nada pendente, os dois ficam no menu de três pontos.
+
+### Alterado
+
+- Mais foi refeita: atalhos em grade, os dois modos lado a lado e Configurações em uma tela própria.
+- Configurações agora tem seis cartões que se expandem: Ler e assistir, Biblioteca, Aparência, Fontes e contas, Dados e App. Cada opção fica em um só lugar, e os valores que você já escolheu são mantidos.
+- As opções de tradução e dicionário ficam juntas em uma tela.
+- Categorias agora fica em Configurações → Biblioteca, e Ajuda, em Configurações → App → Sobre e ajuda.
+- Nomes e descrições mais claros em dezenas de opções.
+
+### Melhorado
+
+- Com a troca de categorias por deslize ligada, continuar deslizando depois da última categoria passa para o próximo tipo de mídia em Títulos.
+- As telas de armazenamento, de histórico do dicionário e de importação seguem o visual do resto do app.
+- Em paisagem, o cabeçalho das configurações não fica mais sob a câmera.
+
+### Removido
+
+- Opção de notificações de conquistas, que não tinha mais efeito.
+
+### Corrigido
+
+- O Modo incógnito agora vale também para vídeos: posição, marca de visto, histórico e rastreadores não são atualizados.
+- Rolar um capítulo de novel já lido não trava mais quando a exclusão automática após a leitura está ligada.
+- Os selos da biblioteca aparecem inteiros em capas estreitas.
+
 ## [v0.77.38] - 2026-12-26
 
 ### Adicionado
